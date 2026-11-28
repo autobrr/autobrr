@@ -51,12 +51,13 @@ irc:
       parse:
         type: single
         lines:
-          - pattern: '\[NEW\] (?P<releaseName>.*) \((?P<category>.*)\) (?P<baseUrl>https?\:\/\/.*\/).*id=(?P<torrentId>\d+)'
+          - pattern: '^\[NEW\] (?P<releaseName>.+?) \((?P<category>[^)]+)\)(?: \[Freeleech (?P<freeleechPercent>\d+)%\])? (?P<baseUrl>https?:\/\/[^\/]+\/)details\.php\?id=(?P<torrentId>\d+)'
             tests:
               - line: '[NEW] Berserk Collection v01-42 (danke-Empire & LuCaZ) (Manga) https://retrotoon.world/details.php?id=3575'
                 expect:
                   releaseName: Berserk Collection v01-42 (danke-Empire & LuCaZ)
                   category: Manga
+                  freeleechPercent: ""
                   baseUrl: https://retrotoon.world/
                   torrentId: "3575"
 
@@ -64,6 +65,7 @@ irc:
                 expect:
                   releaseName: Asterix Complete Movie Pack BluRay REMUX 1080p x264 DTS HD-MA 2.0/5.1-chrisj72
                   category: Retro
+                  freeleechPercent: ""
                   baseUrl: https://retrotoon.world/
                   torrentId: "3576"
 
@@ -71,6 +73,7 @@ irc:
                 expect:
                   releaseName: Dingo.Comment.brancher.son.Home.Cinema.2007.MULTI.VFF.1080p.BLURAY.REMUX.DTS.HD.MA.5.1.AVC-DownLord
                   category: Shorts
+                  freeleechPercent: ""
                   baseUrl: https://retrotoon.world/
                   torrentId: "3691"
 
@@ -78,8 +81,25 @@ irc:
                 expect:
                   releaseName: Maria the Virgin Witch (2015) [1080p HDTV x264 AAC]
                   category: Anime
+                  freeleechPercent: ""
                   baseUrl: https://retrotoon.world/
                   torrentId: "3709"
+
+              - line: '[NEW] Belladonna.of.Sadness.哀しみのベラドンナ.1973.2160p.UHD.BluRay.ENG.SUBS.FLAC2.0.SDR.AV1.10bit.mkv (Feature) [Freeleech 75%] https://www.retrotoon.world/details.php?id=8065'
+                expect:
+                  releaseName: Belladonna.of.Sadness.哀しみのベラドンナ.1973.2160p.UHD.BluRay.ENG.SUBS.FLAC2.0.SDR.AV1.10bit.mkv
+                  category: Feature
+                  freeleechPercent: "75"
+                  baseUrl: https://www.retrotoon.world/
+                  torrentId: "8065"
+
+              - line: '[NEW] Snow.White.Hófehér.1984.1080p.ENG.SUBS.AAC2.0.H264.mkv (Feature) https://www.retrotoon.world/details.php?id=8066'
+                expect:
+                  releaseName: Snow.White.Hófehér.1984.1080p.ENG.SUBS.AAC2.0.H264.mkv
+                  category: Feature
+                  freeleechPercent: ""
+                  baseUrl: https://www.retrotoon.world/
+                  torrentId: "8066"
 
         match:
           infourl: "/details.php?id={{ .torrentId }}"
