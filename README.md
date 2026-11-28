@@ -167,7 +167,7 @@ For other providers the Seedbox.io installer should work. If not, open an issue 
 on [Discord](https://discord.autobrr.com)
 
 ```bash
-wget https://gobrr.sh/install_sbio && bash install_sbio
+wget https://get.autobrr.com/autobrr/sbio && bash ./sbio
 ```
 
 ### Docker Compose
