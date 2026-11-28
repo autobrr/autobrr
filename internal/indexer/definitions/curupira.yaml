@@ -75,6 +75,18 @@ irc:
                   releaseName: "Some.Movie.2024.1080p.WEB-DL.DDP5.1.H.264-GROUP"
                   torrentSize: "2.50 GB"
                   releaseId: "01ABCDEFGH0123456789ABCDEF"
+              - line: '[2050] [Some.Movie.2024.1080p.WEB-DL.DDP5.1.H.264-GROUP] [2.50 GB] [01ABCDEFGH0123456789ABCDEF]'
+                expect:
+                  categoryEnum: "2050"
+                  releaseName: "Some.Movie.2024.1080p.WEB-DL.DDP5.1.H.264-GROUP"
+                  torrentSize: "2.50 GB"
+                  releaseId: "01ABCDEFGH0123456789ABCDEF"
+              - line: '[2060] [Some.Movie.2024.1080p.WEB-DL.DDP5.1.H.264-GROUP] [2.50 GB] [01ABCDEFGH0123456789ABCDEF]'
+                expect:
+                  categoryEnum: "2060"
+                  releaseName: "Some.Movie.2024.1080p.WEB-DL.DDP5.1.H.264-GROUP"
+                  torrentSize: "2.50 GB"
+                  releaseId: "01ABCDEFGH0123456789ABCDEF"
         match:
           downloadurl: "/api?t=get&id={{ .releaseId }}&apikey={{ .apikey }}"
           infourl: "https://curupira.cc/releases/{{ .releaseId }}"
@@ -92,6 +104,8 @@ irc:
             "2045":
               category: "Movies/UHD"
             "2050":
+              category: "Movies/3D"
+            "2060":
               category: "Movies/BluRay"
             "3000":
               category: "Audio"

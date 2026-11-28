@@ -187,3 +187,36 @@ func TestBundledDefinitionIRCAuth(t *testing.T) {
 		assert.Nil(t, definition.IRC.Auth, identifier)
 	}
 }
+
+func TestCurupiraNewznabMovieCategories(t *testing.T) {
+	t.Parallel()
+	var def *domain.IndexerDefinition
+	require.NoError(t, OpenAndDecodeDefinition("./definitions/curupira.yaml", &def))
+	def.Prepare()
+
+	channel := def.IRC.ChannelsMap["#curupira-anuncios"]
+	require.NotNil(t, channel)
+	require.Len(t, channel.Parse.Lines, 1)
+
+	for _, tc := range []struct {
+		id           string
+		wantCategory string
+	}{
+		{id: "2050", wantCategory: "Movies/3D"},
+		{id: "2060", wantCategory: "Movies/BluRay"},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			line := "[" + tc.id + "] [Some.Movie.2024.1080p.WEB-DL.DDP5.1.H.264-GROUP] [2.50 GB] [01ABCDEFGH0123456789ABCDEF]"
+			vars := map[string]string{}
+			parseLine := channel.Parse.Lines[0]
+			matched, err := parseLine.ParseLine(vars, line, parseLine.Ignore)
+			require.NoError(t, err)
+			require.True(t, matched)
+
+			rls := domain.NewRelease(domain.IndexerMinimal{ID: def.ID, Name: def.Name, Identifier: def.Identifier})
+			rls.Protocol = domain.ReleaseProtocol(def.Protocol)
+			require.NoError(t, channel.Parse.Parse(def, vars, rls))
+			assert.Equal(t, tc.wantCategory, rls.Category)
+		})
+	}
+}
