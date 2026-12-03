@@ -187,9 +187,9 @@ func TestRelease_Parse(t *testing.T) {
 			},
 			want: Release{
 				TorrentName:    "Analogue.1080i.AHDTV.H264-ABCDEF",
-				NormalizedHash: "1a1eb25b15269d3189138326658aafe0",
+				NormalizedHash: "a69ed29e23bbb0c1a38103909f5a9092",
 				Title:          "Analogue",
-				Resolution:     "1080p", // rls does not differentiate between 1080i and 1080p which results in all 1080 releases being parsed as 1080p
+				Resolution:     "1080i",
 				Source:         "AHDTV",
 				Codec:          []string{"H.264"},
 				Group:          "ABCDEF",
@@ -1343,7 +1343,7 @@ func TestRelease_Hash(t *testing.T) {
 			fields: fields{
 				TorrentName: "That Movie 2008 1080p GBR Blu-ray AVC TrueHD 5.1",
 			},
-			want: "70bb23ff5da4209419b6d83628310a43",
+			want: "fe85a5255f296a2c0d2c58d8ad040c0b",
 		},
 		{
 			name: "24",
