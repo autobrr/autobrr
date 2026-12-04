@@ -187,3 +187,15 @@ func TestBundledDefinitionIRCAuth(t *testing.T) {
 		assert.Nil(t, definition.IRC.Auth, identifier)
 	}
 }
+
+func TestBundledDefinitionSizeUnits(t *testing.T) {
+	s := &Service{definitions: map[string]domain.IndexerDefinition{}}
+	require.NoError(t, s.LoadIndexerDefinitions())
+
+	for _, identifier := range []string{"czteam", "ipt", "norbits", "superbits", "torrentday"} {
+		definition := s.definitions[identifier]
+		require.NotNil(t, definition.IRC, identifier)
+		require.NotEmpty(t, definition.IRC.Channels, identifier)
+		assert.Equal(t, domain.SizeUnitsBinary, definition.IRC.Channels[0].Parse.SizeUnits, identifier)
+	}
+}
