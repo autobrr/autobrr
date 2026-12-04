@@ -356,7 +356,8 @@ jobs:
     name: Merge and publish distribution binaries
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository || github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
-    needs: [ prepare, test, test-irc, testother, web-test ]
+    # docker gates the publish so a release never ships without its images
+    needs: [ prepare, docker, test, test-irc, testother, web-test ]
     env:
       flags: ""
     steps:
@@ -443,82 +444,66 @@ jobs:
       matrix:
         include:
           - platform: linux/386
-            runner: ubuntu-latest
             qemu: true
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/amd64
-            runner: ubuntu-latest
             qemu: false
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/amd64/v2
-            runner: ubuntu-latest
             qemu: false
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/amd64/v3
-            runner: ubuntu-latest
             qemu: false
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/arm/v6
-            runner: ubuntu-24.04-arm
-            qemu: false
+            qemu: true
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/arm/v7
-            runner: ubuntu-24.04-arm
-            qemu: false
+            qemu: true
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            qemu: false
+            qemu: true
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/arm64/v8.2 # Neoverse + Raspberry Pi
-            runner: ubuntu-24.04-arm
-            qemu: false
+            qemu: true
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/arm64/v8.4 # AWS Graviton3
-            runner: ubuntu-24.04-arm
-            qemu: false
+            qemu: true
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/arm64/v9
-            runner: ubuntu-24.04-arm
-            qemu: false
+            qemu: true
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/arm64/v9.2 # Apple M4
-            runner: ubuntu-24.04-arm
-            qemu: false
+            qemu: true
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/ppc64le
-            runner: ubuntu-latest
             qemu: true
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/riscv64
-            runner: ubuntu-latest
             qemu: true
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: linux/s390x
-            runner: ubuntu-latest
             qemu: true
             file: ./distrib/docker/ci.Dockerfile
 
           - platform: windows/amd64
-            # runner: windows-latest
-            runner: ubuntu-latest
             qemu: true
             file: ./distrib/docker/ciwindows.Dockerfile
 
-    runs-on: ${{ matrix.runner || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -596,7 +581,8 @@ jobs:
     name: Publish Docker multi-arch manifest
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository || github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
-    needs: [ docker, test, test-irc, testother, web-test ]
+    # tags go out only after the binaries are published, so a failed release leaves no tagged images behind
+    needs: [ docker, release ]
     steps:
       - name: Download image digests
         uses: actions/download-artifact@v8
