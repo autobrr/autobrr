@@ -29,6 +29,8 @@ type announceProcessor struct {
 	log     zerolog.Logger
 	indexer *domain.IndexerDefinition
 
+	implementation domain.ReleaseImplementation
+
 	releaseSvc releaseService
 	indexerSvc indexerService
 
@@ -38,23 +40,24 @@ type announceProcessor struct {
 
 // NewAnnounceProcessor returns a processor for the indexer's IRC channels.
 func NewAnnounceProcessor(log zerolog.Logger, releaseSvc releaseService, indexerSvc indexerService, indexer *domain.IndexerDefinition) Processor {
-	return newAnnounceProcessor(log.With().Str("network", indexer.IRC.Network).Logger(), releaseSvc, indexerSvc, indexer, indexer.IRC.ChannelsMap)
+	return newAnnounceProcessor(log.With().Str("network", indexer.IRC.Network).Logger(), releaseSvc, indexerSvc, indexer, domain.ReleaseImplementationIRC, indexer.IRC.ChannelsMap)
 }
 
 // NewMatrixAnnounceProcessor returns a processor for the indexer's Matrix rooms, queued by lowercase room name.
 func NewMatrixAnnounceProcessor(log zerolog.Logger, releaseSvc releaseService, indexerSvc indexerService, indexer *domain.IndexerDefinition) *MatrixProcessor {
 	return &MatrixProcessor{
-		announceProcessor: newAnnounceProcessor(log.With().Str("homeserver", indexer.Matrix.Homeserver).Logger(), releaseSvc, indexerSvc, indexer, indexer.Matrix.RoomsMap),
+		announceProcessor: newAnnounceProcessor(log.With().Str("homeserver", indexer.Matrix.Homeserver).Logger(), releaseSvc, indexerSvc, indexer, domain.ReleaseImplementationMatrix, indexer.Matrix.RoomsMap),
 	}
 }
 
-func newAnnounceProcessor(log zerolog.Logger, releaseSvc releaseService, indexerSvc indexerService, indexer *domain.IndexerDefinition, channels map[string]*domain.IndexerIRCV2Channel) *announceProcessor {
+func newAnnounceProcessor(log zerolog.Logger, releaseSvc releaseService, indexerSvc indexerService, indexer *domain.IndexerDefinition, implementation domain.ReleaseImplementation, channels map[string]*domain.IndexerIRCV2Channel) *announceProcessor {
 	ap := &announceProcessor{
-		log:        log.With().Str("module", "announce_processor").Str("indexer", indexer.Name).Logger(),
-		releaseSvc: releaseSvc,
-		indexerSvc: indexerSvc,
-		indexer:    indexer,
-		channels:   channels,
+		log:            log.With().Str("module", "announce_processor").Str("indexer", indexer.Name).Logger(),
+		releaseSvc:     releaseSvc,
+		indexerSvc:     indexerSvc,
+		indexer:        indexer,
+		implementation: implementation,
+		channels:       channels,
 	}
 
 	ap.setupQueues()
@@ -157,6 +160,7 @@ func (a *announceProcessor) processQueue(channelName string, queue chan string) 
 
 		rls := domain.NewRelease(domain.IndexerMinimal{ID: a.indexer.ID, Name: a.indexer.Name, Identifier: a.indexer.Identifier, IdentifierExternal: a.indexer.IdentifierExternal})
 		rls.TraceID = traceID
+		rls.Implementation = a.implementation
 		rls.Protocol = domain.ReleaseProtocol(a.indexer.Protocol)
 
 		// on lines matched

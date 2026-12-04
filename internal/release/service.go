@@ -376,6 +376,7 @@ func (s *Service) ProcessManual(ctx context.Context, req *domain.ReleaseProcessR
 		}
 
 		channel, ok = def.Matrix.GetRoom(def.Matrix.Rooms[0].Name)
+		rls.Implementation = domain.ReleaseImplementationMatrix
 
 	default:
 		return errors.New("implementation %q is not supported", req.IndexerImplementation)
