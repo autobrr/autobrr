@@ -591,6 +591,7 @@ type ReleaseImplementation string
 
 const (
 	ReleaseImplementationIRC     ReleaseImplementation = "IRC"
+	ReleaseImplementationMatrix  ReleaseImplementation = "MATRIX"
 	ReleaseImplementationTorznab ReleaseImplementation = "TORZNAB"
 	ReleaseImplementationNewznab ReleaseImplementation = "NEWZNAB"
 	ReleaseImplementationRSS     ReleaseImplementation = "RSS"
@@ -600,6 +601,8 @@ func (r ReleaseImplementation) String() string {
 	switch r {
 	case ReleaseImplementationIRC:
 		return "IRC"
+	case ReleaseImplementationMatrix:
+		return "MATRIX"
 	case ReleaseImplementationTorznab:
 		return "TORZNAB"
 	case ReleaseImplementationNewznab:
