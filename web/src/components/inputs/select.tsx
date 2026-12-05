@@ -9,6 +9,7 @@ import { CheckIcon, ChevronUpDownIcon } from "@heroicons/react/24/solid";
 import { MultiSelect as RMSC } from "react-multi-select-component";
 
 import { classNames, COL_WIDTHS } from "@utils";
+import type { OptionBasic } from "@domain/constants";
 import { useFormContext } from "@hooks/form";
 import { DocsTooltip } from "@components/tooltips/DocsTooltip";
 import { ErrorField } from "./common";
@@ -484,27 +485,19 @@ export const SelectWide = ({
 
 export const AgeSelect = ({
   duration,
+  options,
+  placeholder,
   setDuration,
   setParsedDuration,
   columns = 6
 }: {
   duration: string;
+  options: OptionBasic[];
+  placeholder: string;
   setDuration: (value: string) => void;
   setParsedDuration: (value: number) => void;
   columns?: number;
 }) => {
-  const options = [
-    { value: '1', label: '1 hour' },
-    { value: '12', label: '12 hours' },
-    { value: '24', label: '1 day' },
-    { value: '168', label: '1 week' },
-    { value: '720', label: '1 month' },
-    { value: '2160', label: '3 months' },
-    { value: '4320', label: '6 months' },
-    { value: '8760', label: '1 year' },
-    { value: '0', label: 'Delete everything' }
-  ];
-
   const smColClass = SMColSpanClasses[columns] || 'sm:col-span-6';
 
   return (
@@ -519,7 +512,7 @@ export const AgeSelect = ({
             <div className="mt-0 relative">
               <ListboxButton className="block w-full relative shadow-xs text-sm text-left rounded-md border pl-3 pr-10 py-2.5 focus:ring-blue-500 dark:focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-500 border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-815 dark:text-gray-400">
                 <span className="block truncate text-gray-500 dark:text-white">
-                  {duration ? options.find(opt => opt.value === duration)?.label : 'Select...'}
+                  {options.find(opt => opt.value === duration)?.label ?? placeholder}
                 </span>
                 <span className="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
                   <ChevronUpDownIcon className="h-5 w-5 text-gray-700 dark:text-gray-500" aria-hidden="true" />
