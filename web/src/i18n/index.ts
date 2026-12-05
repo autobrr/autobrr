@@ -29,7 +29,7 @@ const lazyLocaleBackend: BackendModule = {
   }
 };
 
-export const supportedLanguages = ["en", "de", "cs", "es", "fr", "ru", "no", "zh-CN"] as const;
+export const supportedLanguages = ["en", "de", "cs", "es", "fr", "ru", "no", "sv", "zh-CN"] as const;
 export type Language = (typeof supportedLanguages)[number];
 
 export const getInitialLanguage = (): Language => {
@@ -63,6 +63,10 @@ export const getInitialLanguage = (): Language => {
 
   if (lang.startsWith("no")) {
     return "no";
+  }
+
+  if (lang === "sv" || lang.startsWith("sv-")) {
+    return "sv";
   }
 
   if (lang.startsWith("de")) {
