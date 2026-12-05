@@ -72,6 +72,7 @@ export const RightNav = (props: RightNavProps) => {
           {({ open }) => (
             <>
               <MenuButton
+                aria-label={auth.username ? t("userMenu.openFor", { username: auth.username }) : t("userMenu.open")}
                 className={classNames(
                   "cursor-pointer",
                   open ? "bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white" : "hover:text-gray-900 dark:hover:text-white",
@@ -81,16 +82,13 @@ export const RightNav = (props: RightNavProps) => {
                 )}
               >
                 <span className="hidden hover:cursor-pointer text-sm font-medium sm:flex items-center">
-                  <span className="sr-only">
-                    Open user menu for{" "}
-                  </span>
                   <span className="flex items-center">{auth.username}</span>
                   {auth.authMethod === 'oidc' ? (
                     auth.profilePicture ? (
                       <div className="relative flex-shrink-0 ml-2 w-6 h-6 overflow-hidden rounded-full ring-1 ring-white dark:ring-gray-700">
                         <img
                           src={auth.profilePicture}
-                          alt={`${auth.username}'s profile`}
+                          alt=""
                           className="object-cover w-full h-full transition-opacity duration-200"
                           onError={() => auth.profilePicture = undefined}
                         />

@@ -9,6 +9,8 @@
     "docs": "Docs"
   },
   "userMenu": {
+    "open": "Open user menu",
+    "openFor": "Open user menu for {{username}}",
     "account": "Account",
     "settings": "Settings",
     "logout": "Log out"
