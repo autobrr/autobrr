@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, expect, test, vi } from "vitest";
 import { z } from "zod/mini";
 
-import "@app/i18n";
+import i18n from "@app/i18n";
 import { APIClient } from "@api/APIClient";
 import { AuthenticatedLayout } from "@components/layouts";
 import { AuthContext } from "@utils/Context";
@@ -81,6 +81,23 @@ test.each([
   await waitFor(() => expect(AuthContext.get().isLoggedIn).toBe(false));
   expect(router.state.location.pathname).toBe("/login");
   expect(consumeLoggedOut()).toBe(true);
+});
+
+test.each([
+  { username: "Kim", menuName: "Öppna användarmenyn för Kim" },
+  { username: "", menuName: "Öppna användarmenyn" }
+])("the Swedish user menu has a complete accessible name for username '$username'", async ({ username, menuName }) => {
+  AuthContext.set({ isLoggedIn: true, username, authMethod: "oidc", profilePicture: "/avatar.png" });
+  await i18n.changeLanguage("sv");
+  try {
+    await renderApp();
+    const menuButton = screen.getByRole("button", { name: menuName });
+    fireEvent.click(menuButton);
+    expect(await screen.findByRole("menuitem", { name: "Inställningar" })).toBeTruthy();
+  } finally {
+    cleanup();
+    await i18n.changeLanguage("en");
+  }
 });
 
 test("modes without sessions or accounts hide account and logout", async () => {
