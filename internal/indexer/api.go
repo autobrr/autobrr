@@ -19,6 +19,9 @@ import (
 	"github.com/rs/zerolog"
 )
 
+// crumbsAPIURL points the Orpheus client at Crumbs, which runs the same Gazelle JSON API.
+const crumbsAPIURL = "https://crumbs.wtf/ajax.php"
+
 type apiService interface {
 	TestConnection(ctx context.Context, req domain.IndexerTestApiRequest) (bool, error)
 	GetTorrentByID(ctx context.Context, indexer string, torrentID string) (*domain.TorrentBasic, error)
@@ -136,6 +139,13 @@ func (s *APIService) AddClient(indexer string, settings map[string]string, proxy
 		}
 		s.apiClients[indexer] = ops.NewClient(key, ops.WithHTTPClient(proxyHttpClient), ops.WithLog(subLogger))
 
+	case "crumbs":
+		key, ok := settings["api_key"]
+		if !ok || key == "" {
+			return errors.New("api.Service.AddClient: could not initialize crumbs client: missing var 'api_key'")
+		}
+		s.apiClients[indexer] = ops.NewClient(key, ops.WithUrl(crumbsAPIURL), ops.WithHTTPClient(proxyHttpClient), ops.WithLog(subLogger))
+
 	case "mock":
 		s.apiClients[indexer] = mock.NewMockClient("mock")
 
@@ -195,6 +205,12 @@ func (s *APIService) getClientForTest(req domain.IndexerTestApiRequest) (apiClie
 			return nil, errors.New("api.Service.AddClient: could not initialize orpheus client: missing var 'api_key'")
 		}
 		return ops.NewClient(req.ApiKey, ops.WithHTTPClient(proxyHttpClient), ops.WithLog(subLogger)), nil
+
+	case "crumbs":
+		if req.ApiKey == "" {
+			return nil, errors.New("api.Service.AddClient: could not initialize crumbs client: missing var 'api_key'")
+		}
+		return ops.NewClient(req.ApiKey, ops.WithUrl(crumbsAPIURL), ops.WithHTTPClient(proxyHttpClient), ops.WithLog(subLogger)), nil
 
 	case "mock":
 		return mock.NewMockClient("mock"), nil

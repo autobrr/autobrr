@@ -1,0 +1,102 @@
+---
+version: 2
+#id: crumbs
+name: Crumbs
+identifier: crumbs
+description: Crumbs is a private torrent tracker for MUSIC
+language: en-us
+urls:
+  - https://crumbs.wtf/
+privacy: private
+protocol: torrent
+supports:
+  - api
+  - irc
+# source: gazelle
+settings:
+  - name: torrent_pass
+    type: secret
+    required: true
+    label: Torrent pass
+    help: Right click DL on a torrent and get the torrent_pass.
+
+  - name: api_key
+    type: secret
+    required: true
+    label: API Key
+    help: Settings -> Access Settings -> API Keys - Create a new api token.
+
+irc:
+  network: Crumbs
+  server: irc.crumbs.wtf
+  port: 6697
+  tls: true
+  auth:
+    mechanism: SASL_PLAIN
+  settings:
+    - name: nick
+      type: text
+      required: true
+      label: Nick
+      help: Bot nick. No need to register or group. Eg. user-autobrr
+
+    - name: auth.account
+      type: text
+      required: true
+      label: Account
+      help: Your Crumbs username.
+
+    - name: auth.password
+      type: secret
+      required: true
+      label: IRC Key
+      help: IRC key from the Crumbs IRC page. Not your site password or torrent pass.
+
+  channels:
+    - name: "#uploads"
+      announcers:
+        - CrumbsBot
+      parse:
+        type: single
+        lines:
+          - pattern: '^TORRENT:\s+(?P<releaseName>(?P<title>.+?) – \[(?P<year>\d{4}|0)\] \[(?P<category>[^\]]+)\] (?P<releaseTags>.+?)) – (?P<tags>.*?) – https?:\/\/\S+ – (?P<baseUrl>https?:\/\/.+\/)torrents\.php\?id=(?P<groupId>\d+)&torrentid=(?P<torrentId>\d+)&action=download$'
+            tests:
+              - line: 'TORRENT: cleopatrick – FAKE MOON – [2025] [Album] WEB/FLAC/Lossless – alternative.rock,rock – https://crumbs.wtf/torrents.php?id=10276 – https://crumbs.wtf/torrents.php?id=10276&torrentid=11659&action=download'
+                expect:
+                  releaseName: cleopatrick – FAKE MOON – [2025] [Album] WEB/FLAC/Lossless
+                  title: cleopatrick – FAKE MOON
+                  year: "2025"
+                  category: Album
+                  releaseTags: WEB/FLAC/Lossless
+                  tags: alternative.rock,rock
+                  baseUrl: https://crumbs.wtf/
+                  groupId: "10276"
+                  torrentId: "11659"
+
+              - line: 'TORRENT: B''avarija – Mylėk Mane – [2000] [Album] CD/FLAC/Lossless/Cue/Log/100 – lithuanian,pop – https://crumbs.wtf/torrents.php?id=10277 – https://crumbs.wtf/torrents.php?id=10277&torrentid=11660&action=download'
+                expect:
+                  releaseName: B'avarija – Mylėk Mane – [2000] [Album] CD/FLAC/Lossless/Cue/Log/100
+                  title: B'avarija – Mylėk Mane
+                  year: "2000"
+                  category: Album
+                  releaseTags: CD/FLAC/Lossless/Cue/Log/100
+                  tags: lithuanian,pop
+                  baseUrl: https://crumbs.wtf/
+                  groupId: "10277"
+                  torrentId: "11660"
+
+              - line: 'TORRENT: Rondo – Gyventi Gera – [2006] [Album] CD/FLAC/Lossless/Cue/Log/100 – lithuanian,pop,pop.rock,rock – https://crumbs.wtf/torrents.php?id=10278 – https://crumbs.wtf/torrents.php?id=10278&torrentid=11661&action=download'
+                expect:
+                  releaseName: Rondo – Gyventi Gera – [2006] [Album] CD/FLAC/Lossless/Cue/Log/100
+                  title: Rondo – Gyventi Gera
+                  year: "2006"
+                  category: Album
+                  releaseTags: CD/FLAC/Lossless/Cue/Log/100
+                  tags: lithuanian,pop,pop.rock,rock
+                  baseUrl: https://crumbs.wtf/
+                  groupId: "10278"
+                  torrentId: "11661"
+
+        match:
+          infourl: "/torrents.php?id={{ .groupId }}&torrentid={{ .torrentId }}"
+          downloadurl: "/torrents.php?action=download&id={{ .torrentId }}&torrent_pass={{ .torrent_pass }}"
