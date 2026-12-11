@@ -49,6 +49,7 @@ func (s *Service) runSonarr(ctx context.Context, action *domain.Action, release 
 		PublishDate:      arrPublishDate(release),
 		ImdbID:           release.MetaIMDB,
 		TvdbID:           release.MetaTVDB,
+		TmdbID:           release.MetaTMDB,
 	}
 
 	req.DownloadClientId, req.DownloadClient = arrDownloadClient(cfg.Settings, action)
