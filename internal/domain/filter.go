@@ -795,8 +795,7 @@ func (f *Filter) checkSizeFilter(r *Release) bool {
 // if the haystack is not empty but the uploader is, then a further
 // investigation is needed
 func (f *Filter) checkUploader(r *Release) bool {
-	// only support additional uploader check for RED and OPS
-	if r.Uploader == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops") {
+	if r.Uploader == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops" || r.Indexer.Identifier == "crumbs") {
 		r.AdditionalUploaderCheckRequired = true
 		return true
 	}
@@ -816,7 +815,7 @@ func (f *Filter) checkUploader(r *Release) bool {
 // if the haystack is not empty but the record label is, then a further
 // investigation is needed
 func (f *Filter) checkRecordLabel(r *Release) bool {
-	if r.RecordLabel == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops") {
+	if r.RecordLabel == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops" || r.Indexer.Identifier == "crumbs") {
 		r.AdditionalRecordLabelCheckRequired = true
 		return true
 	}

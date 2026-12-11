@@ -743,7 +743,7 @@ func (s *Service) AdditionalSizeCheck(ctx context.Context, f *domain.Filter, rel
 	l.Debug().Msg("additional api size check required")
 
 	switch release.Indexer.Identifier {
-	case "ggn", "redacted", "ops", "mock":
+	case "ggn", "redacted", "ops", "crumbs", "mock":
 		if (release.Size == 0 && release.AdditionalSizeCheckRequired) || (release.Uploader == "" && release.AdditionalUploaderCheckRequired) || (release.RecordLabel == "" && release.AdditionalRecordLabelCheckRequired) {
 			l.Trace().Str("filter", f.Name).Msg("preparing to check size via api")
 
@@ -824,7 +824,7 @@ func (s *Service) AdditionalUploaderCheck(ctx context.Context, f *domain.Filter,
 	l.Debug().Msg("additional api uploader check required")
 
 	switch release.Indexer.Identifier {
-	case "redacted", "ops", "mock":
+	case "redacted", "ops", "crumbs", "mock":
 		l.Trace().Msg("preparing to check via api")
 
 		torrentInfo, err := s.apiService.GetTorrentByID(ctx, release.Indexer.Identifier, release.TorrentID)
@@ -898,7 +898,7 @@ func (s *Service) AdditionalRecordLabelCheck(ctx context.Context, f *domain.Filt
 	l.Debug().Msg("additional api record label check required")
 
 	switch release.Indexer.Identifier {
-	case "redacted", "ops", "mock":
+	case "redacted", "ops", "crumbs", "mock":
 		l.Trace().Msg("preparing to check via api")
 
 		torrentInfo, err := s.apiService.GetTorrentByID(ctx, release.Indexer.Identifier, release.TorrentID)
