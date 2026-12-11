@@ -38,7 +38,7 @@ irc:
       type: text
       required: true
       label: Nick
-      help: Bot nick. Eg. user|autodl
+      help: Bot nick. No need to register or group. Eg. user-autobrr
 
     - name: auth.account
       type: text
