@@ -9,7 +9,9 @@ import (
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/internal/events"
+	"github.com/autobrr/autobrr/internal/filter"
 	"github.com/autobrr/autobrr/internal/logger"
+	"github.com/autobrr/autobrr/pkg/errors"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -100,6 +102,125 @@ func TestService_Process_PublishesEvent(t *testing.T) {
 
 	// s.bus.Publish is synchronous in EventBus when using standard Publish
 	assert.True(t, published, "RELEASE_NEW event should have been published")
+}
+
+type indexerAPIServiceStub struct {
+	calls   int
+	torrent *domain.TorrentBasic
+	err     error
+}
+
+func (s *indexerAPIServiceStub) GetTorrentByID(_ context.Context, _ string, _ string) (*domain.TorrentBasic, error) {
+	s.calls++
+	return s.torrent, s.err
+}
+
+type downloadServiceStub struct {
+	calls int
+	err   error
+}
+
+func (s *downloadServiceStub) DownloadRelease(_ context.Context, _ *domain.Release) error {
+	s.calls++
+	return s.err
+}
+
+func TestService_processFilters_AdditionalCheckFlags(t *testing.T) {
+	tests := []struct {
+		name    string
+		indexer domain.IndexerMinimal
+		filter  *domain.Filter
+	}{
+		{
+			name:    "size_download",
+			indexer: domain.IndexerMinimal{Name: "TorrentLeech", Identifier: "torrentleech"},
+			filter:  &domain.Filter{ID: 1, Name: "size", MatchReleases: "*no.match*", MaxSize: "10GB"},
+		},
+		{
+			name:    "size_api",
+			indexer: domain.IndexerMinimal{Name: "GazelleGames", Identifier: "ggn"},
+			filter:  &domain.Filter{ID: 1, Name: "size", MatchReleases: "*no.match*", MaxSize: "10GB"},
+		},
+		{
+			name:    "uploader",
+			indexer: domain.IndexerMinimal{Name: "Redacted", Identifier: "redacted"},
+			filter:  &domain.Filter{ID: 1, Name: "uploader", MatchReleases: "*no.match*", MatchUploaders: "uploader1"},
+		},
+		{
+			name:    "record_label",
+			indexer: domain.IndexerMinimal{Name: "Orpheus", Identifier: "ops"},
+			filter:  &domain.Filter{ID: 1, Name: "record label", MatchReleases: "*no.match*", MatchRecordLabels: "label1"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			log := logger.Mock()
+
+			apiSvc := &indexerAPIServiceStub{err: errors.New("api unavailable")}
+			downloadSvc := &downloadServiceStub{err: errors.New("download unavailable")}
+
+			actionSvc := &mockActionService{}
+			actionSvc.On("FindByFilterID", mock.Anything, 2, mock.Anything, false).Return([]*domain.Action{}, nil)
+
+			s := &Service{
+				log:       log,
+				filterSvc: filter.NewService(log, nil, nil, nil, apiSvc, nil, downloadSvc, nil),
+				actionSvc: actionSvc,
+			}
+
+			release := &domain.Release{
+				TorrentName: "WeCrashed.S01.DV.2160p.ATVP.WEB-DL.DDPA5.1.x265-NOSiViD",
+				TorrentID:   "1",
+				Indexer:     tt.indexer,
+			}
+
+			filters := []*domain.Filter{tt.filter, {ID: 2, Name: "no constraints"}}
+
+			err := s.processFilters(t.Context(), filters, release)
+			assert.NoError(t, err)
+
+			assert.Equal(t, 0, apiSvc.calls)
+			assert.Equal(t, 0, downloadSvc.calls)
+			actionSvc.AssertCalled(t, "FindByFilterID", mock.Anything, 2, mock.Anything, false)
+		})
+	}
+}
+
+func TestService_processFilters_ReusesFetchedMetadata(t *testing.T) {
+	log := logger.Mock()
+
+	apiSvc := &indexerAPIServiceStub{torrent: &domain.TorrentBasic{Id: "1", Size: "1GB", Uploader: "uploader1", RecordLabel: "label1"}}
+	downloadSvc := &downloadServiceStub{}
+
+	actionSvc := &mockActionService{}
+	actionSvc.On("FindByFilterID", mock.Anything, 2, mock.Anything, false).Return([]*domain.Action{}, nil)
+
+	s := &Service{
+		log:       log,
+		filterSvc: filter.NewService(log, nil, nil, nil, apiSvc, nil, downloadSvc, nil),
+		actionSvc: actionSvc,
+	}
+
+	release := &domain.Release{
+		TorrentName: "Artist - Albumname [2008] [Single] - FLAC / Lossless / Log / 100% / Cue / CD",
+		TorrentID:   "1",
+		Indexer:     domain.IndexerMinimal{Name: "Redacted", Identifier: "redacted"},
+	}
+
+	filters := []*domain.Filter{
+		{ID: 1, Name: "too small", MaxSize: "100MB"},
+		{ID: 2, Name: "reuses metadata", MinSize: "500MB", MatchUploaders: "uploader1", MatchRecordLabels: "label1"},
+	}
+
+	err := s.processFilters(t.Context(), filters, release)
+	assert.NoError(t, err)
+
+	assert.Equal(t, 1, apiSvc.calls)
+	assert.Equal(t, 0, downloadSvc.calls)
+	assert.Equal(t, uint64(1000000000), release.Size)
+	assert.Equal(t, "uploader1", release.Uploader)
+	assert.Equal(t, "label1", release.RecordLabel)
+	actionSvc.AssertCalled(t, "FindByFilterID", mock.Anything, 2, mock.Anything, false)
 }
 
 func TestCleanupJobKey_ToString(t *testing.T) {
