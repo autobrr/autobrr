@@ -1089,6 +1089,10 @@ export const ListsMetacriticOptions: OptionBasic[] = [
   {
     label: "New Albums",
     value: "https://api.autobrr.com/lists/metacritic/new-albums"
+  },
+  {
+    label: "Trending Albums",
+    value: "https://api.autobrr.com/lists/metacritic/trending-albums"
   }
 ];
 
