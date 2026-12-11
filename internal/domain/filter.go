@@ -449,6 +449,11 @@ func (f *Filter) Sanitize() error {
 func (f *Filter) CheckFilter(r *Release) (*RejectionReasons, bool) {
 	f.RejectReasons = NewRejectionReasons()
 
+	// The release is reused across filters, so checks requested by a previous filter must not carry over.
+	r.AdditionalSizeCheckRequired = false
+	r.AdditionalUploaderCheckRequired = false
+	r.AdditionalRecordLabelCheckRequired = false
+
 	// Max downloads check. If reached return early so other filters can be checked as quick as possible.
 	if f.IsMaxDownloadsLimitEnabled() && !f.checkMaxDownloads() {
 		msg := fmt.Sprintf("reached %d per %s", f.MaxDownloads, f.MaxDownloadsUnit)
