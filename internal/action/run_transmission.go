@@ -58,13 +58,12 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 		return rejections, nil
 	}
 
-	payload := transmissionrpc.TorrentAddPayload{}
+	// Always send paused: when it is left out, Transmission falls back to its own
+	// start-added-torrents setting, and the re-announce below expects a running torrent.
+	payload := transmissionrpc.TorrentAddPayload{Paused: &action.Paused}
 
 	if action.SavePath != "" {
 		payload.DownloadDir = &action.SavePath
-	}
-	if action.Paused {
-		payload.Paused = &action.Paused
 	}
 
 	switch {
