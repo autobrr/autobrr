@@ -1083,6 +1083,14 @@ export const ListsTraktOptions: OptionBasic[] = [
 
 export const ListsMetacriticOptions: OptionBasic[] = [
   {
+    label: "Upcoming PC Games",
+    value: "https://api.autobrr.com/lists/metacritic/upcoming-pc-games"
+  },
+  {
+    label: "New PC Games",
+    value: "https://api.autobrr.com/lists/metacritic/new-pc-games"
+  },
+  {
     label: "Upcoming Albums",
     value: "https://api.autobrr.com/lists/metacritic/upcoming-albums"
   },

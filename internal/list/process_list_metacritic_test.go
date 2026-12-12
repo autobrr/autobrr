@@ -2,11 +2,16 @@ package list
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/internal/list/provider/metacritic"
+
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMetacriticProcessor_process(t *testing.T) {
@@ -83,5 +88,29 @@ func TestMetacriticProcessor_process(t *testing.T) {
 			}
 			assert.Equalf(t, tt.want, got, "process(%v)", tt.args.data)
 		})
+	}
+}
+
+func TestMetacriticGameList(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"games":[{"title":"King's Quest","releaseDate":"2026-01-02"},{"title":"Portal 2"},{"title":"Portal 2"}]}`)
+	}))
+	defer server.Close()
+
+	p := NewMetacriticProcessor(zerolog.Nop(), &domain.List{URL: server.URL})
+	got, err := p.Process(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, &domain.FilterUpdate{
+		MatchReleases: new("*King?s?Quest*,*Kings?Quest*,*Portal?2*"),
+	}, got)
+}
+
+func TestMetacriticEmptyGameList(t *testing.T) {
+	p := &MetacriticProcessor{}
+	for _, games := range [][]metacritic.Game{nil, {}, {{Title: " "}}, {{Title: "???"}}} {
+		got, err := p.process(&metacritic.ListResponse{Games: games})
+		require.NoError(t, err)
+		assert.Nil(t, got)
 	}
 }
