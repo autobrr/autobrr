@@ -5,7 +5,6 @@ package list
 
 import (
 	"context"
-	"strings"
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/internal/list/provider/metacritic"
@@ -47,7 +46,7 @@ func (p *MetacriticProcessor) process(data *metacritic.ListResponse) (*domain.Fi
 
 	if len(data.Albums) == 0 {
 		for _, game := range data.Games {
-			ts.AddTitle(strings.Trim(game.Title, " ?*,"))
+			ts.AddTitle(game.Title)
 		}
 		if ts.Len() == 0 {
 			return nil, nil

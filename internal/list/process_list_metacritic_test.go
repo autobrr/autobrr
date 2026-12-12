@@ -108,9 +108,22 @@ func TestMetacriticGameList(t *testing.T) {
 
 func TestMetacriticEmptyGameList(t *testing.T) {
 	p := &MetacriticProcessor{}
-	for _, games := range [][]metacritic.Game{nil, {}, {{Title: " "}}, {{Title: "???"}}} {
+	for _, games := range [][]metacritic.Game{nil, {}, {{Title: " "}}, {{Title: "???"}}, {{Title: ","}}} {
 		got, err := p.process(&metacritic.ListResponse{Games: games})
 		require.NoError(t, err)
 		assert.Nil(t, got)
 	}
+}
+
+func TestMetacriticReleasePatterns(t *testing.T) {
+	p := &MetacriticProcessor{}
+	got, err := p.process(&metacritic.ListResponse{Games: []metacritic.Game{{Title: "(A)!"}}})
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	require.NotNil(t, got.MatchReleases)
+	assert.Equal(t, "*A*", *got.MatchReleases)
+
+	filter := domain.Filter{MatchReleases: *got.MatchReleases}
+	_, matched := filter.CheckFilter(&domain.Release{TorrentName: "Other.Title"})
+	assert.False(t, matched)
 }
