@@ -1405,10 +1405,6 @@ func (h *Handler) setAuthenticated() {
 	}
 	h.m.Unlock()
 
-	if alreadyAuthenticated {
-		return
-	}
-
 	// Notify state machine - it will handle joining channels and invite commands
 	h.stateMachine.OnAuthenticated()
 }
