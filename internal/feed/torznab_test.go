@@ -170,3 +170,31 @@ func TestTorznabSource_toRelease_metadata(t *testing.T) {
 	assert.Equal(t, 54321, rls.MetaTMDB, "tmdb id")
 	assert.Equal(t, pubDate, rls.PublishDate, "publish date")
 }
+func TestNativeTorznabSignedEnclosure(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/openApi/torznab/api", r.URL.Path)
+		assert.Equal(t, "sample_key", r.URL.Query().Get("apikey"))
+		assert.False(t, r.URL.Query().Has("cat"), "omit empty category filters")
+		w.Header().Set("Content-Type", "application/xml")
+		if r.URL.Query().Get("t") == "caps" {
+			_, _ = w.Write([]byte(`<caps><server title="Example"/><limits default="50" max="100"/><searching><search available="yes" supportedParams="q"/></searching><categories><category id="2000" name="Movies"/></categories></caps>`))
+			return
+		}
+		_, _ = w.Write([]byte(`<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel><title>Example</title>
+   <item><title>Example.2026.1080p</title><guid isPermaLink="false">opaque-id</guid><comments>https://example.org/#/torrent/detail/42</comments>
+   <link>https://example.org/download?token=a%2Bb</link><size>123456</size><pubDate>Tue, 15 Dec 2026 00:00:00 +0800</pubDate>
+   <enclosure type="application/x-bittorrent" length="123456" url="https://example.org/download?token=a%2Bb"/>
+   <torznab:attr name="size" value="123456"/><torznab:attr name="downloadvolumefactor" value="0"/><torznab:attr name="seeders" value="6"/></item></channel></rss>`))
+	}))
+	defer srv.Close()
+	src, err := (&Service{}).newSource(t.Context(), &domain.Feed{Type: string(domain.FeedTypeTorznab), URL: srv.URL + "/openApi/torznab/api", ApiKey: "sample_key"}, zerolog.Nop())
+	require.NoError(t, err)
+	res, err := src.fetch(t.Context(), 0)
+	require.NoError(t, err)
+	require.Len(t, res.entries, 1)
+	assert.Equal(t, "opaque-id", res.entries[0].key)
+	release := res.entries[0].release()
+	assert.True(t, release.Freeleech)
+	assert.Equal(t, "https://example.org/download?token=a%2Bb", release.DownloadURL)
+	assert.Equal(t, "https://example.org/#/torrent/detail/42", release.InfoURL)
+}
