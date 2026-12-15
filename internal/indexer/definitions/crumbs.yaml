@@ -38,13 +38,13 @@ irc:
       type: text
       required: true
       label: Nick
-      help: Bot nick. No need to register or group. Eg. user-autobrr
+      help: Bot nick. No need to register or group it. Eg. nick|autobrr
 
     - name: auth.account
       type: text
       required: true
       label: Account
-      help: Your Crumbs username.
+      help: Your main nick (Crumbs username). Eg. nick
 
     - name: auth.password
       type: secret
