@@ -311,6 +311,27 @@ func TestIRCParserOrpheus_Parse(t *testing.T) {
 	}
 }
 
+func TestAnnounceParserFor_Crumbs(t *testing.T) {
+	t.Parallel()
+
+	rls := NewRelease(IndexerMinimal{0, "Crumbs", "crumbs", "Crumbs"})
+	rls.TorrentName = "B'avarija – Mylėk Mane – [2000] [Album] CD/FLAC/Lossless/Cue/Log/100"
+
+	err := announceParserFor("crumbs").Parse(rls, map[string]string{
+		"releaseName": "B'avarija – Mylėk Mane – [2000] [Album] CD/FLAC/Lossless/Cue/Log/100",
+		"title":       "B'avarija – Mylėk Mane",
+		"year":        "2000",
+		"releaseTags": "CD/FLAC/Lossless/Cue/Log/100",
+	})
+	assert.NoError(t, err)
+
+	assert.True(t, rls.HasLog)
+	assert.Equal(t, 100, rls.LogScore)
+	assert.True(t, rls.HasCue)
+	assert.Equal(t, "Mylėk Mane", rls.Title)
+	assert.Equal(t, "B'avarija", rls.Artists)
+}
+
 func Test_splitInMiddle(t *testing.T) {
 	type args struct {
 		s   string

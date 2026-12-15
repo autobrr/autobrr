@@ -12,17 +12,11 @@ supports:
   - irc
 # source: gazelle
 settings:
-  - name: uid
+  - name: apikey
     type: secret
     required: true
-    label: User ID
-    help: Create rss link at https://www.fuzer.me/getrss.php and find at &u=11111
-
-  - name: passkey
-    type: secret
-    required: true
-    label: PassKey
-    help: Create rss link at https://www.fuzer.me/getrss.php and find at &torrent_pass=...
+    label: API Key
+    help: Find it in your RSS feed link https://rss.fuzer.xyz/feed?apikey=...
 
 irc:
   network: Fuzer
@@ -94,6 +88,4 @@ irc:
 
         match:
           infourl: "/attachment.php?attachmentid={{ .torrentId }}"
-          downloadurl: "/rss/torrent.php/{{ .torrentId }}/{{ .uid }}/{{ .passkey }}/{{ .releaseName }}.torrent"
-          encode:
-            - releaseName
+          downloadurl: "/download?apikey={{ .apikey }}&id={{ .torrentId }}"

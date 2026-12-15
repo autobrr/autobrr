@@ -201,7 +201,7 @@ func announceParserFor(identifier string) IRCParser {
 	switch identifier {
 	case "ggn":
 		return IRCParserGazelleGames{}
-	case "ops":
+	case "ops", "crumbs":
 		return IRCParserOrpheus{}
 	case "redacted":
 		return IRCParserRedacted{}
