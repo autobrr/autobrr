@@ -844,6 +844,8 @@
         "bouncer": "Bouncer (BNC)",
         "bouncerAddress": "Adresa bounceru",
         "bouncerAddressHelp": "Adresa: např. bouncer.server.net:6697",
+        "bouncerReplay": "Přehrát zmeškaná oznámení",
+        "bouncerReplayDesc": "Oznámení, která bouncer přehraje z doby, kdy byl autobrr offline, se zpracují jako nová vydání. Když je vypnuto, autobrr požádá bouncer, aby přehrávání vynechal. soju to podporuje, ZNC přehrává vždy.",
         "botMode": "IRCv3 Bot Mode",
         "proxy": "Proxy",
         "proxyDesc": "Nastavte proxy pro použití při připojování k IRC serveru.",

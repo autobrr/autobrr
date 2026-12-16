@@ -573,7 +573,7 @@ func (h *Handler) handleEvent(r *room, event matrix.Event) {
 			continue
 		}
 
-		if err := subscriber.processor.AddLineToQueue(r.queue, line); err != nil {
+		if err := subscriber.processor.AddLineToQueue(r.queue, line, time.Now()); err != nil {
 			h.log.Error().Err(err).Str("room", r.config.Name).Msg("could not queue matrix announce")
 			continue
 		}
@@ -663,7 +663,7 @@ func (h *Handler) QueueAnnounce(roomName, line string) error {
 		}
 
 		for _, subscriber := range r.subscribers {
-			if err := subscriber.processor.AddLineToQueue(r.queue, line); err != nil {
+			if err := subscriber.processor.AddLineToQueue(r.queue, line, time.Now()); err != nil {
 				return err
 			}
 		}

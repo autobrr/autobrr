@@ -6,6 +6,7 @@ package irc
 import (
 	"bytes"
 	"testing"
+	"time"
 
 	"github.com/autobrr/autobrr/internal/domain"
 
@@ -224,11 +225,13 @@ func TestHandleISupportUpdatesIdentifierComparisons(t *testing.T) {
 }
 
 type recordingAnnounceProcessor struct {
-	lines []string
+	lines   []string
+	sentAts []time.Time
 }
 
-func (p *recordingAnnounceProcessor) AddLineToQueue(_ string, line string) error {
+func (p *recordingAnnounceProcessor) AddLineToQueue(_ string, line string, sentAt time.Time) error {
 	p.lines = append(p.lines, line)
+	p.sentAts = append(p.sentAts, sentAt)
 	return nil
 }
 

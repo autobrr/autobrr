@@ -88,10 +88,12 @@ func TestAnnounceProcessor_SkipsDisabledIndexer(t *testing.T) {
 
 			processor := tt.newProc(releases, indexers, definition)
 
+			sentAt := time.Date(2026, 12, 16, 3, 4, 5, 0, time.UTC)
+
 			announce := func() {
 				t.Helper()
 
-				require.NoError(t, processor.AddLineToQueue(tt.channel, tt.line))
+				require.NoError(t, processor.AddLineToQueue(tt.channel, tt.line, sentAt))
 
 				select {
 				case identifier := <-indexers.checked:
@@ -106,6 +108,7 @@ func TestAnnounceProcessor_SkipsDisabledIndexer(t *testing.T) {
 			case rls := <-releases.releases:
 				assert.Equal(t, tt.want, rls.TorrentName)
 				assert.Equal(t, tt.wantImpl, rls.Implementation)
+				assert.True(t, sentAt.Equal(rls.Timestamp), "release timestamp must be the time the line was sent")
 			case <-time.After(5 * time.Second):
 				t.Fatal("enabled indexer did not produce a release")
 			}

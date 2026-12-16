@@ -844,6 +844,8 @@
       "bouncer": "Bouncer (BNC)",
       "bouncerAddress": "Bounceradresse",
       "bouncerAddressHelp": "Adresse: z.B. bouncer.server.net:6697",
+      "bouncerReplay": "Verpasste Announces wiedergeben",
+      "bouncerReplayDesc": "Announces, die der Bouncer aus der Zeit wiedergibt, in der autobrr offline war, werden als neue Releases verarbeitet. Wenn deaktiviert, bittet autobrr den Bouncer, die Wiedergabe zu überspringen. soju unterstützt das, ZNC gibt immer wieder.",
       "botMode": "IRCv3 Bot Mode",
       "proxy": "Proxy",
       "proxyDesc": "Einen Proxy für die Verbindung zum IRC-Server festlegen.",

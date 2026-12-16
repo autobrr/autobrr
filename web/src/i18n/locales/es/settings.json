@@ -844,6 +844,8 @@
       "bouncer": "Bouncer (BNC)",
       "bouncerAddress": "Dirección del bouncer",
       "bouncerAddressHelp": "Dirección: Ej bouncer.server.net:6697",
+      "bouncerReplay": "Reproducir anuncios perdidos",
+      "bouncerReplayDesc": "Procesa como nuevos lanzamientos los anuncios que el bouncer reproduce de cuando autobrr estaba desconectado. Si está desactivado, autobrr pide al bouncer que omita la reproducción. soju lo admite, ZNC siempre reproduce.",
       "botMode": "Modo Bot IRCv3",
       "proxy": "Proxy",
       "proxyDesc": "Establecer un proxy para conectar al servidor IRC.",

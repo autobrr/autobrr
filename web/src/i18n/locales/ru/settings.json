@@ -846,6 +846,8 @@
       "bouncer": "Bouncer (BNC)",
       "bouncerAddress": "Адрес Bouncer",
       "bouncerAddressHelp": "Адрес: Например, bouncer.server.net:6697",
+      "bouncerReplay": "Воспроизводить пропущенные анонсы",
+      "bouncerReplayDesc": "Анонсы, которые баунсер воспроизводит за время, пока autobrr был офлайн, обрабатываются как новые релизы. Если выключено, autobrr просит баунсер не воспроизводить их. soju это поддерживает, ZNC воспроизводит всегда.",
       "botMode": "Режим бота IRCv3",
       "proxy": "Прокси",
       "proxyDesc": "Установите прокси для IRC.",
