@@ -29,7 +29,7 @@ func NewIrcRepo(log zerolog.Logger, db *DB) *IrcRepo {
 
 func (r *IrcRepo) GetNetworkByID(ctx context.Context, id int64) (*domain.IrcNetwork, error) {
 	queryBuilder := r.db.squirrel.
-		Select("id", "enabled", "name", "server", "port", "tls", "tls_skip_verify", "pass", "nick", "auth_mechanism", "auth_account", "auth_password", "invite_command", "bouncer_addr", "use_bouncer", "bot_mode", "use_proxy", "proxy_id").
+		Select("id", "enabled", "name", "server", "port", "tls", "tls_skip_verify", "pass", "nick", "auth_mechanism", "auth_account", "auth_password", "invite_command", "bouncer_addr", "bouncer_replay", "use_bouncer", "bot_mode", "use_proxy", "proxy_id").
 		From("irc_network").
 		Where(sq.Eq{"id": id})
 
@@ -47,7 +47,7 @@ func (r *IrcRepo) GetNetworkByID(ctx context.Context, id int64) (*domain.IrcNetw
 	var proxyId sql.Null[int64]
 
 	row := r.db.Handler.QueryRowContext(ctx, query, args...)
-	if err := row.Scan(&n.ID, &n.Enabled, &n.Name, &n.Server, &n.Port, &tls, &tlsSkipVerify, &pass, &nick, &n.Auth.Mechanism, &account, &password, &inviteCmd, &bouncerAddr, &n.UseBouncer, &n.BotMode, &n.UseProxy, &proxyId); err != nil {
+	if err := row.Scan(&n.ID, &n.Enabled, &n.Name, &n.Server, &n.Port, &tls, &tlsSkipVerify, &pass, &nick, &n.Auth.Mechanism, &account, &password, &inviteCmd, &bouncerAddr, &n.BouncerReplay, &n.UseBouncer, &n.BotMode, &n.UseProxy, &proxyId); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.ErrRecordNotFound
 		}
@@ -112,7 +112,7 @@ func (r *IrcRepo) DeleteNetwork(ctx context.Context, id int64) error {
 
 func (r *IrcRepo) FindActiveNetworks(ctx context.Context) ([]domain.IrcNetwork, error) {
 	queryBuilder := r.db.squirrel.
-		Select("id", "enabled", "name", "server", "port", "tls", "tls_skip_verify", "pass", "nick", "auth_mechanism", "auth_account", "auth_password", "invite_command", "bouncer_addr", "use_bouncer", "bot_mode", "use_proxy", "proxy_id").
+		Select("id", "enabled", "name", "server", "port", "tls", "tls_skip_verify", "pass", "nick", "auth_mechanism", "auth_account", "auth_password", "invite_command", "bouncer_addr", "bouncer_replay", "use_bouncer", "bot_mode", "use_proxy", "proxy_id").
 		From("irc_network").
 		Where(sq.Eq{"enabled": true})
 
@@ -137,7 +137,7 @@ func (r *IrcRepo) FindActiveNetworks(ctx context.Context) ([]domain.IrcNetwork, 
 		var tls, tlsSkipVerify sql.Null[bool]
 		var proxyId sql.Null[int64]
 
-		if err := rows.Scan(&net.ID, &net.Enabled, &net.Name, &net.Server, &net.Port, &tls, &tlsSkipVerify, &pass, &nick, &net.Auth.Mechanism, &account, &password, &inviteCmd, &bouncerAddr, &net.UseBouncer, &net.BotMode, &net.UseProxy, &proxyId); err != nil {
+		if err := rows.Scan(&net.ID, &net.Enabled, &net.Name, &net.Server, &net.Port, &tls, &tlsSkipVerify, &pass, &nick, &net.Auth.Mechanism, &account, &password, &inviteCmd, &bouncerAddr, &net.BouncerReplay, &net.UseBouncer, &net.BotMode, &net.UseProxy, &proxyId); err != nil {
 			return nil, errors.Wrap(err, "error scanning row")
 		}
 
@@ -163,7 +163,7 @@ func (r *IrcRepo) FindActiveNetworks(ctx context.Context) ([]domain.IrcNetwork, 
 
 func (r *IrcRepo) ListNetworks(ctx context.Context) ([]domain.IrcNetwork, error) {
 	queryBuilder := r.db.squirrel.
-		Select("id", "enabled", "name", "server", "port", "tls", "tls_skip_verify", "pass", "nick", "auth_mechanism", "auth_account", "auth_password", "invite_command", "bouncer_addr", "use_bouncer", "bot_mode", "use_proxy", "proxy_id").
+		Select("id", "enabled", "name", "server", "port", "tls", "tls_skip_verify", "pass", "nick", "auth_mechanism", "auth_account", "auth_password", "invite_command", "bouncer_addr", "bouncer_replay", "use_bouncer", "bot_mode", "use_proxy", "proxy_id").
 		From("irc_network").
 		OrderBy("name ASC")
 
@@ -188,7 +188,7 @@ func (r *IrcRepo) ListNetworks(ctx context.Context) ([]domain.IrcNetwork, error)
 		var tls, tlsSkipVerify sql.Null[bool]
 		var proxyId sql.Null[int64]
 
-		if err := rows.Scan(&net.ID, &net.Enabled, &net.Name, &net.Server, &net.Port, &tls, &tlsSkipVerify, &pass, &nick, &net.Auth.Mechanism, &account, &password, &inviteCmd, &bouncerAddr, &net.UseBouncer, &net.BotMode, &net.UseProxy, &proxyId); err != nil {
+		if err := rows.Scan(&net.ID, &net.Enabled, &net.Name, &net.Server, &net.Port, &tls, &tlsSkipVerify, &pass, &nick, &net.Auth.Mechanism, &account, &password, &inviteCmd, &bouncerAddr, &net.BouncerReplay, &net.UseBouncer, &net.BotMode, &net.UseProxy, &proxyId); err != nil {
 			return nil, errors.Wrap(err, "error scanning row")
 		}
 
@@ -251,7 +251,7 @@ func (r *IrcRepo) ListChannels(networkID int64) ([]domain.IrcChannel, error) {
 
 func (r *IrcRepo) CheckExistingNetwork(ctx context.Context, network *domain.IrcNetwork) (*domain.IrcNetwork, error) {
 	queryBuilder := r.db.squirrel.
-		Select("id", "enabled", "name", "server", "port", "tls", "tls_skip_verify", "pass", "nick", "auth_mechanism", "auth_account", "auth_password", "invite_command", "bouncer_addr", "use_bouncer", "bot_mode", "use_proxy", "proxy_id").
+		Select("id", "enabled", "name", "server", "port", "tls", "tls_skip_verify", "pass", "nick", "auth_mechanism", "auth_account", "auth_password", "invite_command", "bouncer_addr", "bouncer_replay", "use_bouncer", "bot_mode", "use_proxy", "proxy_id").
 		From("irc_network").
 		Where(sq.Eq{"server": network.Server}).
 		Where(sq.Eq{"port": network.Port}).
@@ -275,7 +275,7 @@ func (r *IrcRepo) CheckExistingNetwork(ctx context.Context, network *domain.IrcN
 	var tls, tlsSkipVerify sql.Null[bool]
 	var proxyId sql.Null[int64]
 
-	if err = row.Scan(&net.ID, &net.Enabled, &net.Name, &net.Server, &net.Port, &tls, &tlsSkipVerify, &pass, &nick, &net.Auth.Mechanism, &account, &password, &inviteCmd, &bouncerAddr, &net.UseBouncer, &net.BotMode, &net.UseProxy, &proxyId); err != nil {
+	if err = row.Scan(&net.ID, &net.Enabled, &net.Name, &net.Server, &net.Port, &tls, &tlsSkipVerify, &pass, &nick, &net.Auth.Mechanism, &account, &password, &inviteCmd, &bouncerAddr, &net.BouncerReplay, &net.UseBouncer, &net.BotMode, &net.UseProxy, &proxyId); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			// no result is not an error in our case
 			return nil, nil
@@ -315,6 +315,7 @@ func (r *IrcRepo) StoreNetwork(ctx context.Context, network *domain.IrcNetwork) 
 			"auth_password",
 			"invite_command",
 			"bouncer_addr",
+			"bouncer_replay",
 			"use_bouncer",
 			"bot_mode",
 			"use_proxy",
@@ -334,6 +335,7 @@ func (r *IrcRepo) StoreNetwork(ctx context.Context, network *domain.IrcNetwork) 
 			toNullString(network.Auth.Password),
 			toNullString(network.InviteCommand),
 			toNullString(network.BouncerAddr),
+			network.BouncerReplay,
 			network.UseBouncer,
 			network.BotMode,
 			network.UseProxy,
@@ -365,6 +367,7 @@ func (r *IrcRepo) UpdateNetwork(ctx context.Context, network *domain.IrcNetwork)
 		Set("auth_password", toNullString(network.Auth.Password)).
 		Set("invite_command", toNullString(network.InviteCommand)).
 		Set("bouncer_addr", toNullString(network.BouncerAddr)).
+		Set("bouncer_replay", network.BouncerReplay).
 		Set("use_bouncer", network.UseBouncer).
 		Set("bot_mode", network.BotMode).
 		Set("use_proxy", network.UseProxy).

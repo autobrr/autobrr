@@ -844,6 +844,8 @@
       "bouncer": "Bouncer (BNC)",
       "bouncerAddress": "Bouncer-adresse",
       "bouncerAddressHelp": "Adresse: f.eks. bouncer.server.net:6697",
+      "bouncerReplay": "Spill av tapte announces",
+      "bouncerReplayDesc": "Announces som bounceren spiller av fra perioden autobrr var offline, behandles som nye releases. Når av, ber autobrr bounceren hoppe over avspillingen. soju støtter dette, ZNC spiller alltid av.",
       "botMode": "IRCv3 Bot-modus",
       "proxy": "Proxy",
       "proxyDesc": "Angi en proxy som skal brukes ved tilkobling til IRC-serveren.",

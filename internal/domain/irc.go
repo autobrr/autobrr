@@ -111,6 +111,7 @@ type IrcNetwork struct {
 	InviteCommand    string       `json:"invite_command"`
 	UseBouncer       bool         `json:"use_bouncer"`
 	BouncerAddr      string       `json:"bouncer_addr"`
+	BouncerReplay    bool         `json:"bouncer_replay"`
 	UseProxy         bool         `json:"use_proxy"`
 	ProxyId          int64        `json:"proxy_id"`
 	Proxy            *Proxy       `json:"proxy"`
@@ -159,6 +160,9 @@ func (in IrcNetwork) DetermineIfRestartIsRequired(desiredState *IrcNetwork) ([]s
 	}
 	if in.BouncerAddr != desiredState.BouncerAddr {
 		fieldsChanged = append(fieldsChanged, "bouncer addr")
+	}
+	if in.BouncerReplay != desiredState.BouncerReplay {
+		fieldsChanged = append(fieldsChanged, "bouncer replay")
 	}
 	if in.BotMode != desiredState.BotMode {
 		fieldsChanged = append(fieldsChanged, "bot mode")
@@ -215,6 +219,7 @@ type IrcNetworkWithHealth struct {
 	InviteCommand    string                 `json:"invite_command"`
 	UseBouncer       bool                   `json:"use_bouncer"`
 	BouncerAddr      string                 `json:"bouncer_addr"`
+	BouncerReplay    bool                   `json:"bouncer_replay"`
 	BotMode          bool                   `json:"bot_mode"`
 	CurrentNick      string                 `json:"current_nick"`
 	PreferredNick    string                 `json:"preferred_nick"`

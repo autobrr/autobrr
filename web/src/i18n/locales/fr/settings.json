@@ -844,6 +844,8 @@
       "bouncer": "Bouncer (BNC)",
       "bouncerAddress": "Adresse du bouncer",
       "bouncerAddressHelp": "Adresse : ex. bouncer.server.net:6697",
+      "bouncerReplay": "Rejouer les annonces manquées",
+      "bouncerReplayDesc": "Traite comme nouvelles releases les annonces que le bouncer rejoue depuis la période où autobrr était hors ligne. Si désactivé, autobrr demande au bouncer de ne pas les rejouer. soju le prend en charge, ZNC rejoue toujours.",
       "botMode": "IRCv3 Bot Mode",
       "proxy": "Proxy",
       "proxyDesc": "Définir un proxy pour la connexion au serveur IRC.",

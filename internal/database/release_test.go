@@ -809,6 +809,11 @@ func TestReleaseRepo_Delete(t *testing.T) {
 				expectedRemaining: 2,
 			},
 			{
+				name:              "OlderThan_Keeps_Recently_Actioned",
+				deleteReq:         &domain.DeleteReleaseRequest{OlderThan: 24},
+				expectedRemaining: 1,
+			},
+			{
 				name:              "Indexer_Filter",
 				deleteReq:         &domain.DeleteReleaseRequest{OlderThan: 0, Indexers: []string{"btn", "ptp"}},
 				expectedRemaining: 1,
@@ -851,12 +856,31 @@ func TestReleaseRepo_Delete(t *testing.T) {
 
 						ras := getMockReleaseActionStatus()
 						ras.ReleaseID = mockRel.ID
+						ras.Timestamp = mockRel.Timestamp
 						ras.ActionID = int64(actionMock.ID)
 						ras.FilterID = int64(createdFilters[0].ID)
 						ras.Status = domain.ReleasePushStatusApproved
 						err = repo.StoreReleaseActionStatus(ctx, ras)
 						require.NoError(t, err)
 						_ = i
+					}
+
+				case "OlderThan_Keeps_Recently_Actioned":
+					// a replayed announce carries its old announce time but was pushed just now
+					for _, actionAge := range []time.Duration{time.Hour, 48 * time.Hour} {
+						mockRel := getMockRelease()
+						mockRel.Timestamp = time.Now().Add(-48 * time.Hour)
+						mockRel.FilterID = createdFilters[0].ID
+						err := repo.Store(ctx, mockRel)
+						require.NoError(t, err)
+
+						ras := getMockReleaseActionStatus()
+						ras.ReleaseID = mockRel.ID
+						ras.ActionID = int64(actionMock.ID)
+						ras.FilterID = int64(createdFilters[0].ID)
+						ras.Timestamp = time.Now().Add(-actionAge)
+						err = repo.StoreReleaseActionStatus(ctx, ras)
+						require.NoError(t, err)
 					}
 
 				case "Indexer_Filter":
@@ -923,6 +947,7 @@ func TestReleaseRepo_Delete(t *testing.T) {
 
 						ras := getMockReleaseActionStatus()
 						ras.ReleaseID = mockRel.ID
+						ras.Timestamp = mockRel.Timestamp
 						ras.ActionID = int64(actionMock.ID)
 						ras.FilterID = int64(createdFilters[0].ID)
 						ras.Status = td.status

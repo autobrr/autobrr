@@ -847,6 +847,8 @@
       "bouncer": "Bouncer (BNC)",
       "bouncerAddress": "Bouncer address",
       "bouncerAddressHelp": "Address: Eg bouncer.server.net:6697",
+      "bouncerReplay": "Replay missed announces",
+      "bouncerReplayDesc": "Process announces the bouncer replays from while autobrr was offline as new releases. When off, autobrr asks the bouncer to skip the replay. soju supports this, ZNC always replays.",
       "botMode": "IRCv3 Bot Mode",
       "proxy": "Proxy",
       "proxyDesc": "Set a proxy to be used for connecting to the IRC server.",

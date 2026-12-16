@@ -6,6 +6,7 @@ package announce
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/pkg/errors"
@@ -14,7 +15,7 @@ import (
 )
 
 type Processor interface {
-	AddLineToQueue(channel string, line string) error
+	AddLineToQueue(channel string, line string, sentAt time.Time) error
 }
 
 type releaseService interface {
@@ -35,7 +36,14 @@ type announceProcessor struct {
 	indexerSvc indexerService
 
 	channels map[string]*domain.IndexerIRCV2Channel
-	queues   map[string]chan string
+	queues   map[string]chan queuedLine
+}
+
+// queuedLine is an announce line with the time it was sent, which differs from the time it
+// is received when a bouncer replays lines missed while autobrr was offline.
+type queuedLine struct {
+	text   string
+	sentAt time.Time
 }
 
 // NewAnnounceProcessor returns a processor for the indexer's IRC channels.
@@ -73,11 +81,11 @@ type MatrixProcessor struct {
 }
 
 func (a *announceProcessor) setupQueues() {
-	queues := make(map[string]chan string)
+	queues := make(map[string]chan queuedLine)
 	for name := range a.channels {
 		channelName := strings.ToLower(name)
 
-		queues[channelName] = make(chan string, 128)
+		queues[channelName] = make(chan queuedLine, 128)
 		a.log.Trace().Str("channel", channelName).Msg("setup channel queue")
 	}
 
@@ -86,7 +94,7 @@ func (a *announceProcessor) setupQueues() {
 
 func (a *announceProcessor) setupQueueConsumers() {
 	for queueName, queue := range a.queues {
-		go func(name string, q chan string) {
+		go func(name string, q chan queuedLine) {
 			a.log.Trace().Str("channel", name).Msg("announce: setup queue consumer")
 			a.processQueue(name, q)
 			a.log.Trace().Str("channel", name).Msg("announce: queue consumer stopped")
@@ -101,7 +109,7 @@ func (a *announceProcessor) Stop() {
 	}
 }
 
-func (a *announceProcessor) processQueue(channelName string, queue chan string) {
+func (a *announceProcessor) processQueue(channelName string, queue chan queuedLine) {
 	// the channel config is static for the life of the consumer, so resolve it once.
 	channel, ok := a.channels[channelName]
 	if !ok {
@@ -116,17 +124,23 @@ func (a *announceProcessor) processQueue(channelName string, queue chan string) 
 	for {
 		tmpVars := map[string]string{}
 		parseFailed := false
+		var sentAt time.Time
 		//patternParsed := false
 
 		// one trace id per announce, which can span multiple lines
 		traceID := domain.NewTraceID()
 		l := a.log.With().Str("trace_id", traceID).Logger()
 
-		for _, parseLine := range channel.Parse.Lines {
-			line, err := a.getNextLine(queue)
+		for idx, parseLine := range channel.Parse.Lines {
+			queued, err := a.getNextLine(queue)
 			if err != nil {
 				l.Trace().Err(err).Msg("announce queue closed")
 				return
+			}
+
+			line := queued.text
+			if idx == 0 {
+				sentAt = queued.sentAt
 			}
 
 			l.Trace().Str("line", line).Msg("announce: process line")
@@ -160,6 +174,7 @@ func (a *announceProcessor) processQueue(channelName string, queue chan string) 
 
 		rls := domain.NewRelease(domain.IndexerMinimal{ID: a.indexer.ID, Name: a.indexer.Name, Identifier: a.indexer.Identifier, IdentifierExternal: a.indexer.IdentifierExternal})
 		rls.TraceID = traceID
+		rls.Timestamp = sentAt
 		rls.Implementation = a.implementation
 		rls.Protocol = domain.ReleaseProtocol(a.indexer.Protocol)
 
@@ -174,25 +189,25 @@ func (a *announceProcessor) processQueue(channelName string, queue chan string) 
 	}
 }
 
-func (a *announceProcessor) getNextLine(queue chan string) (string, error) {
+func (a *announceProcessor) getNextLine(queue chan queuedLine) (queuedLine, error) {
 	for {
 		line, ok := <-queue
 		if !ok {
-			return "", errors.New("could not queue line")
+			return queuedLine{}, errors.New("could not queue line")
 		}
 
 		return line, nil
 	}
 }
 
-func (a *announceProcessor) AddLineToQueue(channel string, line string) error {
+func (a *announceProcessor) AddLineToQueue(channel string, line string, sentAt time.Time) error {
 	channel = strings.ToLower(channel)
 	queue, ok := a.queues[channel]
 	if !ok {
 		return errors.New("no queue for channel (%s) found", channel)
 	}
 
-	queue <- line
+	queue <- queuedLine{text: line, sentAt: sentAt}
 
 	a.log.Trace().Str("line", line).Msg("announce: queued line")
 

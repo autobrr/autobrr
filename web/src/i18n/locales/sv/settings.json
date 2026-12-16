@@ -847,6 +847,8 @@
       "bouncer": "IRC-bouncer (BNC)",
       "bouncerAddress": "Adress till IRC-bouncer",
       "bouncerAddressHelp": "Adress, t.ex. bouncer.server.net:6697",
+      "bouncerReplay": "Spela upp missade announces",
+      "bouncerReplayDesc": "Announces som bouncern spelar upp från när autobrr var offline behandlas som nya releaser. När avstängt ber autobrr bouncern att hoppa över uppspelningen. soju stöder detta, ZNC spelar alltid upp.",
       "botMode": "Botläge för IRCv3",
       "proxy": "Proxy",
       "proxyDesc": "Ange en proxyserver för anslutningen till IRC-servern.",

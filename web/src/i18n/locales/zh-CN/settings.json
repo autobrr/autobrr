@@ -846,6 +846,8 @@
       "bouncer": "Bouncer (BNC)",
       "bouncerAddress": "Bouncer 地址",
       "bouncerAddressHelp": "地址：例如 bouncer.server.net:6697",
+      "bouncerReplay": "重放错过的公告",
+      "bouncerReplayDesc": "将 bouncer 重放的 autobrr 离线期间的公告作为新发布处理。关闭后，autobrr 会请求 bouncer 跳过重放。soju 支持此功能，ZNC 始终会重放。",
       "botMode": "IRCv3 机器人模式",
       "proxy": "代理",
       "proxyDesc": "为连接 IRC 服务器设置代理。",

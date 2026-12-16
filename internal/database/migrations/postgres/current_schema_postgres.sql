@@ -113,6 +113,7 @@ CREATE TABLE irc_network
     invite_command  TEXT,
     use_bouncer     BOOLEAN,
     bouncer_addr    TEXT,
+    bouncer_replay  BOOLEAN   DEFAULT TRUE,
     bot_mode        BOOLEAN   DEFAULT FALSE,
     connected       BOOLEAN,
     connected_since TIMESTAMP,
