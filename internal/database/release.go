@@ -1617,7 +1617,10 @@ func (repo *ReleaseRepo) CheckIsDuplicateRelease(ctx context.Context, profile *d
 		Where("ras.status = 'PUSH_APPROVED'")
 
 	if profile.ReleaseName && profile.Hash {
-		//queryBuilder = queryBuilder.Where(repo.db.ILike("r.torrent_name", release.TorrentName))
+		// The hash is built from the normalized title, which drops the episode number, so
+		// different episodes of the same show share it. An exact release also has to match
+		// the release name.
+		queryBuilder = queryBuilder.Where(repo.db.ILike("r.torrent_name", release.TorrentName))
 		queryBuilder = queryBuilder.Where(sq.Eq{"r.normalized_hash": release.NormalizedHash})
 	} else {
 		if profile.Title {
@@ -1626,11 +1629,6 @@ func (repo *ReleaseRepo) CheckIsDuplicateRelease(ctx context.Context, profile *d
 
 		if profile.SubTitle {
 			queryBuilder = queryBuilder.Where(repo.db.ILike("r.sub_title", release.SubTitle))
-		}
-
-		if profile.ReleaseName && profile.Hash {
-			//queryBuilder = queryBuilder.Where(repo.db.ILike("r.torrent_name", release.TorrentName))
-			queryBuilder = queryBuilder.Where(sq.Eq{"r.normalized_hash": release.NormalizedHash})
 		}
 
 		if profile.Year {
