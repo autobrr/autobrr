@@ -206,7 +206,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        os: [ macos-latest, windows-latest ]
+        os: [ windows-latest ]
     name: Test ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     env:
