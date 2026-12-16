@@ -270,7 +270,9 @@ func (sm *ConnectionStateMachine) onStateEntry(state ConnectionState) {
 
 func (sm *ConnectionStateMachine) handleAuthentication() {
 	sm.handler.m.RLock()
-	needsAuth := sm.handler.network.Auth.NickServEnabled() && !sm.handler.saslauthed
+	// a server can log us in before the end of MOTD (certfp, server password);
+	// NickServIdentify sends nothing then, so no reply would ever move us on
+	needsAuth := sm.handler.network.Auth.NickServEnabled() && !sm.handler.saslauthed && !sm.handler.authenticated
 	sm.handler.m.RUnlock()
 
 	if needsAuth {
