@@ -504,8 +504,9 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 	t.Parallel()
 
 	const (
-		magnetURI = "magnet:?xt=urn:btih:deadbeef"
-		detailURL = "https://fake-feed.com/details.php?id=00000"
+		magnetURI  = "magnet:?xt=urn:btih:deadbeef"
+		detailURL  = "https://fake-feed.com/details.php?id=00000"
+		torrentURL = "https://fake-feed.com/torrent/download/00000.rsskey"
 	)
 
 	magnetEnclosure := []*gofeed.Enclosure{{URL: magnetURI, Length: "1", Type: "application/x-bittorrent"}}
@@ -522,6 +523,25 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 			downloadType:    domain.FeedDownloadTypeMagnet,
 			item:            &gofeed.Item{Link: detailURL, Enclosures: magnetEnclosure},
 			wantDownloadURL: detailURL,
+			wantMagnetURI:   magnetURI,
+		},
+		{
+			name:            "magnet type does not treat a torrent link as a magnet",
+			downloadType:    domain.FeedDownloadTypeMagnet,
+			item:            &gofeed.Item{Link: torrentURL, Enclosures: []*gofeed.Enclosure{{URL: torrentURL, Length: "1000", Type: "application/x-bittorrent"}}},
+			wantDownloadURL: torrentURL,
+		},
+		{
+			name:            "magnet type does not treat a bare torrent link as a magnet",
+			downloadType:    domain.FeedDownloadTypeMagnet,
+			item:            &gofeed.Item{Link: torrentURL},
+			wantDownloadURL: torrentURL,
+		},
+		{
+			name:            "magnet link wins over a torrent enclosure with the magnet download type",
+			downloadType:    domain.FeedDownloadTypeMagnet,
+			item:            &gofeed.Item{Link: magnetURI, Enclosures: []*gofeed.Enclosure{{URL: torrentURL, Length: "1000", Type: "application/x-bittorrent"}}},
+			wantDownloadURL: torrentURL,
 			wantMagnetURI:   magnetURI,
 		},
 		{

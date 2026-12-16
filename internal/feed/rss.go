@@ -70,9 +70,11 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 
 	rls.ParseString(item.Title)
 
-	if s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeMagnet {
+	// Only a real magnet goes into MagnetURI. ResolveMagnetURI fetches anything else
+	// over http before each action, which on a feed linking to .torrent files counts
+	// as a grab on the tracker for every release.
+	if s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeMagnet && strings.HasPrefix(item.Link, domain.MagnetURIPrefix) {
 		rls.MagnetURI = item.Link
-		rls.DownloadURL = ""
 	}
 
 	for _, e := range item.Enclosures {

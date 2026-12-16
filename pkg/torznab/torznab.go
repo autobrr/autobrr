@@ -329,7 +329,9 @@ func (c *Client) Search(ctx context.Context, query string, categories []int, off
 	for _, cat := range categories {
 		cats = append(cats, strconv.Itoa(cat))
 	}
-	params.Add("cat", strings.Join(cats, ","))
+	if len(cats) > 0 {
+		params.Add("cat", strings.Join(cats, ","))
+	}
 
 	res, err := c.get(ctx, params)
 	if err != nil {
