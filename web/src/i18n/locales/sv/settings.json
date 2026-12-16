@@ -311,8 +311,9 @@
     "removeReleasesText": "Du håller på att {{scope}}.",
     "removeReleasesScopeAll": "ta bort alla poster i releasehistoriken för {{indexers}}{{statuses}}",
     "removeReleasesScopeOlder": "permanent ta bort alla poster i releasehistoriken som är äldre än {{duration}} för {{indexers}}{{statuses}}",
-    "removeReleasesStatuses": " med någon av följande statusvärden: {{statuses}}",
+    "removeReleasesStatuses": " med något av följande statusvärden: {{statuses}}",
     "duration": {
+      "anyAge": "Ta bort oavsett ålder",
       "allTime": "hela perioden",
       "hour1": "1 timme",
       "hours12": "12 timmar",

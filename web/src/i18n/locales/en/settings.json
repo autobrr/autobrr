@@ -313,6 +313,7 @@
     "removeReleasesScopeOlder": "permanently delete all release history records older than {{duration}} for {{indexers}}{{statuses}}",
     "removeReleasesStatuses": " and with the following release statuses: {{statuses}}",
     "duration": {
+      "anyAge": "Delete regardless of age",
       "allTime": "all time",
       "hour1": "1 hour",
       "hours12": "12 hours",
