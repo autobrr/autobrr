@@ -43,9 +43,14 @@ type Album struct {
 	Title  string `json:"title"`
 }
 
+type Game struct {
+	Title string `json:"title"`
+}
+
 type ListResponse struct {
 	Title  string  `json:"title"`
 	Albums []Album `json:"albums"`
+	Games  []Game  `json:"games"`
 }
 
 func (c *Client) GetList(ctx context.Context, listURL string) (*ListResponse, error) {
