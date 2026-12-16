@@ -1,0 +1,240 @@
+{
+  "announceType": {
+    "NEW": "Ny",
+    "CHECKED": "Kontrollerad",
+    "PROMO": "Kampanj",
+    "PROMO_GP": "Kampanj (Golden Popcorn)",
+    "RESURRECTED": "Återupplivad"
+  },
+  "maxDownloadsWindowType": {
+    "FIXED": "Fast period (nollställs enligt kalendern)",
+    "ROLLING": "Rullande period (glidande tidsfönster)"
+  },
+  "rtorrentPriority": {
+    "DEFAULT": "Standard",
+    "LOW": "Låg",
+    "NORMAL": "Normal",
+    "HIGH": "Hög"
+  },
+  "downloadClient": {
+    "QBITTORRENT": {
+      "label": "qBittorrent",
+      "description": "Lägg till torrenter direkt i qBittorrent"
+    },
+    "DELUGE_V1": {
+      "label": "Deluge",
+      "description": "Lägg till torrenter direkt i Deluge"
+    },
+    "DELUGE_V2": {
+      "label": "Deluge 2",
+      "description": "Lägg till torrenter direkt i Deluge 2"
+    },
+    "RTORRENT": {
+      "label": "rTorrent",
+      "description": "Lägg till torrenter direkt i rTorrent"
+    },
+    "TRANSMISSION": {
+      "label": "Transmission",
+      "description": "Lägg till torrenter direkt i Transmission"
+    },
+    "PORLA": {
+      "label": "Porla",
+      "description": "Lägg till torrenter direkt i Porla"
+    },
+    "ARIA2": {
+      "label": "aria2",
+      "description": "Lägg till torrenter direkt i aria2"
+    },
+    "RADARR": {
+      "label": "Radarr",
+      "description": "Skicka till Radarr som avgör om releasen ska hämtas"
+    },
+    "SONARR": {
+      "label": "Sonarr",
+      "description": "Skicka till Sonarr som avgör om releasen ska hämtas"
+    },
+    "LIDARR": {
+      "label": "Lidarr",
+      "description": "Skicka till Lidarr som avgör om releasen ska hämtas"
+    },
+    "WHISPARR": {
+      "label": "Whisparr (v2)",
+      "description": "Skicka till Whisparr som avgör om releasen ska hämtas"
+    },
+    "WHISPARR_V3": {
+      "label": "Whisparr (v3)",
+      "description": "Skicka till Whisparr som avgör om releasen ska hämtas"
+    },
+    "READARR": {
+      "label": "Readarr",
+      "description": "Skicka till Readarr som avgör om releasen ska hämtas"
+    },
+    "SPORTARR": {
+      "label": "Sportarr",
+      "description": "Skicka till Sportarr som avgör om releasen ska hämtas"
+    },
+    "SABNZBD": {
+      "label": "SABnzbd",
+      "description": "Lägg till NZB-filer direkt i SABnzbd"
+    },
+    "NZBGET": {
+      "label": "NZBGet",
+      "description": "Lägg till NZB-filer direkt i NZBGet"
+    }
+  },
+  "actionType": {
+    "TEST": {
+      "label": "Test",
+      "description": "En enkel åtgärd för att testa ett filter."
+    },
+    "WATCH_FOLDER": {
+      "label": "Bevakad mapp",
+      "description": "Spara torrentfiler som matchar filtret i en bevakad mapp"
+    },
+    "WEBHOOK": {
+      "label": "Webhook",
+      "description": "Anropa en webhook"
+    },
+    "EXEC": {
+      "label": "Kör kommando",
+      "description": "Kör ett eget kommando när en release matchar filtret"
+    },
+    "QBITTORRENT": {
+      "label": "qBittorrent",
+      "description": "Lägg till torrenter direkt i qBittorrent"
+    },
+    "DELUGE_V1": {
+      "label": "Deluge",
+      "description": "Lägg till torrenter direkt i Deluge"
+    },
+    "DELUGE_V2": {
+      "label": "Deluge v2",
+      "description": "Lägg till torrenter direkt i Deluge 2"
+    },
+    "RTORRENT": {
+      "label": "rTorrent",
+      "description": "Lägg till torrenter direkt i rTorrent"
+    },
+    "TRANSMISSION": {
+      "label": "Transmission",
+      "description": "Lägg till torrenter direkt i Transmission"
+    },
+    "PORLA": {
+      "label": "Porla",
+      "description": "Lägg till torrenter direkt i Porla"
+    },
+    "ARIA2": {
+      "label": "aria2",
+      "description": "Lägg till torrenter direkt i aria2"
+    },
+    "RADARR": {
+      "label": "Radarr",
+      "description": "Skicka till Radarr som avgör om releasen ska hämtas"
+    },
+    "SONARR": {
+      "label": "Sonarr",
+      "description": "Skicka till Sonarr som avgör om releasen ska hämtas"
+    },
+    "LIDARR": {
+      "label": "Lidarr",
+      "description": "Skicka till Lidarr som avgör om releasen ska hämtas"
+    },
+    "WHISPARR": {
+      "label": "Whisparr (v2)",
+      "description": "Skicka till Whisparr som avgör om releasen ska hämtas"
+    },
+    "WHISPARR_V3": {
+      "label": "Whisparr (v3)",
+      "description": "Skicka till Whisparr som avgör om releasen ska hämtas"
+    },
+    "READARR": {
+      "label": "Readarr",
+      "description": "Skicka till Readarr som avgör om releasen ska hämtas"
+    },
+    "SPORTARR": {
+      "label": "Sportarr",
+      "description": "Skicka till Sportarr som avgör om releasen ska hämtas"
+    },
+    "SABNZBD": {
+      "label": "SABnzbd",
+      "description": "Lägg till i SABnzbd"
+    },
+    "NZBGET": {
+      "label": "NZBGet",
+      "description": "Lägg till i NZBGet"
+    }
+  },
+  "pushStatus": {
+    "PUSH_REJECTED": "Avvisad",
+    "PUSH_APPROVED": "Godkänd",
+    "PENDING": "Väntar",
+    "PUSH_ERROR": "Fel"
+  },
+  "notificationType": {
+    "BARK": "Bark",
+    "DISCORD": "Discord",
+    "GOTIFY": "Gotify",
+    "LUNASEA": "LunaSea",
+    "NOTIFIARR": "Notifiarr",
+    "NTFY": "Ntfy",
+    "PUSHOVER": "Pushover",
+    "SHOUTRRR": "Shoutrrr",
+    "TELEGRAM": "Telegram",
+    "WEBHOOK": "Webhook",
+    "BUILTIN": "Inbyggd"
+  },
+  "event": {
+    "PUSH_REJECTED": {
+      "label": "Sändningen avvisades",
+      "description": "När ett *arr-program eller en hämtningsklient avvisar en release"
+    },
+    "PUSH_APPROVED": {
+      "label": "Sändningen godkändes",
+      "description": "När ett *arr-program eller en hämtningsklient godkänner en release"
+    },
+    "PUSH_ERROR": {
+      "label": "Sändningen misslyckades",
+      "description": "När ett fel uppstår vid sändning till ett *arr-program eller en hämtningsklient"
+    },
+    "IRC_DISCONNECTED": {
+      "label": "IRC-anslutningen bröts",
+      "description": "När anslutningen till ett IRC-nätverk oväntat bryts"
+    },
+    "IRC_RECONNECTED": {
+      "label": "IRC-anslutningen återupprättades",
+      "description": "När anslutningen till ett IRC-nätverk återupprättas efter ett fel"
+    },
+    "IRC_UNHEALTHY": {
+      "label": "Problem med IRC",
+      "description": "När ett IRC-nätverk har haft problem i 15 minuter eller anslutningen har stoppats på grund av ett allvarligt fel"
+    },
+    "IRC_HEALTHY": {
+      "label": "IRC fungerar igen",
+      "description": "När ett IRC-nätverk fungerar igen efter ett rapporterat problem"
+    },
+    "LIST_REFRESH_SUCCESS": {
+      "label": "Listan har uppdaterats",
+      "description": "När listan och filtren har uppdaterats"
+    },
+    "LIST_REFRESH_ERROR": {
+      "label": "Listan kunde inte uppdateras",
+      "description": "När det inte går att uppdatera en lista"
+    },
+    "FEED_REFRESH_SUCCESS": {
+      "label": "Flödet har uppdaterats",
+      "description": "När ett flöde har uppdaterats"
+    },
+    "FEED_REFRESH_ERROR": {
+      "label": "Flödet kunde inte uppdateras",
+      "description": "När det inte går att uppdatera ett flöde"
+    },
+    "APP_UPDATE_AVAILABLE": {
+      "label": "Ny uppdatering",
+      "description": "När det finns en uppdatering för autobrr"
+    },
+    "RELEASE_NEW": {
+      "label": "Ny release",
+      "description": "När en indexerare annonserar en ny release, före filtrering"
+    }
+  }
+}

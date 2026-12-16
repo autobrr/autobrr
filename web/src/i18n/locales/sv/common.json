@@ -1,0 +1,324 @@
+{
+  "appName": "autobrr",
+  "nav": {
+    "dashboard": "Översikt",
+    "filters": "Filter",
+    "releases": "Releaser",
+    "settings": "Inställningar",
+    "logs": "Loggar",
+    "docs": "Dokumentation"
+  },
+  "userMenu": {
+    "account": "Konto",
+    "settings": "Inställningar",
+    "logout": "Logga ut"
+  },
+  "forms": {
+    "chooseOption": "Välj ett alternativ"
+  },
+  "input": {
+    "invalidRegex": "Ogiltigt reguljärt uttryck"
+  },
+  "keyField": {
+    "show": "Visa",
+    "copyToClipboard": "Kopiera till urklipp",
+    "copySuccess": "API-nyckeln har kopierats till urklipp.",
+    "copyFailed": "Det gick inte att kopiera API-nyckeln."
+  },
+  "modal": {
+    "remove": "Ta bort",
+    "cancel": "Avbryt",
+    "forceRun": "Kör ändå",
+    "confirmationPhrase": "Jag förstår",
+    "forceRunPlaceholder": "Skriv ”{{phrase}}” för att aktivera knappen"
+  },
+  "header": {
+    "logoutSuccess": "Du har loggats ut. Hej då!",
+    "openMainMenu": "Öppna huvudmenyn",
+    "newUpdateAvailable": "En uppdatering finns tillgänglig",
+    "listRefreshFailed": "Det gick inte att uppdatera listan",
+    "multipleListRefreshesFailed": "Det gick inte att uppdatera flera listor",
+    "ircNetworkUnhealthy": "Ett IRC-nätverk har problem",
+    "multipleIrcNetworksUnhealthy": "Flera IRC-nätverk har problem",
+    "dismiss": "Stäng"
+  },
+  "inbox": {
+    "title": "Aviseringar",
+    "unreadCount": "Antal olästa: {{unread}}",
+    "markRead": "Markera som läst",
+    "markAllRead": "Markera alla som lästa",
+    "delete": "Ta bort",
+    "viewAll": "Visa alla aviseringar",
+    "empty": "Inga aviseringar",
+    "emptyDescription": "Här visas händelser som skickas till den inbyggda aviseringstjänsten.",
+    "clearAll": "Rensa alla",
+    "clearTitle": "Rensa aviseringar",
+    "clearText": "Vill du ta bort alla aviseringar? Det går inte att ångra.",
+    "confirmMarkReadOne": "Vill du markera den här aviseringen som läst?",
+    "confirmMarkReadMany": "Vill du markera de {{selected}} valda aviseringarna som lästa?",
+    "confirmMarkAllRead": "Alla olästa aviseringar kommer att markeras som lästa.",
+    "confirmMarkAllReadFiltered": "Alla olästa aviseringar kommer att markeras som lästa, även de som döljs av det aktuella filtret.",
+    "deleteTitle": "Ta bort aviseringar",
+    "confirmDeleteOne": "Vill du ta bort den här aviseringen? Det går inte att ångra.",
+    "confirmDeleteMany": "Vill du ta bort de {{selected}} valda aviseringarna? Det går inte att ångra.",
+    "cleared": "Aviseringarna har rensats",
+    "unread": "Oläst",
+    "filterLabel": "Filtrera aviseringar",
+    "filterAll": "Alla",
+    "filterUnread": "Olästa",
+    "caughtUp": "Du har läst allt",
+    "caughtUpDescription": "Du har inga olästa aviseringar just nu.",
+    "loadError": "Det gick inte att läsa in aviseringarna",
+    "loadErrorDescription": "Något gick fel när dina aviseringar hämtades.",
+    "retry": "Försök igen",
+    "showAll": "Visa alla aviseringar",
+    "configure": "Välj händelser",
+    "searchRelease": "Sök efter releaser med det här namnet",
+    "viewReleaseNotes": "Visa versionsinformation",
+    "selected": "{{selected}} av {{total}} valda",
+    "selectAll": "Markera alla på den här sidan",
+    "selectMessage": "Markera {{title}}",
+    "eventFilter": "Händelsetyp",
+    "allEvents": "Alla händelser",
+    "moreActions": "Fler åtgärder",
+    "columns": {
+      "age": "Ålder",
+      "message": "Meddelande",
+      "event": "Händelsetyp",
+      "actions": "Åtgärder"
+    },
+    "fields": {
+      "indexer": "Indexerare",
+      "filter": "Filter",
+      "action": "Åtgärd"
+    }
+  },
+  "logs": {
+    "title": "Loggar",
+    "filterPlaceholder": "Ange ett reguljärt uttryck för att filtrera loggarna …",
+    "clearTitle": "Rensa loggvyn",
+    "cleared": "Loggvyn har rensats.",
+    "filesTitle": "Loggfiler",
+    "filesDescription": "Hämta äldre loggfiler.",
+    "columns": {
+      "name": "Namn",
+      "lastModified": "Senast ändrad",
+      "size": "Storlek"
+    },
+    "noOldFiles": "Inga äldre loggfiler",
+    "sanitizing": "Känsliga uppgifter tas bort ur kopian av loggfilen. Vänta …",
+    "sanitizingShort": "Tar bort känsliga logguppgifter …",
+    "downloadFile": "Hämta fil",
+    "options": {
+      "scrollOnNewMessage": "Rulla längst ned vid nya meddelanden",
+      "indentLogLines": "Dra in loggrader",
+      "indentLogLinesDescription": "Dra in fortsättningsrader så att de börjar i linje med meddelandet.",
+      "hideWrappedText": "Dölj radbruten text",
+      "hideWrappedTextDescription": "Dölj den del av texten som inte ryms på första raden."
+    }
+  },
+  "releaseTable": {
+    "noResults": "Inga träffar",
+    "error": "Fel",
+    "details": "Detaljer",
+    "downloadTorrent": "Hämta torrentfil",
+    "visitTorrentInfo": "Öppna torrentens informationssida",
+    "actionReplayed": "{{action}} har körts igen",
+    "retry": "Försök igen",
+    "action": "Åtgärd",
+    "labels": {
+      "category": "Kategori",
+      "size": "Storlek",
+      "misc": "Övrigt"
+    },
+    "columns": {
+      "age": "Ålder",
+      "release": "Release",
+      "links": "Länkar",
+      "actions": "Åtgärder",
+      "indexer": "Indexerare"
+    },
+    "status": {
+      "error": "fel",
+      "rejected": "avvisad",
+      "approved": "godkänd",
+      "pending": "väntar"
+    },
+    "fields": {
+      "release": "Release",
+      "indexer": "Indexerare",
+      "protocol": "Protokoll",
+      "implementation": "Implementering",
+      "announceType": "Typ av annonsering",
+      "category": "Kategori",
+      "uploader": "Uppladdare",
+      "size": "Storlek",
+      "title": "Titel",
+      "year": "År",
+      "season": "Säsong",
+      "episode": "Avsnitt",
+      "resolution": "Upplösning",
+      "source": "Källa",
+      "codec": "Kodek",
+      "hdr": "HDR",
+      "group": "Grupp",
+      "container": "Behållarformat",
+      "origin": "Ursprung",
+      "type": "Typ",
+      "client": "Klient",
+      "filter": "Filter",
+      "time": "Tid",
+      "rejected": "Orsak till avvisning"
+    },
+    "previous": "Föregående",
+    "next": "Nästa",
+    "prev": "Föreg.",
+    "first": "Första",
+    "last": "Sista",
+    "itemsPerPage": "Poster per sida",
+    "entries": "{{count}} poster",
+    "pageOf": "Sida {{page}} av {{total}}",
+    "pagination": "Sidnavigering",
+    "toggleView": "Byt vy",
+    "goIncognito": "Aktivera inkognitoläge",
+    "exitIncognito": "Avsluta inkognitoläget"
+  },
+  "releaseSearch": {
+    "title": "Releaser",
+    "descriptionPrefix": "Sökningen använder mönster för att hitta matchande releaser.",
+    "clickHere": "Klicka här",
+    "descriptionSuffix": "för att få tips om hur du hittar det du söker.",
+    "searchTips": "Söktips",
+    "wildcardIntro": "Du kan använda <strong>två</strong> <highlight>jokertecken</highlight> i sökmönster.",
+    "percentRule": "– Procenttecken (<code1 />) matchar en valfri <italic>följd</italic> av tecken (motsvarar <code2 /> i ett reguljärt uttryck).",
+    "underscoreRule": "– Understreck (<code1 />) matchar <italic>exakt ett</italic> valfritt tecken (motsvarar <code2 /> i ett reguljärt uttryck).",
+    "keywordFaceting": "Du kan också <highlight>filtrera med nyckelord</highlight>.",
+    "supportedKeywords": "Du kan använda <category>category</category>, <codec>codec</codec>, <episode>episode</episode>, <filter>filter</filter>, <group>group</group>, <hdr>hdr</hdr>, <resolution>resolution</resolution>, <season>season</season>, <source>source</source>, <title>title</title> och <year>year</year>.",
+    "examples": "Exempel:",
+    "exampleYearResolution": "alla releaser från 2022 med upplösningen 1080p",
+    "exampleGroupHdr": "alla Dolby Vision-releaser från en viss grupp, här Framestor",
+    "exampleMovieTitle": "alla releaser i 1080p vars namn börjar med ”Movie Title”",
+    "exampleShowEpisode": "alla releaser vars namn börjar med ”The Show” och som gäller säsong 5, avsnitt 3",
+    "exampleCollectionSpace": "alla releaser vars namn innehåller ”collection hd” i den ordningen, med ett mellanslag mellan orden",
+    "exampleCollectionWildcard": "alla releaser vars namn innehåller ”collection” följt av ”hd”, med exakt ett valfritt tecken mellan orden, till exempel ett mellanslag eller en punkt",
+    "docsPrefix": "På dokumentationssidan",
+    "docsLink": "Så använder du sökfunktionen",
+    "docsSuffix": "hittar du fler exempel och aktuell information."
+  },
+  "releaseFilters": {
+    "all": "Alla",
+    "searchPlaceholder": "Sök efter releaser …",
+    "indexer": "Indexerare",
+    "indexersCount": "{{count}} indexerare",
+    "clearSelection": "Rensa markeringen",
+    "pushStatus": "Sändningsstatus"
+  },
+  "activityTable": {
+    "title": "Senaste aktivitet",
+    "loading": "Läser in …",
+    "noRecentActivity": "Ingen aktivitet den senaste tiden",
+    "columns": {
+      "age": "Ålder",
+      "release": "Release",
+      "actions": "Åtgärder",
+      "indexer": "Indexerare"
+    }
+  },
+  "dashboardStats": {
+    "title": "Statistik",
+    "filteredReleases": "Filtrerade releaser",
+    "approvedPushes": "Godkända sändningar",
+    "rejectedPushes": "Avvisade sändningar",
+    "erroredPushes": "Misslyckade sändningar"
+  },
+  "dashboardCustomize": {
+    "customize": "Anpassa",
+    "done": "Klar",
+    "reset": "Återställ",
+    "hint": "Dra i handtaget för att flytta widgetar av samma storlek. Klicka på ögat för att visa eller dölja en widget.",
+    "move": "Flytta widgeten",
+    "show": "Visa widgeten",
+    "hide": "Dölj widgeten"
+  },
+  "dashboardCharts": {
+    "activityTitle": "Aktivitet",
+    "range_7d": "7 d",
+    "range_30d": "30 d",
+    "range_90d": "90 d",
+    "range_1y": "1 år",
+    "range_all": "Hela perioden",
+    "volumeTitle": "Hämtad datamängd",
+    "heatmapTitle": "Aktivitet per timme",
+    "topIndexersTitle": "Indexerare med flest godkända sändningar",
+    "topFiltersTitle": "Filter med flest godkända sändningar",
+    "seriesMatches": "Träffar",
+    "seriesApproved": "Godkända",
+    "seriesRejected": "Avvisade",
+    "seriesErrored": "Misslyckade",
+    "downloaded": "Hämtat",
+    "releases": "Releaser",
+    "matches": "Träffar",
+    "approved": "Godkända",
+    "indexer": "Indexerare",
+    "filter": "Filter",
+    "heatmapLess": "Färre",
+    "heatmapMore": "Fler",
+    "loadError": "Det gick inte att läsa in statistiken"
+  },
+  "theme": {
+    "light": "Ljust",
+    "dark": "Mörkt",
+    "system": "Systemets tema",
+    "toggleLightToDark": "Ljust läge (klicka för mörkt läge)",
+    "toggleDarkToSystem": "Mörkt läge (klicka för systemets tema)",
+    "toggleSystemToLight": "Systemets tema (klicka för ljust läge)"
+  },
+  "language": {
+    "label": "Språk",
+    "english": "English",
+    "french": "Français",
+    "german": "Deutsch",
+    "norwegian": "Norsk",
+    "russian": "Русский",
+    "simplifiedChinese": "简体中文",
+    "spanish": "Español",
+    "czech": "Čeština",
+    "swedish": "Svenska"
+  },
+  "toast": {
+    "success": "Klart",
+    "error": "Fel",
+    "warning": "Varning",
+    "info": "Information",
+    "close": "Stäng"
+  },
+  "warning": {
+    "defaultTitle": "Varning!",
+    "srOnly": "Information"
+  },
+  "errorPage": {
+    "unrecoverable": "Ett fel gör att sidan inte kan fortsätta.",
+    "offline": "Det gick inte att ansluta till autobrr. Kontrollera att programmet körs och att nätverksanslutningen fungerar.",
+    "reportPrefix": "Rapportera gärna felet på vår",
+    "github": "GitHub-sida",
+    "discord": "vår officiella Discord-kanal",
+    "reportMiddle": "eller i",
+    "recoveryHint": "Du kan försöka återställa sidan med knappen nedan eller starta om autobrr. Det är inte säkert att det löser problemet.",
+    "reset": "Återställ sidan"
+  },
+  "notFound": {
+    "status404": "404 – Sidan hittades inte",
+    "title": "Hoppsan, här blev det visst lite för mycket brr!",
+    "bugPrefix": "Tror du att det här beror på en bugg?",
+    "reportPrefix": "Rapportera den gärna på vår",
+    "github": "GitHub-sida",
+    "discord": "vår officiella Discord-kanal",
+    "reportMiddle": "eller i",
+    "backOnTrack": "Tillbaka till översikten för mer brr!",
+    "backToDashboard": "Tillbaka till översikten",
+    "filterStatus404": "Status 404",
+    "filterTitlePrefix": "Filtret med id",
+    "filterTitleSuffix": "hittades inte.",
+    "backToFilters": "Tillbaka till filtren"
+  }
+}
