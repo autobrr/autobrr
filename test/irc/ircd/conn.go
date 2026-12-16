@@ -230,7 +230,17 @@ func (c *conn) tryRegister() {
 	c.sendf(":%s 002 %s :Your host is %s", serverName, nick, serverName)
 	c.sendf(":%s 003 %s :This server is for tests", serverName, nick)
 	c.sendf(":%s 004 %s %s testircd oiwr biklmnopstv", serverName, nick, serverName)
-	c.sendf(":%s 005 %s CHANTYPES=# PREFIX=(ov)@+ NETWORK=Test CASEMAPPING=ascii :are supported by this server", serverName, nick)
+	isupport := "CHANTYPES=# PREFIX=(ov)@+ NETWORK=Test CASEMAPPING=ascii"
+	if c.srv.botMode {
+		isupport += " BOT=B"
+	}
+	c.sendf(":%s 005 %s %s :are supported by this server", serverName, nick, isupport)
+
+	if c.srv.loggedInAtConnect {
+		c.account = nick
+		c.sendf(":%s MODE %s +r", serverName, nick)
+	}
+
 	c.sendf(":%s 375 %s :- %s Message of the Day -", serverName, nick, serverName)
 	c.sendf(":%s 372 %s :- in-process test ircd", serverName, nick)
 	c.sendf(":%s 376 %s :End of /MOTD command.", serverName, nick)

@@ -220,6 +220,67 @@ func TestNickServAuth(t *testing.T) {
 	inst.WaitForMonitoring("#ns", 10*time.Second)
 }
 
+// TestBotModeAuth verifies that a network with bot mode joins once the +B echo
+// arrives, whatever the login. With SASL the 900 lands before registration ends,
+// so that echo finds the client already authenticated and still has to start the
+// joins. NickServ answers with both a NOTICE and +r, and the second signal must
+// not join again.
+func TestBotModeAuth(t *testing.T) {
+	tests := []struct {
+		name string
+		auth domain.IRCAuth
+	}{
+		{name: "none", auth: harness.None()},
+		{name: "nickserv", auth: harness.NickServ("autobrr", "nspass")},
+		{name: "sasl", auth: harness.SASL("autobrr", "s3cret")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv := ircd.New(t, ircd.WithAccount("autobrr", "s3cret"), ircd.BotMode())
+			srv.AddChannel("#bot", ircd.Announcer("ann"))
+
+			def := harness.MinimalDefinition("bot", "#bot", "ann")
+			net := harness.Network(srv, "autobrr", tt.auth, harness.Channel("#bot"))
+			net.BotMode = true
+
+			inst := harness.Start(t, net, harness.Defs(def))
+			inst.WaitForMonitoring("#bot", 10*time.Second)
+			inst.WaitForHealthy(5 * time.Second)
+
+			time.Sleep(500 * time.Millisecond)
+			require.Equal(t, 1, srv.JoinCount("#bot"), "expected a single join")
+		})
+	}
+}
+
+// TestNickServLoggedInAtConnect verifies that a NickServ network joins when the
+// server has already logged the client in before the end of MOTD. No IDENTIFY
+// goes out for a client that is logged in, so no NickServ reply starts the joins.
+func TestNickServLoggedInAtConnect(t *testing.T) {
+	for _, botMode := range []bool{false, true} {
+		name := "plain"
+		if botMode {
+			name = "bot mode"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			srv := ircd.New(t, ircd.LoggedInAtConnect(), ircd.BotMode())
+			srv.AddChannel("#ns", ircd.RegisteredOnly(), ircd.Announcer("ann"))
+
+			def := harness.MinimalDefinition("ns", "#ns", "ann")
+			net := harness.Network(srv, "autobrr", harness.NickServ("autobrr", "nspass"), harness.Channel("#ns"))
+			net.BotMode = botMode
+
+			inst := harness.Start(t, net, harness.Defs(def))
+			inst.WaitForMonitoring("#ns", 10*time.Second)
+			inst.WaitForHealthy(5 * time.Second)
+		})
+	}
+}
+
 // TestNickServOfflineRetriesIdentify covers https://github.com/autobrr/autobrr/issues/2770:
 // an ircd can accept clients before its services link, so the first IDENTIFY gets
 // a 401. The network must keep waiting to authenticate instead of failing, and
