@@ -99,6 +99,11 @@ func (sm *ConnectionStateMachine) transition(to ConnectionState) error {
 	sm.m.Lock()
 	defer sm.m.Unlock()
 
+	return sm.transitionLocked(to)
+}
+
+// transitionLocked is transition for callers that hold sm.m.
+func (sm *ConnectionStateMachine) transitionLocked(to ConnectionState) error {
 	from := sm.currentState
 
 	// Validate transition
@@ -332,12 +337,14 @@ func (sm *ConnectionStateMachine) OnConnected() {
 }
 
 func (sm *ConnectionStateMachine) OnAuthenticated() {
-	sm.m.RLock()
-	currentState := sm.currentState
-	sm.m.RUnlock()
+	// checked and moved under one lock: a login reply on the read loop can race
+	// the Authenticating entry action, and whichever comes second must see the
+	// state it lost to instead of attempting the same transition
+	sm.m.Lock()
+	defer sm.m.Unlock()
 
-	if currentState == StateAuthenticating || currentState == StateConnected {
-		sm.transition(StateAuthenticated)
+	if sm.currentState == StateAuthenticating || sm.currentState == StateConnected {
+		sm.transitionLocked(StateAuthenticated)
 	}
 }
 
