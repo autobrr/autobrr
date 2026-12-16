@@ -100,7 +100,7 @@ func TestChannel_OnMsg_SkipCleanMessage(t *testing.T) {
 }
 
 func TestChannel_OnMsg_ServerTime(t *testing.T) {
-	sent := time.Date(2026, 12, 16, 3, 4, 5, 678_000_000, time.UTC)
+	sent := time.Now().Add(-time.Hour).Truncate(time.Millisecond).UTC()
 
 	tests := []struct {
 		name    string
@@ -108,7 +108,7 @@ func TestChannel_OnMsg_ServerTime(t *testing.T) {
 		want    time.Time
 		wantNow bool
 	}{
-		{name: "replayed line keeps its server time", tags: map[string]string{"time": "2026-12-16T03:04:05.678Z"}, want: sent},
+		{name: "replayed line keeps its server time", tags: map[string]string{"time": sent.Format("2006-01-02T15:04:05.000Z")}, want: sent},
 		{name: "no tag", tags: nil, wantNow: true},
 		{name: "invalid tag", tags: map[string]string{"time": "yesterday"}, wantNow: true},
 		{name: "tag ahead of our clock", tags: map[string]string{"time": time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano)}, wantNow: true},

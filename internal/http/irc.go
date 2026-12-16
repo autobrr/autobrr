@@ -140,7 +140,8 @@ func (h ircHandler) restartNetwork(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h ircHandler) storeNetwork(w http.ResponseWriter, r *http.Request) {
-	// a client that predates bouncer_replay keeps the replay it got before the setting existed
+	// a client that predates bouncer_replay, such as a browser still running the old UI,
+	// keeps the replay it got before the setting existed
 	data := domain.IrcNetwork{BouncerReplay: true}
 	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
 		h.encoder.Error(w, err)
@@ -167,7 +168,7 @@ func (h ircHandler) updateNetwork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var data *domain.IrcNetwork
+	data := &domain.IrcNetwork{BouncerReplay: true}
 	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
 		h.encoder.Error(w, err)
 		return
