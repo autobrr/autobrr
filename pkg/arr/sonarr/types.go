@@ -26,6 +26,7 @@ type ReleasePushRequest struct {
 	IndexerFlags     int    `json:"indexerFlags,omitempty"`
 	ImdbID           string `json:"imdbId,omitempty"`
 	TvdbID           int    `json:"tvdbId,omitempty"`
+	TmdbID           int    `json:"tmdbId,omitempty"`
 }
 
 type ReleasePushResponse struct {
