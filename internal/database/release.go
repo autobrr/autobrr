@@ -1380,16 +1380,24 @@ func (repo *ReleaseRepo) Delete(ctx context.Context, req *domain.DeleteReleaseRe
 	qb := repo.db.squirrel.Delete("release")
 
 	if req.OlderThan > 0 {
+		// a release announced before the cutoff can still have been acted on after it, such as
+		// one a bouncer replayed after a restart; its recent action rows count towards max downloads
+		recentActions := sq.Select("release_id").From("release_action_status")
+
 		if repo.db.Driver == "sqlite" {
 			qb = qb.Where(fmt.Sprintf("datetime(timestamp) < datetime('now','-%d hours')", req.OlderThan))
+			recentActions = recentActions.Where(fmt.Sprintf("datetime(timestamp) >= datetime('now','-%d hours')", req.OlderThan))
 		} else {
-			// postgres compatible
 			thresholdTime := time.Now().Add(time.Duration(-req.OlderThan) * time.Hour)
-			qb = qb.Where(sq.Lt{
-				//"timestamp": fmt.Sprintf("(now() - interval '%d hours')", req.OlderThan),
-				"timestamp": thresholdTime,
-			})
+			qb = qb.Where(sq.Lt{"timestamp": thresholdTime})
+			recentActions = recentActions.Where(sq.GtOrEq{"timestamp": thresholdTime})
 		}
+
+		recentText, recentArgs, err := recentActions.ToSql()
+		if err != nil {
+			return errors.Wrap(err, "error building recent actions subquery")
+		}
+		qb = qb.Where("id NOT IN ("+recentText+")", recentArgs...)
 	}
 
 	if len(req.Indexers) > 0 {
