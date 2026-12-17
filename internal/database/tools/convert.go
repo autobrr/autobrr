@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/autobrr/autobrr/internal/database/migrations"
 	"github.com/autobrr/autobrr/pkg/errors"
@@ -18,6 +19,7 @@ import (
 
 	_ "github.com/lib/pq"
 	"github.com/rs/zerolog"
+	"golang.org/x/text/encoding/charmap"
 	_ "modernc.org/sqlite"
 )
 
@@ -339,6 +341,7 @@ func (c *Converter) convertTable(ctx context.Context, log zerolog.Logger, src, d
 	var (
 		batch        [][]any
 		rowsAffected int64
+		repaired     int64
 		fkViolations []string
 	)
 
@@ -374,6 +377,15 @@ func (c *Converter) convertTable(ctx context.Context, log zerolog.Logger, src, d
 			}
 		}
 
+		if dst.engine == enginePostgres {
+			for i, v := range values {
+				if s, ok := v.(string); ok && !utf8.ValidString(s) {
+					values[i] = toValidUTF8(s)
+					repaired++
+				}
+			}
+		}
+
 		batch = append(batch, values)
 
 		if len(batch) >= batchSize {
@@ -391,6 +403,10 @@ func (c *Converter) convertTable(ctx context.Context, log zerolog.Logger, src, d
 		if err := flush(); err != nil {
 			return nil, err
 		}
+	}
+
+	if repaired > 0 {
+		l.Warn().Int64("values", repaired).Msg("repaired text that was not valid UTF-8")
 	}
 
 	l.Info().Int64("rows_affected", rowsAffected).Msg("converted table")
@@ -459,6 +475,26 @@ func toSQLiteValue(v any, pgType string) any {
 	}
 
 	return v
+}
+
+// toValidUTF8 decodes the bytes of s that are not valid UTF-8 as Windows-1252. SQLite stores text
+// as is, so announces from trackers that do not send UTF-8 end up with raw single-byte characters
+// that PostgreSQL refuses.
+func toValidUTF8(s string) string {
+	var sb strings.Builder
+	sb.Grow(len(s) + utf8.UTFMax)
+
+	for len(s) > 0 {
+		r, size := utf8.DecodeRuneInString(s)
+		if r == utf8.RuneError && size == 1 {
+			r = charmap.Windows1252.DecodeByte(s[0])
+		}
+
+		sb.WriteRune(r)
+		s = s[size:]
+	}
+
+	return sb.String()
 }
 
 func (c *Converter) insertBatch(ctx context.Context, l zerolog.Logger, dst conn, table, colNames string, numColumns int, batch [][]any) (int64, []string, error) {
