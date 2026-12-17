@@ -332,6 +332,25 @@ func TestAnnounceParserFor_Crumbs(t *testing.T) {
 	assert.Equal(t, "B'avarija", rls.Artists)
 }
 
+func TestAnnounceParserFor_Crumbs_TrailingTagAfterLogScore(t *testing.T) {
+	t.Parallel()
+
+	rls := NewRelease(IndexerMinimal{0, "Crumbs", "crumbs", "Crumbs"})
+	rls.TorrentName = "Various Artists – Half Girlfriend – [2017] [Soundtrack] CD/FLAC/Lossless/Cue/Log/100/Freeleech"
+
+	err := announceParserFor("crumbs").Parse(rls, map[string]string{
+		"releaseName": "Various Artists – Half Girlfriend – [2017] [Soundtrack] CD/FLAC/Lossless/Cue/Log/100/Freeleech",
+		"title":       "Various Artists – Half Girlfriend",
+		"year":        "2017",
+		"releaseTags": "CD/FLAC/Lossless/Cue/Log/100/Freeleech",
+	})
+	assert.NoError(t, err)
+
+	assert.True(t, rls.HasLog)
+	assert.Equal(t, 100, rls.LogScore)
+	assert.True(t, rls.HasCue)
+}
+
 func Test_splitInMiddle(t *testing.T) {
 	type args struct {
 		s   string
