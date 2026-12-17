@@ -24,8 +24,6 @@ irc:
   server: irc.retro-movies.club
   port: 6697
   tls: true
-  auth:
-    mechanism: NICKSERV
   settings:
     - name: nick
       type: text
