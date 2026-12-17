@@ -1,7 +1,7 @@
 ---
 version: 2
 name: Retro Movies Club
-identifier: retromoviesclub
+identifier: rmc
 description: Retro Movies Club (RMC) is a private tracker for pre-2000 films.
 language: en-us
 urls:
