@@ -922,3 +922,155 @@ func validateAPIKeysHashed(db *sql.DB, t *testing.T) {
 	_, err = db.Exec(`INSERT INTO api_key (name, key_hash) VALUES ('duplicate', 'mock-hash')`)
 	assert.Error(t, err, "key hashes must be unique")
 }
+
+func setupRetroMoviesClubNotMigrated(db *sql.DB) error {
+	if _, err := db.Exec(insertIrcNetwork + `
+		(1, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6697, TRUE, TRUE, 'server_pw', 'bot_a',
+		 'SASL_PLAIN', 'acct_a', 'secret_a', 'inviter invite key_a', TRUE, 'znc.local:6697', TRUE, FALSE, NULL,
+		 '2025-01-01 00:00:00', '2025-01-01 00:00:00'),
+		(2, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6667, FALSE, FALSE, '', 'bot_b',
+		 'NONE', '', '', '', FALSE, '', FALSE, FALSE, NULL,
+		 '2025-01-01 00:00:00', '2025-01-01 00:00:00'),
+		(3, TRUE, 'P2P-Network', 'IRC.P2P-Network.net', 6697, TRUE, FALSE, '', 'bot_b',
+		 'NICKSERV', 'acct_b', 'secret_b', '', FALSE, '', FALSE, FALSE, NULL,
+		 '2025-01-01 00:00:00', '2025-01-01 00:00:00'),
+		(4, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6697, TRUE, FALSE, '', 'bot_c',
+		 'NONE', '', '', '', FALSE, '', FALSE, FALSE, NULL,
+		 '2025-01-01 00:00:00', '2025-01-01 00:00:00'),
+		(5, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6697, TRUE, FALSE, '', 'bot_d',
+		 'NICKSERV', 'acct_d', 'secret_d', '', FALSE, '', FALSE, FALSE, NULL,
+		 '2025-01-01 00:00:00', '2025-01-01 00:00:00')`); err != nil {
+		return err
+	}
+
+	_, err := db.Exec(`INSERT INTO irc_channel (id, enabled, name, password, detached, network_id) VALUES
+		(1, TRUE, '#rmcannounce', 'chan_pw', FALSE, 1),
+		(2, TRUE, '#bithdtv', '', FALSE, 1),
+		(3, FALSE, '#RMCAnnounce', '', TRUE, 2),
+		(4, TRUE, '#rmcannounce', '', FALSE, 3),
+		(5, TRUE, '#bithdtv', '', FALSE, 4)`)
+
+	return err
+}
+
+func validateRetroMoviesClubNotMigrated(db *sql.DB, t *testing.T) {
+	var name, pass string
+	var port int
+	var tls, tlsSkipVerify, botMode, useBouncer bool
+	var mechanism, account, password, inviteCommand, bouncerAddr string
+
+	err := db.QueryRow(`SELECT name, port, tls, tls_skip_verify, pass, bot_mode, auth_mechanism, auth_account, auth_password, invite_command, use_bouncer, bouncer_addr FROM irc_network WHERE server = 'irc.retro-movies.club' AND nick = 'bot_a'`).
+		Scan(&name, &port, &tls, &tlsSkipVerify, &pass, &botMode, &mechanism, &account, &password, &inviteCommand, &useBouncer, &bouncerAddr)
+	require.NoError(t, err)
+	assert.Equal(t, "RetroMoviesClub", name)
+	assert.Equal(t, 6697, port)
+	assert.True(t, tls)
+	assert.False(t, tlsSkipVerify)
+	assert.True(t, botMode)
+	assert.Empty(t, pass)
+	assert.Equal(t, "NONE", mechanism, "a bouncer row's SASL login may belong to the bouncer")
+	assert.Empty(t, account)
+	assert.Empty(t, password)
+	assert.Empty(t, inviteCommand)
+	assert.False(t, useBouncer, "the bouncer still points at P2P-Network")
+	assert.Equal(t, "znc.local:6697", bouncerAddr)
+
+	var chanPassword string
+	err = db.QueryRow(`SELECT password FROM irc_channel WHERE network_id = (SELECT id FROM irc_network WHERE server = 'irc.retro-movies.club' AND nick = 'bot_a') AND name = '#retro-movies-announce'`).Scan(&chanPassword)
+	require.NoError(t, err)
+	assert.Empty(t, chanPassword, "the old channel's password must not carry over")
+
+	// bot_b had two p2p-network rows; one is carried over so UNIQUE (server, port, nick) holds,
+	// and the enabled channel wins over the disabled one on the lower id.
+	var enabled, detached bool
+	err = db.QueryRow(`SELECT n.auth_mechanism, n.auth_account, n.auth_password, c.enabled, c.detached FROM irc_network n JOIN irc_channel c ON c.network_id = n.id WHERE n.server = 'irc.retro-movies.club' AND n.nick = 'bot_b' AND c.name = '#retro-movies-announce'`).
+		Scan(&mechanism, &account, &password, &enabled, &detached)
+	require.NoError(t, err)
+	assert.Equal(t, "NICKSERV", mechanism, "NickServ auth must carry over")
+	assert.Equal(t, "acct_b", account)
+	assert.Equal(t, "secret_b", password)
+	assert.True(t, enabled)
+	assert.False(t, detached)
+
+	var count int
+	err = db.QueryRow(`SELECT COUNT(*) FROM irc_network WHERE server = 'irc.retro-movies.club'`).Scan(&count)
+	require.NoError(t, err)
+	assert.Equal(t, 2, count)
+
+	err = db.QueryRow(`SELECT COUNT(*) FROM irc_channel WHERE LOWER(name) = '#rmcannounce'`).Scan(&count)
+	require.NoError(t, err)
+	assert.Equal(t, 0, count)
+
+	err = db.QueryRow(`SELECT COUNT(*) FROM irc_network WHERE id IN (2, 3)`).Scan(&count)
+	require.NoError(t, err)
+	assert.Equal(t, 0, count, "p2p-network rows only used by Retro Movies Club must be removed")
+
+	err = db.QueryRow(`SELECT n.auth_account, c.name FROM irc_network n JOIN irc_channel c ON c.network_id = n.id WHERE n.id = 1`).Scan(&account, &name)
+	require.NoError(t, err, "shared p2p-network row must keep its other channels and nothing else")
+	assert.Equal(t, "acct_a", account)
+	assert.Equal(t, "#bithdtv", name)
+
+	err = db.QueryRow(`SELECT COUNT(*) FROM irc_channel WHERE network_id = 4 AND name = '#bithdtv'`).Scan(&count)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count, "other p2p-network rows must not be touched")
+
+	err = db.QueryRow(`SELECT auth_account FROM irc_network WHERE id = 5`).Scan(&account)
+	require.NoError(t, err, "a p2p-network row that was already empty must be kept")
+	assert.Equal(t, "acct_d", account)
+}
+
+func setupRetroMoviesClubAlreadyMigrated(db *sql.DB) error {
+	if _, err := db.Exec(insertIrcNetwork + `
+		(1, TRUE, 'RetroMoviesClub', 'IRC.Retro-Movies.Club', 6697, TRUE, FALSE, '', 'bot_x',
+		 'NONE', '', '', '', FALSE, '', FALSE, FALSE, NULL,
+		 '2025-01-01 00:00:00', '2025-01-01 00:00:00'),
+		(2, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6697, TRUE, FALSE, '', 'bot_a',
+		 'NONE', '', '', '', FALSE, '', FALSE, FALSE, NULL,
+		 '2025-01-01 00:00:00', '2025-01-01 00:00:00'),
+		(3, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6697, TRUE, FALSE, '', 'bot_b',
+		 'NONE', '', '', '', FALSE, '', FALSE, FALSE, NULL,
+		 '2025-01-01 00:00:00', '2025-01-01 00:00:00')`); err != nil {
+		return err
+	}
+
+	_, err := db.Exec(`INSERT INTO irc_channel (id, enabled, name, password, detached, network_id) VALUES
+		(1, TRUE, '#retro-movies-announce', '', FALSE, 1),
+		(2, TRUE, '#rmcannounce', '', FALSE, 2),
+		(3, TRUE, '#bithdtv', '', FALSE, 2),
+		(4, TRUE, '#rmcannounce', '', FALSE, 3)`)
+
+	return err
+}
+
+func validateRetroMoviesClubAlreadyMigrated(db *sql.DB, t *testing.T) {
+	var networks, channels int
+	err := db.QueryRow(`SELECT (SELECT COUNT(*) FROM irc_network), (SELECT COUNT(*) FROM irc_channel)`).Scan(&networks, &channels)
+	require.NoError(t, err)
+	assert.Equal(t, 3, networks, "an existing RetroMoviesClub network must skip the whole migration")
+	assert.Equal(t, 4, channels)
+}
+
+func setupRetroMoviesClubNotUsed(db *sql.DB) error {
+	if _, err := db.Exec(insertIrcNetwork + `
+		(1, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6697, TRUE, FALSE, '', 'bot_a',
+		 'NONE', '', '', '', FALSE, '', FALSE, FALSE, NULL,
+		 '2025-01-01 00:00:00', '2025-01-01 00:00:00'),
+		(2, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6697, TRUE, FALSE, '', 'bot_b',
+		 'NONE', '', '', '', FALSE, '', FALSE, FALSE, NULL,
+		 '2025-01-01 00:00:00', '2025-01-01 00:00:00')`); err != nil {
+		return err
+	}
+
+	_, err := db.Exec(`INSERT INTO irc_channel (id, enabled, name, password, detached, network_id) VALUES
+		(1, TRUE, '#bithdtv', '', FALSE, 1)`)
+
+	return err
+}
+
+func validateRetroMoviesClubNotUsed(db *sql.DB, t *testing.T) {
+	var networks, channels int
+	err := db.QueryRow(`SELECT (SELECT COUNT(*) FROM irc_network), (SELECT COUNT(*) FROM irc_channel)`).Scan(&networks, &channels)
+	require.NoError(t, err)
+	assert.Equal(t, 2, networks, "nothing must change without Retro Movies Club, including empty p2p-network rows")
+	assert.Equal(t, 1, channels)
+}

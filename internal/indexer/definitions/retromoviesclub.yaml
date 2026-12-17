@@ -2,10 +2,10 @@
 version: 2
 name: Retro Movies Club
 identifier: rmc
-description: Retro Movies Club (RMC) is a private torrent tracker for Movies released prior to the year 2001
+description: Retro Movies Club (RMC) is a private tracker for pre-2000 films.
 language: en-us
 urls:
-  - https://retro-movies.club
+  - https://retro-movies.club/
 privacy: private
 protocol: torrent
 supports:
@@ -17,11 +17,11 @@ settings:
     type: secret
     required: true
     label: RSS key (RID)
-    help: "Go to your profile > Settings > Security > RSS Key (RID) and paste your RID into this field."
+    help: "On retro-movies.club go to your profile, Settings > Security and copy the RSS Key (RID)"
 
 irc:
-  network: P2P-Network
-  server: irc.p2p-network.net
+  network: RetroMoviesClub
+  server: irc.retro-movies.club
   port: 6697
   tls: true
   settings:
@@ -29,38 +29,54 @@ irc:
       type: text
       required: true
       label: Nick
-      help: Bot nick. Eg. user_bot
+      help: "Bot nick, e.g. yourname_bot. Register it on irc.retro-movies.club with /msg NickServ REGISTER <password>"
 
     - name: auth.account
       type: text
       required: false
       label: NickServ Account
-      help: NickServ account. Make sure to group your user and bot.
+      help: "The nick you registered with NickServ (optional, but keeps your nick reserved)"
 
     - name: auth.password
       type: secret
       required: false
       label: NickServ Password
-      help: NickServ password
+      help: "Your NickServ password (optional)"
 
   channels:
-    - name: "#rmcannounce"
+    - name: "#retro-movies-announce"
       announcers:
-        - RMCAnn
+        - RMCAnnounce
       parse:
         type: single
         lines:
-          - pattern: '\[RMC\] New (?P<category>Movie) - Type: \[(?P<releaseTags>.*)\] Name: \[(?P<releaseName>.*)\] Size: \[(?P<torrentSize>.*)\] Uploader: \[(?P<uploader>.*)\] Url: \[(?P<baseUrl>https?\:\/\/.*?\/).*\/(?P<torrentId>\d+)\]'
+          - pattern: '^Category \[(?P<category>[^\]]+)\] Type \[(?P<releaseTags>[^\]]+)\] Name \[(?P<releaseName>.+?)\] ?(?:Resolution \[(?P<resolution>[^\]]*)\])? Freeleech \[(?P<freeleechPercent>\d+%)\] Internal \[(?P<internal>[^\]]+)\] Double Upload \[[^\]]+\] Size \[(?P<torrentSize>[^\]]+)\] Uploader \[(?P<uploader>[^\]]+)\] Url \[(?P<baseUrl>https?\:\/\/[^\/]+\/)torrents\/(?P<torrentId>\d+)\]$'
             tests:
-              - line: "[RMC] New Movie - Type: [Bluray Encode] Name: [Happy Gilmore 1996 480p BluRay AAC 2.0 x264-GAZER] Size: [1.13 GiB] Uploader: [Hitchcock] Url: [https://retro-movies.club/torrents/2506]"
+              - line: 'Category [Movie] Type [BluRay Remux] Name [Sunset Boulevard 1950 1080p BluRay REMUX AVC FLAC 1.0-RMC] Resolution [1080p] Freeleech [100%] Internal [No] Double Upload [No] Size [25.31 GiB] Uploader [Hitchcock] Url [https://retro-movies.club/torrents/474868]'
                 expect:
                   category: Movie
-                  releaseTags: Bluray Encode
-                  releaseName: "Happy Gilmore 1996 480p BluRay AAC 2.0 x264-GAZER"
-                  torrentSize: 1.13 GiB
+                  releaseTags: BluRay Remux
+                  releaseName: Sunset Boulevard 1950 1080p BluRay REMUX AVC FLAC 1.0-RMC
+                  resolution: 1080p
+                  freeleechPercent: 100%
+                  internal: "No"
+                  torrentSize: 25.31 GiB
                   uploader: Hitchcock
                   baseUrl: https://retro-movies.club/
-                  torrentId: "2506"
+                  torrentId: "474868"
+
+              - line: 'Category [Movie] Type [VHS / LD / WOC] Name [The Thing [1982] VHSRip 480i MPEG-2 2.0-RMC] Freeleech [0%] Internal [Yes] Double Upload [No] Size [3.85 GiB] Uploader [Anonymous] Url [https://retro-movies.club/torrents/12345]'
+                expect:
+                  category: Movie
+                  releaseTags: VHS / LD / WOC
+                  releaseName: The Thing [1982] VHSRip 480i MPEG-2 2.0-RMC
+                  resolution: ""
+                  freeleechPercent: 0%
+                  internal: "Yes"
+                  torrentSize: 3.85 GiB
+                  uploader: Anonymous
+                  baseUrl: https://retro-movies.club/
+                  torrentId: "12345"
 
         match:
           infourl: "/torrents/{{ .torrentId }}"
