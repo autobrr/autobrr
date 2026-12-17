@@ -931,7 +931,7 @@ func setupRetroMoviesClubNotMigrated(db *sql.DB) error {
 		(2, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6667, FALSE, FALSE, '', 'bot_b',
 		 'NONE', '', '', '', FALSE, '', FALSE, FALSE, NULL,
 		 '2025-01-01 00:00:00', '2025-01-01 00:00:00'),
-		(3, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6697, TRUE, FALSE, '', 'bot_b',
+		(3, TRUE, 'P2P-Network', 'IRC.P2P-Network.net', 6697, TRUE, FALSE, '', 'bot_b',
 		 'NICKSERV', 'acct_b', 'secret_b', '', FALSE, '', FALSE, FALSE, NULL,
 		 '2025-01-01 00:00:00', '2025-01-01 00:00:00'),
 		(4, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6697, TRUE, FALSE, '', 'bot_c',
@@ -1021,7 +1021,7 @@ func validateRetroMoviesClubNotMigrated(db *sql.DB, t *testing.T) {
 
 func setupRetroMoviesClubAlreadyMigrated(db *sql.DB) error {
 	if _, err := db.Exec(insertIrcNetwork + `
-		(1, TRUE, 'RetroMoviesClub', 'irc.retro-movies.club', 6697, TRUE, FALSE, '', 'bot_x',
+		(1, TRUE, 'RetroMoviesClub', 'IRC.Retro-Movies.Club', 6697, TRUE, FALSE, '', 'bot_x',
 		 'NONE', '', '', '', FALSE, '', FALSE, FALSE, NULL,
 		 '2025-01-01 00:00:00', '2025-01-01 00:00:00'),
 		(2, TRUE, 'P2P-Network', 'irc.p2p-network.net', 6697, TRUE, FALSE, '', 'bot_a',

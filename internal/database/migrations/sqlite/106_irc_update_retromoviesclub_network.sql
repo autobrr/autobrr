@@ -16,10 +16,10 @@ SELECT
     ) AS rn
 FROM irc_network n
 JOIN irc_channel c ON c.network_id = n.id
-WHERE n.server = 'irc.p2p-network.net'
+WHERE LOWER(n.server) = 'irc.p2p-network.net'
   AND LOWER(c.name) = '#rmcannounce'
   AND NOT EXISTS (
-      SELECT 1 FROM irc_network n2 WHERE n2.server = 'irc.retro-movies.club'
+      SELECT 1 FROM irc_network n2 WHERE LOWER(n2.server) = 'irc.retro-movies.club'
   );
 
 -- 1. Mirror the source row as a RetroMoviesClub row. Auth carries over as is, mechanism included,
