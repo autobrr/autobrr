@@ -94,7 +94,7 @@ func (p IRCParserOrpheus) replaceSeparator(s string) string {
 	return strings.ReplaceAll(s, "–", "-")
 }
 
-var lastDecimalTag = regexp.MustCompile(`^\d{1,2}$|^100$`)
+var logScoreTag = regexp.MustCompile(`^\d{1,2}$|^100$`)
 
 func (p IRCParserOrpheus) Parse(rls *Release, vars map[string]string) error {
 	// OPS uses en-dashes as separators, which causes autobrr/rls to not parse the torrentName properly,
@@ -107,12 +107,11 @@ func (p IRCParserOrpheus) Parse(rls *Release, vars map[string]string) error {
 
 	splittedTags := strings.Split(releaseTagsString, "/")
 
-	// Check and replace the last tag if it's a number between 0 and 100
-	if len(splittedTags) > 0 {
-		lastTag := splittedTags[len(splittedTags)-1]
-		match := lastDecimalTag.MatchString(lastTag)
-		if match {
-			splittedTags[len(splittedTags)-1] = lastTag + "%"
+	// The log score is announced as a bare number after "Log" (Log/100), and
+	// trailing tags such as Freeleech can follow it. LogScore only matches with a percent sign.
+	for i := 1; i < len(splittedTags); i++ {
+		if strings.EqualFold(splittedTags[i-1], "Log") && logScoreTag.MatchString(splittedTags[i]) {
+			splittedTags[i] += "%"
 		}
 	}
 

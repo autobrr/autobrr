@@ -97,6 +97,18 @@ irc:
                   groupId: "10278"
                   torrentId: "11661"
 
+              - line: 'TORRENT: Various Artists – Half Girlfriend – [2017] [Soundtrack] CD/FLAC/Lossless/Cue/Log/100/Freeleech – 2010s,bollywood,indian,pop,stage.and.screen – https://crumbs.wtf/torrents.php?id=18980 – https://crumbs.wtf/torrents.php?id=18980&torrentid=21502&action=download'
+                expect:
+                  releaseName: Various Artists – Half Girlfriend – [2017] [Soundtrack] CD/FLAC/Lossless/Cue/Log/100/Freeleech
+                  title: Various Artists – Half Girlfriend
+                  year: "2017"
+                  category: Soundtrack
+                  releaseTags: CD/FLAC/Lossless/Cue/Log/100/Freeleech
+                  tags: 2010s,bollywood,indian,pop,stage.and.screen
+                  baseUrl: https://crumbs.wtf/
+                  groupId: "18980"
+                  torrentId: "21502"
+
         match:
           infourl: "/torrents.php?id={{ .groupId }}&torrentid={{ .torrentId }}"
           downloadurl: "/torrents.php?action=download&id={{ .torrentId }}&torrent_pass={{ .torrent_pass }}"
