@@ -57,7 +57,7 @@ irc:
       parse:
         type: single
         lines:
-          - pattern: '^Name: (?P<releaseName>.+) Freeleech \[(?P<freeleech>[^\]]*)\] Size \[(?P<torrentSize>[^\]]+)\] Uploader \[(?P<uploader>[^\]]*)\] Tags \[(?P<tags>[^\]]*)\] Url \[(?P<baseUrl>https:\/\/[^\/]+\/)torrents\.php\?torrentid=(?P<torrentId>\d+)\]$'
+          - pattern: '^Name: (?P<releaseName>.+) (?:Freeleech|FL) \[(?P<freeleech>[^\]]*)\](?: X2 \[[^\]]*\])? Size \[(?P<torrentSize>[^\]]+)\] Uploader \[(?P<uploader>[^\]]*)\] Tags \[(?P<tags>[^\]]*)\] Url \[(?P<baseUrl>https:\/\/[^\/]+\/)torrents\.php\?torrentid=(?P<torrentId>\d+)\]$'
             tests:
               - line: 'Name: [Studio] Example Scene Title - Performer One, Performer Two [FHD] Freeleech [No] Size [4.75 GiB] Uploader [example_uploader] Tags [pron, performer.one, performer.two, studio.name] Url [https://www.happyfappy.net/torrents.php?torrentid=12345]'
                 expect:
@@ -88,6 +88,46 @@ irc:
                   tags: ""
                   baseUrl: https://www.happyfappy.net/
                   torrentId: "12347"
+
+              - line: 'Name: [Studio] Example Pack (x11) FL [No] X2 [No] Size [11.59 GiB] Uploader [example_uploader] Tags [packs, 1080p, 2160p, studio.name] Url [https://www.happyfappy.net/torrents.php?torrentid=12348]'
+                expect:
+                  releaseName: '[Studio] Example Pack (x11)'
+                  freeleech: "No"
+                  torrentSize: 11.59 GiB
+                  uploader: example_uploader
+                  tags: packs, 1080p, 2160p, studio.name
+                  baseUrl: https://www.happyfappy.net/
+                  torrentId: "12348"
+
+              - line: 'Name: [Studio] Example - Size: XXL [FHD] FL [Yes] X2 [No] Size [4.75 GiB] Uploader [Anonymous] Tags [1080p, studio.name] Url [https://www.happyfappy.net/torrents.php?torrentid=12349]'
+                expect:
+                  releaseName: '[Studio] Example - Size: XXL [FHD]'
+                  freeleech: "Yes"
+                  torrentSize: 4.75 GiB
+                  uploader: Anonymous
+                  tags: 1080p, studio.name
+                  baseUrl: https://www.happyfappy.net/
+                  torrentId: "12349"
+
+              - line: 'Name: [Studio] Example Release [2160p] FL [No] X2 [Yes] Size [8.25 GiB] Uploader [Anonymous] Tags [2160p] Url [https://www.happyfappy.net/torrents.php?torrentid=12350]'
+                expect:
+                  releaseName: '[Studio] Example Release [2160p]'
+                  freeleech: "No"
+                  torrentSize: 8.25 GiB
+                  uploader: Anonymous
+                  tags: 2160p
+                  baseUrl: https://www.happyfappy.net/
+                  torrentId: "12350"
+
+              - line: 'Name: [Studio] Example [Part 2] [FHD] FL [Yes] X2 [Yes] Size [512 MiB] Uploader [Anonymous] Tags [] Url [https://www.happyfappy.net/torrents.php?torrentid=12351]'
+                expect:
+                  releaseName: '[Studio] Example [Part 2] [FHD]'
+                  freeleech: "Yes"
+                  torrentSize: 512 MiB
+                  uploader: Anonymous
+                  tags: ""
+                  baseUrl: https://www.happyfappy.net/
+                  torrentId: "12351"
 
         match:
           infourl: "/torrents.php?torrentid={{ .torrentId }}"
