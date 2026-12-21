@@ -110,7 +110,12 @@ func run(ctx context.Context, configPath, updatedFrom string) error {
 
 	updater := newSelfUpdater(exe)
 
-	tray := newTray(app, cancel, updater, restart, updatedFrom)
+	tray, err := newTray(app, cancel, updater, restart, updatedFrom)
+	if err != nil {
+		showError("autobrr", err.Error())
+
+		return err
+	}
 
 	var runErr error
 	done := make(chan struct{})
