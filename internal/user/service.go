@@ -7,7 +7,6 @@ import (
 	"context"
 
 	"github.com/autobrr/autobrr/internal/domain"
-	"github.com/autobrr/autobrr/pkg/errors"
 )
 
 type repo interface {
@@ -42,15 +41,6 @@ func (s *Service) FindByUsername(ctx context.Context, username string) (*domain.
 }
 
 func (s *Service) CreateUser(ctx context.Context, req domain.CreateUserRequest) error {
-	userCount, err := s.repo.GetUserCount(ctx)
-	if err != nil {
-		return err
-	}
-
-	if userCount > 0 {
-		return errors.New("only 1 user account is supported at the moment")
-	}
-
 	return s.repo.Store(ctx, req)
 }
 

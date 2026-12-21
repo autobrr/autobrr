@@ -58,6 +58,7 @@ irc:
         - TD_Announce
       parse:
         type: single
+        sizeunits: binary
         lines:
           - pattern: '\[(?P<category>[^\]]*)] (?P<releaseName>.*?)\s*(?P<freeleech>FREELEECH)*\s*-\s+(?P<baseUrl>https?\:\/\/[^\/]+\/).*[&\?]id=(?P<torrentId>\d+)\s*- (?P<torrentSize>.*)'
             tests:

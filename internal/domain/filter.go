@@ -449,6 +449,11 @@ func (f *Filter) Sanitize() error {
 func (f *Filter) CheckFilter(r *Release) (*RejectionReasons, bool) {
 	f.RejectReasons = NewRejectionReasons()
 
+	// The release is reused across filters, so checks requested by a previous filter must not carry over.
+	r.AdditionalSizeCheckRequired = false
+	r.AdditionalUploaderCheckRequired = false
+	r.AdditionalRecordLabelCheckRequired = false
+
 	// Max downloads check. If reached return early so other filters can be checked as quick as possible.
 	if f.IsMaxDownloadsLimitEnabled() && !f.checkMaxDownloads() {
 		msg := fmt.Sprintf("reached %d per %s", f.MaxDownloads, f.MaxDownloadsUnit)
@@ -651,8 +656,10 @@ func (f *Filter) CheckFilter(r *Release) (*RejectionReasons, bool) {
 	}
 
 	if f.ExceptTags != "" {
-		if f.ExceptTagsMatchLogic == "ALL" && containsAll(r.Tags, f.ExceptTags) {
-			f.RejectReasons.Add("except tags: ALL", r.Tags, f.ExceptTags)
+		if f.ExceptTagsMatchLogic == "ALL" {
+			if containsAll(r.Tags, f.ExceptTags) {
+				f.RejectReasons.Add("except tags: ALL", r.Tags, f.ExceptTags)
+			}
 		} else if containsAny(r.Tags, f.ExceptTags) { // ExceptTagsMatchLogic is set to "" by default, this makes sure that "" and "ANY" are treated the same way.
 			f.RejectReasons.Add("except tags: ANY", r.Tags, f.ExceptTags)
 		}
@@ -793,8 +800,7 @@ func (f *Filter) checkSizeFilter(r *Release) bool {
 // if the haystack is not empty but the uploader is, then a further
 // investigation is needed
 func (f *Filter) checkUploader(r *Release) bool {
-	// only support additional uploader check for RED and OPS
-	if r.Uploader == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops") {
+	if r.Uploader == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops" || r.Indexer.Identifier == "crumbs") {
 		r.AdditionalUploaderCheckRequired = true
 		return true
 	}
@@ -814,7 +820,7 @@ func (f *Filter) checkUploader(r *Release) bool {
 // if the haystack is not empty but the record label is, then a further
 // investigation is needed
 func (f *Filter) checkRecordLabel(r *Release) bool {
-	if r.RecordLabel == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops") {
+	if r.RecordLabel == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops" || r.Indexer.Identifier == "crumbs") {
 		r.AdditionalRecordLabelCheckRequired = true
 		return true
 	}
@@ -913,12 +919,12 @@ func containsIntStrings(value int, filterList string) bool {
 
 			if len(minMax) == 2 {
 				// to int
-				minValue, err := strconv.ParseInt(minMax[0], 10, 32)
+				minValue, err := strconv.ParseInt(strings.TrimSpace(minMax[0]), 10, 32)
 				if err != nil {
 					return false
 				}
 
-				maxValue, err := strconv.ParseInt(minMax[1], 10, 32)
+				maxValue, err := strconv.ParseInt(strings.TrimSpace(minMax[1]), 10, 32)
 				if err != nil {
 					return false
 				}
@@ -1184,12 +1190,12 @@ func checkFreeleechPercent(announcePercent int, filterPercent string) bool {
 
 			if len(minMax) == 2 {
 				// to int
-				minValue, err := strconv.ParseInt(minMax[0], 10, 32)
+				minValue, err := strconv.ParseInt(strings.TrimSpace(minMax[0]), 10, 32)
 				if err != nil {
 					return false
 				}
 
-				maxValue, err := strconv.ParseInt(minMax[1], 10, 32)
+				maxValue, err := strconv.ParseInt(strings.TrimSpace(minMax[1]), 10, 32)
 				if err != nil {
 					return false
 				}

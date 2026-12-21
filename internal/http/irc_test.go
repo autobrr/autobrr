@@ -135,6 +135,62 @@ func TestIRCHandlerAcceptsCompatibleAuth(t *testing.T) {
 	}
 }
 
+type ircRecordingService struct {
+	ircAuthValidationService
+	stored  *domain.IrcNetwork
+	updated *domain.IrcNetwork
+}
+
+func (s *ircRecordingService) StoreNetwork(_ context.Context, network *domain.IrcNetwork) error {
+	s.stored = network
+	return nil
+}
+
+func (s *ircRecordingService) UpdateNetwork(_ context.Context, network *domain.IrcNetwork) error {
+	s.updated = network
+	return nil
+}
+
+func TestIRCHandlerBouncerReplayDefaultsOn(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want bool
+	}{
+		{name: "omitted", body: `{"use_bouncer":true}`, want: true},
+		{name: "explicit off", body: `{"use_bouncer":true,"bouncer_replay":false}`, want: false},
+		{name: "explicit on", body: `{"use_bouncer":true,"bouncer_replay":true}`, want: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			service := &ircRecordingService{}
+			handler := newIrcHandler(encoder{}, nil, service)
+
+			handler.storeNetwork(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tt.body)))
+			handler.updateNetwork(httptest.NewRecorder(), withNetworkID(httptest.NewRequest(http.MethodPut, "/", strings.NewReader(tt.body)), "1"))
+
+			if assert.NotNil(t, service.stored) {
+				assert.Equal(t, tt.want, service.stored.BouncerReplay, "store")
+			}
+			if assert.NotNil(t, service.updated) {
+				assert.Equal(t, tt.want, service.updated.BouncerReplay, "update")
+			}
+		})
+	}
+}
+
+func TestIRCHandlerUpdateRejectsNullNetwork(t *testing.T) {
+	service := &ircRecordingService{}
+	handler := newIrcHandler(encoder{}, nil, service)
+
+	recorder := httptest.NewRecorder()
+	handler.updateNetwork(recorder, withNetworkID(httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`null`)), "1"))
+
+	assert.Equal(t, http.StatusBadRequest, recorder.Code)
+	assert.Nil(t, service.updated)
+}
+
 type ircManualProcessService struct {
 	ircAuthValidationService
 	err error

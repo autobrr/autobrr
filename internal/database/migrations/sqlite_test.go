@@ -763,6 +763,45 @@ func TestRunMigrationTest_SQLite(t *testing.T) {
 			},
 			want: "",
 		},
+		{
+			name:   "RetroMoviesClub IRC network migration: not migrated",
+			fields: fields{},
+			args: MigrationTestCase{
+				Name:                "RetroMoviesClub IRC network migration: not migrated",
+				MigrationIndex:      105,
+				MigrationsUntilName: "105_irc_add_bouncer_replay",
+				MigrationToRun:      "106_irc_update_retromoviesclub_network",
+				SetupData:           setupRetroMoviesClubNotMigrated,
+				ValidateResult:      validateRetroMoviesClubNotMigrated,
+			},
+			want: "",
+		},
+		{
+			name:   "RetroMoviesClub IRC network migration: already migrated",
+			fields: fields{},
+			args: MigrationTestCase{
+				Name:                "RetroMoviesClub IRC network migration: already migrated",
+				MigrationIndex:      105,
+				MigrationsUntilName: "105_irc_add_bouncer_replay",
+				MigrationToRun:      "106_irc_update_retromoviesclub_network",
+				SetupData:           setupRetroMoviesClubAlreadyMigrated,
+				ValidateResult:      validateRetroMoviesClubAlreadyMigrated,
+			},
+			want: "",
+		},
+		{
+			name:   "RetroMoviesClub IRC network migration: not used",
+			fields: fields{},
+			args: MigrationTestCase{
+				Name:                "RetroMoviesClub IRC network migration: not used",
+				MigrationIndex:      105,
+				MigrationsUntilName: "105_irc_add_bouncer_replay",
+				MigrationToRun:      "106_irc_update_retromoviesclub_network",
+				SetupData:           setupRetroMoviesClubNotUsed,
+				ValidateResult:      validateRetroMoviesClubNotUsed,
+			},
+			want: "",
+		},
 	}
 
 	for _, tt := range tests {

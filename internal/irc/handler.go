@@ -351,7 +351,8 @@ func (h *Handler) connect(connectGen uint64) (err error) {
 
 	addr := fmt.Sprintf("%s:%d", network.Server, network.Port)
 
-	if network.UseBouncer && network.BouncerAddr != "" {
+	viaBouncer := network.UseBouncer && network.BouncerAddr != ""
+	if viaBouncer {
 		addr = network.BouncerAddr
 	}
 
@@ -388,6 +389,18 @@ func (h *Handler) connect(connectGen uint64) (err error) {
 		QuitMessage:   "bye from autobrr",
 		Debug:         true,
 		Log:           subLogger,
+	}
+
+	if viaBouncer {
+		// server-time tags lines the bouncer replays after a restart with the time they were
+		// announced, which becomes the release timestamp
+		client.RequestCaps = append(client.RequestCaps, "server-time")
+
+		// soju replays the messages a client missed unless it enables draft/chathistory, and
+		// those replayed announces would be processed as new releases. ZNC lacks the cap and NAKs it.
+		if !network.BouncerReplay {
+			client.RequestCaps = append(client.RequestCaps, "draft/chathistory")
+		}
 	}
 
 	if network.UseProxy && network.ProxyId != 0 {
@@ -1404,10 +1417,6 @@ func (h *Handler) setAuthenticated() {
 		h.identifyFormLearned = h.identifyAttempt
 	}
 	h.m.Unlock()
-
-	if alreadyAuthenticated {
-		return
-	}
 
 	// Notify state machine - it will handle joining channels and invite commands
 	h.stateMachine.OnAuthenticated()

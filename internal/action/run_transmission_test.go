@@ -23,14 +23,16 @@ import (
 
 // newTransmissionServer answers the Transmission RPC calls used by runTransmission
 // with a single tracker reporting seeders[n] on the n-th torrent-get (the last value repeats),
-// and records every method it receives and the ids passed to torrent-remove.
-func newTransmissionServer(t *testing.T, seeders []int64) (*httptest.Server, func() []string, func() []int64) {
+// and records every method it receives, the ids passed to torrent-remove
+// and the paused argument of each torrent-add (nil when it was not sent).
+func newTransmissionServer(t *testing.T, seeders []int64) (*httptest.Server, func() []string, func() []int64, func() []*bool) {
 	t.Helper()
 
 	var (
 		m          sync.Mutex
 		methods    []string
 		removedIDs []int64
+		addPaused  []*bool
 		gets       int
 	)
 
@@ -39,7 +41,8 @@ func newTransmissionServer(t *testing.T, seeders []int64) (*httptest.Server, fun
 			Method    string `json:"method"`
 			Tag       int    `json:"tag"`
 			Arguments struct {
-				IDs []int64 `json:"ids"`
+				IDs    []int64 `json:"ids"`
+				Paused *bool   `json:"paused"`
 			} `json:"arguments"`
 		}
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
@@ -48,6 +51,9 @@ func newTransmissionServer(t *testing.T, seeders []int64) (*httptest.Server, fun
 		methods = append(methods, req.Method)
 		if req.Method == "torrent-remove" {
 			removedIDs = append(removedIDs, req.Arguments.IDs...)
+		}
+		if req.Method == "torrent-add" {
+			addPaused = append(addPaused, req.Arguments.Paused)
 		}
 		seederCount := seeders[min(gets, len(seeders)-1)]
 		if req.Method == "torrent-get" {
@@ -81,8 +87,14 @@ func newTransmissionServer(t *testing.T, seeders []int64) (*httptest.Server, fun
 
 		return removedIDs
 	}
+	paused := func() []*bool {
+		m.Lock()
+		defer m.Unlock()
 
-	return ts, calls, removed
+		return addPaused
+	}
+
+	return ts, calls, removed, paused
 }
 
 func newTransmissionTestService(t *testing.T, host string) *Service {
@@ -133,7 +145,7 @@ func TestService_runTransmission_reannounce(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			ts, methods, removedIDs := newTransmissionServer(t, tt.seeders)
+			ts, methods, removedIDs, _ := newTransmissionServer(t, tt.seeders)
 			svc := newTransmissionTestService(t, ts.URL)
 
 			action := &domain.Action{
@@ -163,6 +175,42 @@ func TestService_runTransmission_reannounce(t *testing.T) {
 			if tt.wantRemovals > 0 {
 				assert.Equal(t, []int64{1}, removedIDs(), "torrent-remove ids")
 			}
+		})
+	}
+}
+
+// An unchecked "Add paused" must reach Transmission as paused=false: without it, Transmission
+// uses its own start-added-torrents setting and can add the torrent stopped (#2882).
+func TestService_runTransmission_paused(t *testing.T) {
+	tests := []struct {
+		name   string
+		paused bool
+	}{
+		{name: "not_paused", paused: false},
+		{name: "paused", paused: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ts, _, _, addPaused := newTransmissionServer(t, []int64{5})
+			svc := newTransmissionTestService(t, ts.URL)
+
+			action := &domain.Action{
+				Name:           "transmission",
+				Type:           domain.ActionTypeTransmission,
+				ClientID:       1,
+				Paused:         tt.paused,
+				ReAnnounceSkip: true,
+			}
+			release := &domain.Release{TorrentName: "test", MagnetURI: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"}
+
+			rejections, err := svc.runTransmission(context.Background(), action, release)
+			require.NoError(t, err)
+			assert.Empty(t, rejections)
+
+			assert.Equal(t, []*bool{new(tt.paused)}, addPaused())
 		})
 	}
 }

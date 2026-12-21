@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { UserIcon } from "@heroicons/react/24/solid";
 import { Menu, MenuButton, MenuItem, MenuItems, Transition } from "@headlessui/react";
 import { useTranslation } from "react-i18next";
@@ -11,96 +11,56 @@ import { useTranslation } from "react-i18next";
 import { classNames } from "@utils";
 import { OpenIdIcon } from "@components/Icons";
 
-import { RightNavProps } from "./_shared";
+import { FOCUS_RING, RightNavProps } from "./_shared";
 import { InboxMenu } from "./InboxMenu";
+import { ThemeToggle } from "./ThemeToggle";
 
-import { Cog6ToothIcon, ArrowLeftOnRectangleIcon, MoonIcon, SunIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
+import { Cog6ToothIcon, ArrowLeftOnRectangleIcon } from "@heroicons/react/24/outline";
 import { Link } from "@tanstack/react-router";
-import { AuthContext, SettingsContext, isDarkTheme } from "@utils/Context";
-import type { Theme } from "@utils/Context";
+import { AuthContext } from "@utils/Context";
 
 export const RightNav = (props: RightNavProps) => {
   const { t } = useTranslation("common");
-  const [settings, setSettings] = SettingsContext.use();
-  const auth = AuthContext.get();
+  const [auth] = AuthContext.use();
+  const [failedPicture, setFailedPicture] = useState<string>();
   const showAccount = auth.capabilities?.account_management ?? false;
   const showLogout = !!(auth.capabilities?.password_login || auth.capabilities?.oidc_login || auth.logoutUrl);
 
-  const nextTheme: Record<Theme, Theme> = {
-    light: "dark",
-    dark: "system",
-    system: "light"
-  };
-
-  const themeIcons: Record<Theme, typeof MoonIcon> = {
-    dark: MoonIcon,
-    light: SunIcon,
-    system: ComputerDesktopIcon
-  };
-
-  const themeLabels: Record<Theme, string> = {
-    light: t("theme.toggleLightToDark"),
-    dark: t("theme.toggleDarkToSystem"),
-    system: t("theme.toggleSystemToLight")
-  };
-
-  const toggleTheme = () => {
-    setSettings(prevState => ({
-      ...prevState,
-      theme: nextTheme[prevState.theme]
-    }));
-  };
-
-  const ThemeIcon = themeIcons[settings.theme];
-
   return (
-    <div className="hidden sm:block">
-      <div className="ml-4 flex items-center sm:ml-6">
-        <div className="mr-2">
-          <InboxMenu />
-        </div>
-        <div className="mt-1 items-center">
-          <button
-            onClick={toggleTheme}
-            className="p-1 rounded-full hover:cursor-pointer focus:outline-hidden focus:none transition duration-100 ease-out transform hover:bg-gray-200 dark:hover:bg-gray-800 hover:scale-100"
-            title={themeLabels[settings.theme]}
-          >
-            <ThemeIcon className={`h-4 w-4 transition duration-100 ease-out transform ${isDarkTheme(settings.theme) ? "text-gray-500" : "text-gray-600"}`} aria-hidden="true" />
-          </button>
-        </div>
-        <Menu as="div" className="ml-2 relative">
+    <div className="hidden lg:block min-w-0">
+      <div className="ml-6 flex items-center gap-2">
+        <InboxMenu />
+        <ThemeToggle />
+        <Menu as="div" className="relative min-w-0">
           {({ open }) => (
             <>
               <MenuButton
+                aria-label={auth.username ? t("userMenu.openFor", { username: auth.username }) : t("userMenu.open")}
                 className={classNames(
-                  "cursor-pointer",
-                  open ? "bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white" : "hover:text-gray-900 dark:hover:text-white",
-                  "text-gray-600 dark:text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-800 px-3 py-2 rounded-2xl text-sm font-medium",
-                  "max-w-xs rounded-full flex items-center text-sm px-3 py-2",
-                  "transition duration-200"
+                  "flex max-w-full items-center px-3 py-2 rounded-full text-sm font-medium transition duration-100 cursor-pointer",
+                  "hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800",
+                  open ? "bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white" : "text-gray-600 dark:text-gray-500",
+                  FOCUS_RING
                 )}
               >
-                <span className="hidden hover:cursor-pointer text-sm font-medium sm:flex items-center">
-                  <span className="sr-only">
-                    Open user menu for{" "}
-                  </span>
-                  <span className="flex items-center">{auth.username}</span>
+                <span className="flex min-w-0 items-center">
+                  <span className="truncate">{auth.username}</span>
                   {auth.authMethod === 'oidc' ? (
-                    auth.profilePicture ? (
-                      <div className="relative flex-shrink-0 ml-2 w-6 h-6 overflow-hidden rounded-full ring-1 ring-white dark:ring-gray-700">
+                    auth.profilePicture && auth.profilePicture !== failedPicture ? (
+                      <span className="relative shrink-0 ml-2 w-6 h-6 overflow-hidden rounded-full ring-1 ring-white dark:ring-gray-700">
                         <img
                           src={auth.profilePicture}
-                          alt={`${auth.username}'s profile`}
+                          alt=""
                           className="object-cover w-full h-full transition-opacity duration-200"
-                          onError={() => auth.profilePicture = undefined}
+                          onError={() => setFailedPicture(auth.profilePicture)}
                         />
-                      </div>
+                      </span>
                     ) : (
-                      <OpenIdIcon className="inline ml-1 h-4 w-4 text-gray-500 dark:text-gray-500" />
+                      <OpenIdIcon className="shrink-0 ml-1 h-4 w-4 text-gray-500 dark:text-gray-500" />
                     )
                   ) : (
                     <UserIcon
-                      className="inline ml-1 h-5 w-5"
+                      className="shrink-0 ml-1 h-5 w-5"
                       aria-hidden="true"
                     />
                   )}
@@ -192,7 +152,8 @@ export const RightNav = (props: RightNavProps) => {
                             props.logoutMutation();
                           }}
                           className={classNames(
-                            "cursor-pointer",active
+                            "cursor-pointer",
+                            active
                               ? "bg-gray-100 dark:bg-gray-600"
                               : "",
                             "flex items-center transition rounded-b-md w-full px-2 py-2 text-sm text-gray-900 dark:text-gray-200 text-left"

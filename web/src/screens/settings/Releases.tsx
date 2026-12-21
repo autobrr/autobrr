@@ -454,22 +454,6 @@ function CleanupItemDropdown({ job, toggleUpdate, forceRun}: CleanupItemDropdown
   )
 }
 
-const getDurationLabel = (durationValue: number, t: ReturnType<typeof useTranslation>["t"]): string => {
-  const durationOptions: Record<number, string> = {
-    0: t("releases.duration.allTime"),
-    1: t("releases.duration.hour1"),
-    12: t("releases.duration.hours12"),
-    24: t("releases.duration.day1"),
-    168: t("releases.duration.week1"),
-    720: t("releases.duration.month1"),
-    2160: t("releases.duration.months3"),
-    4320: t("releases.duration.months6"),
-    8760: t("releases.duration.year1")
-  };
-
-  return durationOptions[durationValue] || t("releases.duration.invalid");
-};
-
 interface Indexer {
   label: string;
   value: string;
@@ -491,6 +475,19 @@ function DeleteReleases() {
   const cancelModalButtonRef = useRef<HTMLInputElement | null>(null);
   const [deleteModalIsOpen, toggleDeleteModal] = useToggle(false);
 
+  const durationOptions = [
+    { value: "1", label: t("releases.duration.hour1") },
+    { value: "12", label: t("releases.duration.hours12") },
+    { value: "24", label: t("releases.duration.day1") },
+    { value: "168", label: t("releases.duration.week1") },
+    { value: "720", label: t("releases.duration.month1") },
+    { value: "2160", label: t("releases.duration.months3") },
+    { value: "4320", label: t("releases.duration.months6") },
+    { value: "8760", label: t("releases.duration.year1") },
+    { value: "0", label: t("releases.duration.anyAge") }
+  ];
+  const durationLabel = durationOptions.find(option => option.value === duration)?.label ?? t("releases.duration.invalid");
+
   const { data: indexerOptions } = useQuery({
     ...IndexersQueryOptions(),
     select: (data) => data.map((indexer) => ({ value: indexer.identifier, label: indexer.name }))
@@ -506,7 +503,7 @@ function DeleteReleases() {
         ));
       } else {
         toast.custom((tst) => (
-          <Toast type="success" body={t("settings:releases.olderThanDeleted", { duration: getDurationLabel(parsedDuration ?? 0, t) })}
+          <Toast type="success" body={t("settings:releases.olderThanDeleted", { duration: durationLabel })}
                  t={tst}/>
         ));
       }
@@ -534,7 +531,7 @@ function DeleteReleases() {
 
   const scope = parsedDuration
     ? t("releases.removeReleasesScopeOlder", {
-      duration: getDurationLabel(parsedDuration, t),
+      duration: durationLabel,
       indexers: indexers.length ? t("releases.selectedIndexers") : t("releases.allIndexers"),
       statuses: statusesText
     })
@@ -571,7 +568,13 @@ function DeleteReleases() {
                   <span className="text-red-600 dark:text-red-500"> *</span>
                 </span>
               ),
-              content: <AgeSelect duration={duration} setDuration={setDuration} setParsedDuration={setParsedDuration}/>
+              content: <AgeSelect
+                duration={duration}
+                options={durationOptions}
+                placeholder={t("common:forms.chooseOption")}
+                setDuration={setDuration}
+                setParsedDuration={setParsedDuration}
+              />
             },
             {
               label: `${t("releases.indexers")}:`,

@@ -106,14 +106,14 @@ func addUpdateMenu(menu *systray.Menu, app *application.App, tray *systray.Syste
 
 	var autoItem *systray.MenuItem
 	autoItem = menu.AddCheckbox("Install updates automatically", auto, func() {
-		want := !autoItem.IsChecked()
+		want := autoItem.IsChecked()
 
 		if err := setDesktopSetting(autoUpdateSetting, want); err != nil {
 			app.Log().Error().Err(err).Bool("enabled", want).Msg("could not change automatic update setting")
+			autoItem.SetChecked(!want)
+
 			return
 		}
-
-		autoItem.SetChecked(want)
 
 		if want {
 			select {

@@ -7,6 +7,7 @@ import * as React from "react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CellContext } from "@tanstack/react-table";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { ArrowPathIcon, CheckIcon } from "@heroicons/react/24/solid";
 import {
@@ -199,7 +200,7 @@ interface StatusCellMapEntry {
     textFormatter: (status: ReleaseActionStatus) => React.ReactElement;
 }
 
-const getStatusCellMap = (t: (key: string, options?: Record<string, unknown>) => string): Record<string, StatusCellMapEntry> => ({
+const getStatusCellMap = (t: TFunction<"common">): Record<string, StatusCellMapEntry> => ({
   "PUSH_ERROR": {
     colors: "bg-red-100 text-red-800 hover:bg-red-275",
     icon: <XMarkIcon className="h-5 w-5" aria-hidden="true" />,

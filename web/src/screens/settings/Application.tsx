@@ -199,6 +199,7 @@ function ApplicationSettings() {
             <option value="no">{t("common:language.norwegian")}</option>
             <option value="ru">{t("common:language.russian")}</option>
             <option value="es">{t("common:language.spanish")}</option>
+            <option value="sv">{t("common:language.swedish")}</option>
             <option value="zh-CN">{t("common:language.simplifiedChinese")}</option>
           </select>
           </div>

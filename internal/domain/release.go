@@ -591,6 +591,7 @@ type ReleaseImplementation string
 
 const (
 	ReleaseImplementationIRC     ReleaseImplementation = "IRC"
+	ReleaseImplementationMatrix  ReleaseImplementation = "MATRIX"
 	ReleaseImplementationTorznab ReleaseImplementation = "TORZNAB"
 	ReleaseImplementationNewznab ReleaseImplementation = "NEWZNAB"
 	ReleaseImplementationRSS     ReleaseImplementation = "RSS"
@@ -600,6 +601,8 @@ func (r ReleaseImplementation) String() string {
 	switch r {
 	case ReleaseImplementationIRC:
 		return "IRC"
+	case ReleaseImplementationMatrix:
+		return "MATRIX"
 	case ReleaseImplementationTorznab:
 		return "TORZNAB"
 	case ReleaseImplementationNewznab:
@@ -833,8 +836,11 @@ func (r *Release) ParseReleaseTagsString(tags string) {
 	if len(t.Bonus) > 0 {
 		if sliceContainsSlice([]string{"Freeleech", "Freeleech!"}, t.Bonus) {
 			r.Freeleech = true
+			// A bare Freeleech tag means full freeleech, same as the freeleech var in MapVars.
+			if r.FreeleechPercent == 0 {
+				r.FreeleechPercent = 100
+			}
 		}
-		// TODO handle percent and other types
 
 		r.Bonus = append(r.Bonus, t.Bonus...)
 	}

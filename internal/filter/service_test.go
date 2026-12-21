@@ -386,3 +386,41 @@ func Test_outputBuffer_Write(t *testing.T) {
 	assert.Equal(t, 4, n)
 	assert.Len(t, b.String(), externalOutputMaxBytes)
 }
+
+type indexerAPIStub struct {
+	torrent *domain.TorrentBasic
+	calls   int
+}
+
+func (s *indexerAPIStub) GetTorrentByID(_ context.Context, _ string, _ string) (*domain.TorrentBasic, error) {
+	s.calls++
+	return s.torrent, nil
+}
+
+type downloadSvcStub struct {
+	calls int
+}
+
+func (s *downloadSvcStub) DownloadRelease(_ context.Context, _ *domain.Release) error {
+	s.calls++
+	return nil
+}
+
+func TestService_AdditionalSizeCheck_CrumbsUsesAPI(t *testing.T) {
+	api := &indexerAPIStub{torrent: &domain.TorrentBasic{Id: "11659", Size: "222719574", Uploader: "tr2ga"}}
+	download := &downloadSvcStub{}
+	s := &Service{log: zerolog.Nop(), apiService: api, downloadSvc: download}
+
+	release := domain.NewRelease(domain.IndexerMinimal{ID: 1, Name: "Crumbs", Identifier: "crumbs", IdentifierExternal: "Crumbs"})
+	release.TorrentID = "11659"
+	release.AdditionalSizeCheckRequired = true
+
+	ok, err := s.AdditionalSizeCheck(t.Context(), &domain.Filter{Name: "crumbs", MaxSize: "500MB"}, release)
+	require.NoError(t, err)
+
+	assert.True(t, ok)
+	assert.Equal(t, 1, api.calls)
+	assert.Equal(t, 0, download.calls)
+	assert.Equal(t, uint64(222719574), release.Size)
+	assert.Equal(t, "tr2ga", release.Uploader)
+}

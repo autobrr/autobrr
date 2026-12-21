@@ -4,7 +4,6 @@
 package list
 
 import (
-	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -204,32 +203,19 @@ func isOverbroadWildcard(title string) bool {
 	return true
 }
 
-func (ts *Titles) Add(title string, matchRelease bool) {
-	if strings.Trim(title, "?* ") == "" || isOverbroadWildcard(title) {
+func (ts *Titles) Add(title string, wrapNow bool) {
+	pattern := title
+	if wrapNow || ts.matchReleases {
+		title = strings.Trim(strings.ReplaceAll(title, ",", "?"), "?* ")
+		pattern = "*" + title + "*"
+	}
+
+	if strings.Trim(title, "?* ") == "" || isOverbroadWildcard(pattern) {
 		return
 	}
 
-	if matchRelease {
-		title = strings.Trim(title, "?* ")
-		title = fmt.Sprintf("*%v*", title)
-		if isOverbroadWildcard(title) {
-			return
-		}
-	}
-
-	ts.tm[title] = struct{}{}
-}
-
-func (ts *Titles) add(title string) {
-	if strings.Trim(title, "?* ") == "" || isOverbroadWildcard(title) {
-		return
-	}
-
-	if ts.matchReleases {
-		title = strings.Trim(title, "?* ")
-		if isOverbroadWildcard("*" + title + "*") {
-			return
-		}
+	if wrapNow {
+		title = pattern
 	}
 
 	ts.tm[title] = struct{}{}
@@ -242,7 +228,7 @@ func (ts *Titles) AddTitle(title string) bool {
 	}
 
 	for _, titleVar := range titleVariations(title) {
-		ts.add(titleVar)
+		ts.Add(titleVar, false)
 	}
 
 	return true

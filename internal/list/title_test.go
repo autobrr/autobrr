@@ -4,6 +4,7 @@
 package list
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -398,5 +399,24 @@ func TestTitles_AddTitleAndFilterString(t *testing.T) {
 		ts.AddTitle("?")
 
 		assert.Equal(t, "*D?amour?et?de?sang*,*Damour?et?de?sang*,*Dusus*,*Düşüş*", ts.FilterString())
+	})
+}
+
+func FuzzReleaseTitlePatterns(f *testing.F) {
+	f.Add("(A)!")
+	f.Add("???")
+	f.Add(",")
+	f.Add("King's Quest")
+	f.Fuzz(func(t *testing.T, title string) {
+		ts := NewTitleSet()
+		ts.matchReleases = true
+		ts.AddTitle(title)
+		for _, pattern := range append(processTitle(title, true), ts.FilterString()) {
+			for part := range strings.SplitSeq(pattern, ",") {
+				if part != "" && strings.Trim(part, "?* ") == "" {
+					t.Fatalf("title %q generated wildcard-only pattern %q", title, part)
+				}
+			}
+		}
 	})
 }

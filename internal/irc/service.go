@@ -567,7 +567,7 @@ func (s *Service) ManualProcessAnnounce(ctx context.Context, req *domain.IRCManu
 		return errors.Wrap(domain.ErrIRCChannelNotFound, "channel: %s", req.Channel)
 	}
 
-	if err := channel.QueueAnnounceLine(req.Message); err != nil {
+	if err := channel.QueueAnnounceLine(req.Message, time.Now()); err != nil {
 		return errors.Wrap(err, "could not send manual announce to processor")
 	}
 
@@ -661,6 +661,7 @@ func (s *Service) GetNetworksWithHealth(ctx context.Context) ([]domain.IrcNetwor
 			Auth:             n.Auth,
 			InviteCommand:    n.InviteCommand,
 			BouncerAddr:      n.BouncerAddr,
+			BouncerReplay:    n.BouncerReplay,
 			UseBouncer:       n.UseBouncer,
 			BotMode:          n.BotMode,
 			UseProxy:         n.UseProxy,

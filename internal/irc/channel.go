@@ -176,7 +176,7 @@ func (c *Channel) OnMsg(msg ircmsg.Message, caseMapping ircCaseMapping) (domain.
 		Channel: c.Name,
 		Nick:    nick,
 		Message: cleanedMsg,
-		Time:    time.Now(),
+		Time:    messageSentAt(msg),
 	}
 
 	c.Messages.AddMessage(newMsg)
@@ -187,7 +187,7 @@ func (c *Channel) OnMsg(msg ircmsg.Message, caseMapping ircCaseMapping) (domain.
 		return newMsg, true
 	}
 
-	if err := c.QueueAnnounceLine(cleanedMsg); err != nil {
+	if err := c.QueueAnnounceLine(cleanedMsg, newMsg.Time); err != nil {
 		return newMsg, true
 	}
 	c.UpdateLastAnnounce()
@@ -195,6 +195,25 @@ func (c *Channel) OnMsg(msg ircmsg.Message, caseMapping ircCaseMapping) (domain.
 	c.log.Debug().Str("nick", nick).Str("msg", cleanedMsg).Msg("got message")
 
 	return newMsg, true
+}
+
+// messageSentAt returns the IRCv3 server-time of msg, so a line a bouncer replays after a
+// restart keeps the time it was announced. Lines without the tag, and tags from a clock
+// ahead of ours, fall back to the time of receipt.
+func messageSentAt(msg ircmsg.Message) time.Time {
+	now := time.Now()
+
+	present, value := msg.GetTag("time")
+	if !present {
+		return now
+	}
+
+	sentAt, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil || sentAt.After(now) {
+		return now
+	}
+
+	return sentAt.Local()
 }
 
 // IsValidAnnouncer reports whether nick is a registered announcer for this
@@ -409,14 +428,14 @@ func (c *Channel) SetTopic(topic string) {
 	c.Topic = topic
 }
 
-func (c *Channel) QueueAnnounceLine(line string) error {
+func (c *Channel) QueueAnnounceLine(line string, sentAt time.Time) error {
 	// user-defined channels, and channels on a network whose server matches no
 	// indexer definition, have no processor
 	if c.announceProcessor == nil {
 		return errors.Wrap(domain.ErrIRCChannelNoAnnounceProcessor, "channel: %s", c.Name)
 	}
 
-	if err := c.announceProcessor.AddLineToQueue(c.Name, line); err != nil {
+	if err := c.announceProcessor.AddLineToQueue(c.Name, line, sentAt); err != nil {
 		c.log.Error().Err(err).Str("line", line).Msg("could not add line to queue")
 		return err
 	}

@@ -49,6 +49,9 @@ type Server struct {
 	requireValidSASL   bool
 	wildcardEndOfNames bool
 
+	botMode           bool
+	loggedInAtConnect bool
+
 	// banReason, if set, makes the server reject every client with a 465
 	// (ERR_YOUREBANNEDCREEP) carrying this reason and then close the link -
 	// modelling a K-Line/G-Line. By default the ban is sent just AFTER the welcome
@@ -115,6 +118,19 @@ func JoinOnConnect(nick, channel string) Option {
 // account (see WithAccount). Use it to exercise the SASL-failure path.
 func RequireValidSASL() Option {
 	return func(s *Server) { s.requireValidSASL = true }
+}
+
+// BotMode advertises IRCv3 bot mode (BOT=B) in RPL_ISUPPORT. A client setting +B
+// on itself gets the MODE echoed back like any other self MODE.
+func BotMode() Option {
+	return func(s *Server) { s.botMode = true }
+}
+
+// LoggedInAtConnect logs every client in to its nick before the end of MOTD and
+// sets +r, like a network that identifies a client from its certificate or server
+// password. NickServ never hears an IDENTIFY for such a client.
+func LoggedInAtConnect() Option {
+	return func(s *Server) { s.loggedInAtConnect = true }
 }
 
 // WildcardEndOfNames makes RPL_ENDOFNAMES use "*" as its target, matching the

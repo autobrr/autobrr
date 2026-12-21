@@ -45,6 +45,8 @@ INSERT INTO client (name, type, enabled, host, port, tls, settings) VALUES ('qbi
 INSERT INTO action (name, type, enabled, filter_id, client_id) VALUES ('push', 'QBITTORRENT', TRUE, 1, 1);
 INSERT INTO "release" (filter_status, rejections, indexer, filter, protocol, implementation, timestamp, torrent_name, size, title, filter_id)
 VALUES ('FILTER_APPROVED', '{"size too big"}', 'ggn', 'filter one', 'torrent', 'IRC', '2026-10-21T10:11:12+02:00', 'That.Show.S01E01.1080p.WEB-DL-GRP', 1234, 'That Show', 1);
+INSERT INTO "release" (filter_status, rejections, indexer, filter, protocol, implementation, timestamp, torrent_name, size, title, filter_id)
+VALUES ('FILTER_REJECTED', '{}', 'ggn', 'filter one', 'torrent', 'IRC', '2026-10-21T10:11:12+02:00', CAST(X'4A6F6B65723A20466F6C696520E0204465757820323032342031303830702D475250' AS TEXT), 1234, CAST(X'4A6F6B65723A20466F6C696520E02044657578' AS TEXT), 1);
 INSERT INTO release_action_status (status, action, action_id, type, client, filter, filter_id, rejections, timestamp, release_id)
 VALUES ('PUSH_APPROVED', 'push', 1, 'QBITTORRENT', 'qbit', 'filter one', 1, '{}', '2026-10-21T10:11:13+02:00', 1);
 INSERT INTO release_cleanup_job (name, enabled, schedule, older_than, last_run) VALUES ('cleanup', TRUE, '0 * * * *', 24, '2026-10-20T00:00:00Z');
@@ -134,12 +136,24 @@ func TestConverter_RoundTrip(t *testing.T) {
 		})
 	}
 
+	t.Run("Repairs_Invalid_UTF8", func(t *testing.T) {
+		for _, dsn := range []string{postgresURL, targetPath} {
+			db := openAppDB(t, dsn)
+
+			var name, title string
+			require.NoError(t, db.Handler.QueryRow(`SELECT torrent_name, title FROM "release" WHERE id = 2`).Scan(&name, &title))
+
+			assert.Equal(t, "Joker: Folie à Deux 2024 1080p-GRP", name)
+			assert.Equal(t, "Joker: Folie à Deux", title)
+		}
+	})
+
 	t.Run("SQLite_Stores_Text", func(t *testing.T) {
 		db := openAppDB(t, targetPath)
 
 		var scopesType, timestamp string
 		require.NoError(t, db.Handler.QueryRow(`SELECT typeof(scopes) FROM api_key`).Scan(&scopesType))
-		require.NoError(t, db.Handler.QueryRow(`SELECT timestamp FROM "release"`).Scan(&timestamp))
+		require.NoError(t, db.Handler.QueryRow(`SELECT timestamp FROM "release" WHERE id = 1`).Scan(&timestamp))
 
 		assert.Equal(t, "text", scopesType)
 		assert.Equal(t, "2026-10-21T08:11:12Z", timestamp)

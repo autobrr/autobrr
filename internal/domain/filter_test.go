@@ -858,6 +858,28 @@ func TestFilter_CheckFilter(t *testing.T) {
 			want: false,
 		},
 		{
+			name: "match_except_tags_all_3",
+			fields: &Release{
+				TorrentName: "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+				Category:    "TV",
+				Uploader:    "Uploader1",
+				Tags:        []string{"foreign"},
+			},
+			args: args{
+				filter: Filter{
+					Enabled:              true,
+					MatchCategories:      "*tv*",
+					MatchUploaders:       "Uploader1,Uploader2",
+					ExceptUploaders:      "Anonymous",
+					Shows:                "Good show",
+					ExceptTags:           "foreign,tv",
+					ExceptTagsMatchLogic: "ALL",
+				},
+				rejectionReasons: &RejectionReasons{data: []Rejection{}},
+			},
+			want: true,
+		},
+		{
 			name: "match_group_1",
 			fields: &Release{
 				TorrentName: "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP",
@@ -2595,6 +2617,10 @@ func Test_containsIntStrings(t *testing.T) {
 		{name: "test_7", args: args{value: 0, filterList: "3-5"}, want: false},
 		{name: "test_8", args: args{value: 0, filterList: "0"}, want: true},
 		{name: "test_9", args: args{value: 100, filterList: "1-1000"}, want: true},
+		{name: "range_with_spaces", args: args{value: 2020, filterList: "2019 - 2021"}, want: true},
+		{name: "range_with_space_before_dash", args: args{value: 2020, filterList: "2018,2019 -2021"}, want: true},
+		{name: "entry_after_range_with_spaces", args: args{value: 2020, filterList: "2010 - 2012,2020"}, want: true},
+		{name: "outside_range_with_spaces", args: args{value: 2022, filterList: "2019 - 2021"}, want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -2615,6 +2641,7 @@ func Test_checkFreeleechPercent(t *testing.T) {
 		{value: 80, filter: "25-50,75-100", want: true},
 		{value: 60, filter: "25-50,75-100", want: false},
 		{value: 80, filter: "25-50-75,80", want: false},
+		{value: 50, filter: "25 - 75%", want: true},
 	}
 	for _, tt := range tests {
 		assert.Equalf(t, tt.want, checkFreeleechPercent(tt.value, tt.filter), "checkFreeleechPercent(%v, %v)", tt.value, tt.filter)

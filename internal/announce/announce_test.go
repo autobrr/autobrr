@@ -46,6 +46,7 @@ func TestAnnounceProcessor_SkipsDisabledIndexer(t *testing.T) {
 		line       string
 		newProc    func(releaseSvc releaseService, indexerSvc indexerService, definition *domain.IndexerDefinition) Processor
 		want       string
+		wantImpl   domain.ReleaseImplementation
 	}{
 		{
 			name:       "irc",
@@ -55,7 +56,8 @@ func TestAnnounceProcessor_SkipsDisabledIndexer(t *testing.T) {
 			newProc: func(releaseSvc releaseService, indexerSvc indexerService, definition *domain.IndexerDefinition) Processor {
 				return NewAnnounceProcessor(zerolog.Nop(), releaseSvc, indexerSvc, definition)
 			},
-			want: "Artist - Albumname [2008] (CD FLAC Lossless)",
+			want:     "Artist - Albumname [2008] (CD FLAC Lossless)",
+			wantImpl: domain.ReleaseImplementationIRC,
 		},
 		{
 			name:       "matrix",
@@ -68,7 +70,8 @@ func TestAnnounceProcessor_SkipsDisabledIndexer(t *testing.T) {
 
 				return p
 			},
-			want: "True Story with Hamish & Andy S02 1080p STAN WEB-DL AAC 2.0 H.265-NYXIS",
+			want:     "True Story with Hamish & Andy S02 1080p STAN WEB-DL AAC 2.0 H.265-NYXIS",
+			wantImpl: domain.ReleaseImplementationMatrix,
 		},
 	}
 
@@ -85,10 +88,12 @@ func TestAnnounceProcessor_SkipsDisabledIndexer(t *testing.T) {
 
 			processor := tt.newProc(releases, indexers, definition)
 
+			sentAt := time.Date(2026, 12, 16, 3, 4, 5, 0, time.UTC)
+
 			announce := func() {
 				t.Helper()
 
-				require.NoError(t, processor.AddLineToQueue(tt.channel, tt.line))
+				require.NoError(t, processor.AddLineToQueue(tt.channel, tt.line, sentAt))
 
 				select {
 				case identifier := <-indexers.checked:
@@ -102,6 +107,8 @@ func TestAnnounceProcessor_SkipsDisabledIndexer(t *testing.T) {
 			select {
 			case rls := <-releases.releases:
 				assert.Equal(t, tt.want, rls.TorrentName)
+				assert.Equal(t, tt.wantImpl, rls.Implementation)
+				assert.True(t, sentAt.Equal(rls.Timestamp), "release timestamp must be the time the line was sent")
 			case <-time.After(5 * time.Second):
 				t.Fatal("enabled indexer did not produce a release")
 			}

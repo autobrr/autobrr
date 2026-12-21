@@ -2,6 +2,7 @@ package irc
 
 import (
 	"testing"
+	"time"
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/pkg/featureflags"
@@ -98,9 +99,47 @@ func TestChannel_OnMsg_SkipCleanMessage(t *testing.T) {
 	}
 }
 
+func TestChannel_OnMsg_ServerTime(t *testing.T) {
+	sent := time.Now().Add(-time.Hour).Truncate(time.Millisecond).UTC()
+
+	tests := []struct {
+		name    string
+		tags    map[string]string
+		want    time.Time
+		wantNow bool
+	}{
+		{name: "replayed line keeps its server time", tags: map[string]string{"time": sent.Format("2006-01-02T15:04:05.000Z")}, want: sent},
+		{name: "no tag", tags: nil, wantNow: true},
+		{name: "invalid tag", tags: map[string]string{"time": "yesterday"}, wantNow: true},
+		{name: "tag ahead of our clock", tags: map[string]string{"time": time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano)}, wantNow: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			processor := &recordingAnnounceProcessor{}
+			c := NewChannel(zerolog.Nop(), 1, "#chan", true, false, processor)
+			c.RegisterAnnouncers([]string{"announce-bot"})
+
+			msg := ircmsg.MakeMessage(tt.tags, "announce-bot!bot@host", "PRIVMSG", "#chan", "New Torrent: Some.Release-GRP")
+
+			before := time.Now()
+			got, ok := c.OnMsg(msg, ircCaseMappingRFC1459)
+			require.True(t, ok)
+			require.Len(t, processor.sentAts, 1)
+
+			if tt.wantNow {
+				assert.WithinRange(t, got.Time, before, time.Now())
+			} else {
+				assert.True(t, tt.want.Equal(got.Time), "got %s, want %s", got.Time, tt.want)
+			}
+			assert.True(t, got.Time.Equal(processor.sentAts[0]), "queued line must carry the history time")
+		})
+	}
+}
+
 func TestChannel_QueueAnnounceLine_NoProcessor(t *testing.T) {
 	c := NewChannel(zerolog.Nop(), 1, "#nordicbytes", false, false, nil)
 
-	err := c.QueueAnnounceLine("[N]-[TV]-[WEB-DL]-[1080p]-[5.77 GiB]-[Some.Show.S01.1080p.WEB-DL.H.264-GROUP]")
+	err := c.QueueAnnounceLine("[N]-[TV]-[WEB-DL]-[1080p]-[5.77 GiB]-[Some.Show.S01.1080p.WEB-DL.H.264-GROUP]", time.Now())
 	assert.ErrorIs(t, err, domain.ErrIRCChannelNoAnnounceProcessor)
 }

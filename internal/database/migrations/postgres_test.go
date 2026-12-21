@@ -599,6 +599,30 @@ func TestRunMigrationTest_Postgres(t *testing.T) {
 			SetupData:           setupNebulanceBeforeAnthelion(mustReadMigration(t, migrations.SchemaMigrationsPostgres, "postgres/93_irc_update_anthelion_network.sql")),
 			ValidateResult:      validateNebulanceAfterAnthelion,
 		},
+		{
+			Name:                "RetroMoviesClub IRC network migration: not migrated",
+			MigrationIndex:      95,
+			MigrationsUntilName: "95_irc_add_bouncer_replay",
+			MigrationToRun:      "96_irc_update_retromoviesclub_network",
+			SetupData:           setupRetroMoviesClubNotMigrated,
+			ValidateResult:      validateRetroMoviesClubNotMigrated,
+		},
+		{
+			Name:                "RetroMoviesClub IRC network migration: already migrated",
+			MigrationIndex:      95,
+			MigrationsUntilName: "95_irc_add_bouncer_replay",
+			MigrationToRun:      "96_irc_update_retromoviesclub_network",
+			SetupData:           setupRetroMoviesClubAlreadyMigrated,
+			ValidateResult:      validateRetroMoviesClubAlreadyMigrated,
+		},
+		{
+			Name:                "RetroMoviesClub IRC network migration: not used",
+			MigrationIndex:      95,
+			MigrationsUntilName: "95_irc_add_bouncer_replay",
+			MigrationToRun:      "96_irc_update_retromoviesclub_network",
+			SetupData:           setupRetroMoviesClubNotUsed,
+			ValidateResult:      validateRetroMoviesClubNotUsed,
+		},
 	}
 
 	for _, tc := range tests {

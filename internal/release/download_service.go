@@ -335,14 +335,22 @@ func (s *DownloadService) ResolveMagnetURI(ctx context.Context, r *domain.Releas
 			return err
 		}
 
-		s.releaseLogger(r).Debug().Str("proxy", proxyConf.Name).Msg("using proxy")
+		l := s.releaseLogger(r)
 
-		proxiedClient, err := proxy.GetProxiedHTTPClient(proxyConf)
-		if err != nil {
-			return errors.Wrap(err, "could not get proxied http client")
+		if proxyConf.Enabled {
+			l.Debug().Str("proxy", proxyConf.Name).Msg("using proxy")
+
+			proxiedClient, err := proxy.GetProxiedHTTPClient(proxyConf)
+			if err != nil {
+				return errors.Wrap(err, "could not get proxied http client")
+			}
+
+			proxiedClient.Transport = &sharedhttp.MagnetRoundTripper{Base: proxiedClient.Transport}
+
+			httpClient = proxiedClient
+		} else {
+			l.Debug().Str("proxy", proxyConf.Name).Msg("proxy disabled, skipping")
 		}
-
-		httpClient = proxiedClient
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.MagnetURI, nil)
