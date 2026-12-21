@@ -17,6 +17,8 @@ import { ConfirmModal } from "@components/modals";
 import { InboxMessageItem } from "@components/notifications/InboxMessageItem";
 import { classNames } from "@utils";
 
+import { ICON_BUTTON } from "./_shared";
+
 const MENU_QUERY: InboxQueryParams = { limit: 10, offset: 0, unread: false };
 
 export const InboxMenu = () => {
@@ -58,7 +60,10 @@ export const InboxMenu = () => {
       />
 
       <PopoverButton
-        className="relative p-1.5 rounded-full text-gray-600 dark:text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800 focus:outline-hidden transition duration-100 cursor-pointer"
+        className={classNames(
+          ICON_BUTTON,
+          "data-open:bg-gray-200 dark:data-open:bg-gray-800 data-open:text-gray-900 dark:data-open:text-white"
+        )}
         title={t("inbox.title")}
       >
         <span className="sr-only">{t("inbox.title")}</span>

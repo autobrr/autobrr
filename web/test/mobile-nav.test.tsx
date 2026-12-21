@@ -4,8 +4,8 @@
  */
 
 import { Disclosure } from "@headlessui/react";
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import "@app/i18n";
@@ -28,11 +28,14 @@ const renderMobileNav = async (logoutMutation: () => void) => {
       </Disclosure>
     )
   });
-  const router = createRouter({ routeTree: rootRoute, history: createMemoryHistory({ initialEntries: ["/"] }) });
+  const routes = ["/", "/filters"].map((path) => createRoute({ getParentRoute: () => rootRoute, path }));
+  const router = createRouter({ routeTree: rootRoute.addChildren(routes), history: createMemoryHistory({ initialEntries: ["/"] }) });
 
   await act(async () => {
     render(<RouterProvider router={router} />);
   });
+
+  return router;
 };
 
 test("forward mode logs out through the proxy logout url", async () => {
@@ -62,4 +65,27 @@ test("a session mode logs out with the logout button", async () => {
 
   expect(screen.getByRole("button", { name: /log out/i })).toBeTruthy();
   expect(screen.queryByRole("link", { name: /log out/i })).toBeNull();
+});
+
+test.each(["Dashboard", "Filters"])("the menu closes after choosing %s", async (name) => {
+  await renderMobileNav(vi.fn());
+
+  fireEvent.click(screen.getByRole("link", { name }));
+
+  await waitFor(() => expect(screen.queryByRole("link", { name })).toBeNull());
+});
+
+test("the menu closes when something outside of it navigates", async () => {
+  const router = await renderMobileNav(vi.fn());
+  expect(screen.getByRole("link", { name: "Filters" })).toBeTruthy();
+
+  await act(() => router.navigate({ to: "/filters" }));
+
+  expect(screen.queryByRole("link", { name: "Filters" })).toBeNull();
+});
+
+test("the menu links to the docs", async () => {
+  await renderMobileNav(vi.fn());
+
+  expect(screen.getByRole("link", { name: "Docs" }).getAttribute("href")).toBe("https://autobrr.com");
 });
