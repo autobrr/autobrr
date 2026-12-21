@@ -919,12 +919,12 @@ func containsIntStrings(value int, filterList string) bool {
 
 			if len(minMax) == 2 {
 				// to int
-				minValue, err := strconv.ParseInt(minMax[0], 10, 32)
+				minValue, err := strconv.ParseInt(strings.TrimSpace(minMax[0]), 10, 32)
 				if err != nil {
 					return false
 				}
 
-				maxValue, err := strconv.ParseInt(minMax[1], 10, 32)
+				maxValue, err := strconv.ParseInt(strings.TrimSpace(minMax[1]), 10, 32)
 				if err != nil {
 					return false
 				}
@@ -1190,12 +1190,12 @@ func checkFreeleechPercent(announcePercent int, filterPercent string) bool {
 
 			if len(minMax) == 2 {
 				// to int
-				minValue, err := strconv.ParseInt(minMax[0], 10, 32)
+				minValue, err := strconv.ParseInt(strings.TrimSpace(minMax[0]), 10, 32)
 				if err != nil {
 					return false
 				}
 
-				maxValue, err := strconv.ParseInt(minMax[1], 10, 32)
+				maxValue, err := strconv.ParseInt(strings.TrimSpace(minMax[1]), 10, 32)
 				if err != nil {
 					return false
 				}
