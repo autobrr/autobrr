@@ -161,10 +161,15 @@ func titleVariations(title string) []string {
 
 // titleFragments returns wildcard-wrapped variations of title for building a larger pattern.
 // Short fragments are kept, so the combined pattern must go through Titles.Add to be checked for being overbroad.
+// Symbol-only titles return nothing, as they would vanish from the combined pattern and leave it matching too much.
 func titleFragments(title string) []string {
+	if strings.TrimSpace(replaceRegexp.ReplaceAllString(title, "")) == "" {
+		return nil
+	}
+
 	fragments := map[string]struct{}{}
 	for _, titleVar := range titleVariations(title) {
-		if titleVar = strings.Trim(strings.ReplaceAll(titleVar, ",", "?"), "?* "); titleVar != "" {
+		if titleVar = strings.Trim(titleVar, "?* "); titleVar != "" {
 			fragments["*"+titleVar+"*"] = struct{}{}
 		}
 	}

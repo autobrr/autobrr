@@ -100,6 +100,7 @@ func TestMetacriticShortAlbumNames(t *testing.T) {
 		{name: "short_title", albums: []metacritic.Album{{Artist: "Ed Sheeran", Title: "x"}}, want: "*Ed?Sheeran*x*"},
 		{name: "short_artist", albums: []metacritic.Album{{Artist: "U", Title: "Album"}}, want: "*U*Album*"},
 		{name: "short_title_among_others", albums: []metacritic.Album{{Artist: "Ed Sheeran", Title: "x"}, {Artist: "Foo", Title: "Bar"}}, want: "*Ed?Sheeran*x*,*Foo*Bar*"},
+		{name: "symbol_only_title_skipped", albums: []metacritic.Album{{Artist: "Ed Sheeran", Title: "+"}, {Artist: "Foo", Title: "Bar"}}, want: "*Foo*Bar*"},
 		{name: "wildcard_only_title_skipped", albums: []metacritic.Album{{Artist: "Artist", Title: "???"}, {Artist: "Foo", Title: "Bar"}}, want: "*Foo*Bar*"},
 	}
 	for _, tt := range tests {
@@ -116,7 +117,15 @@ func TestMetacriticShortAlbumNames(t *testing.T) {
 
 func TestMetacriticNoUsableAlbums(t *testing.T) {
 	p := &MetacriticProcessor{}
-	for _, album := range []metacritic.Album{{}, {Artist: "Artist", Title: "???"}, {Artist: ",", Title: "Album"}} {
+	for _, album := range []metacritic.Album{
+		{},
+		{Artist: "Artist", Title: "\t"},
+		{Artist: "Artist", Title: "???"},
+		{Artist: ",", Title: "Album"},
+		{Artist: "Ed Sheeran", Title: "+"},
+		{Artist: "Ed Sheeran", Title: "+-="},
+		{Artist: "!!!", Title: "Wallop"},
+	} {
 		got, err := p.process(&metacritic.ListResponse{Albums: []metacritic.Album{album}})
 		require.NoError(t, err)
 		assert.Nil(t, got)
