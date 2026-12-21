@@ -453,7 +453,11 @@ func (s *Service) Process(ctx context.Context, release *domain.Release) {
 	}
 }
 
-func (s *Service) processRelease(ctx context.Context, release *domain.Release, filters []*domain.Filter) error {
+func (s *Service) processRelease(ctx context.Context, release *domain.Release, filters []*domain.Filter) (err error) {
+	defer func() {
+		errors.RecoverPanic(recover(), &err)
+	}()
+
 	defer func(release *domain.Release) {
 		err := release.CleanupTemporaryFiles()
 		if err != nil {
@@ -663,7 +667,6 @@ func (s *Service) ProcessMultipleFromIndexer(ctx context.Context, releases []*do
 
 		if err := s.processRelease(ctx, release, filters); err != nil {
 			s.log.Error().Err(err).Str("trace_id", release.TraceID).Str("indexer", indexer.Name).Msg("release.ProcessMultipleFromIndexer: error processing filters for indexer")
-			return nil
 		}
 	}
 
