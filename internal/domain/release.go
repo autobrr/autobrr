@@ -54,6 +54,7 @@ type Release struct {
 	InfoURL                            string                `json:"info_url"`
 	DownloadURL                        string                `json:"download_url"`
 	MagnetURI                          string                `json:"-"`
+	MagnetURIFromHTML                  bool                  `json:"-"`
 	GroupID                            string                `json:"group_id"`
 	TorrentID                          string                `json:"torrent_id"`
 	TorrentTmpFile                     string                `json:"-"`

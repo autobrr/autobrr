@@ -331,6 +331,7 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 			s.log.Warn().Err(err).Msg("could not parse feed item HTML content")
 		} else if magnetURI != "" {
 			rls.MagnetURI = magnetURI
+			rls.MagnetURIFromHTML = true
 		}
 	}
 
