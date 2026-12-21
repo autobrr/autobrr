@@ -11,6 +11,7 @@ import { ArrowTopRightOnSquareIcon } from "@heroicons/react/24/solid";
 import { classNames } from "@utils";
 
 import { FOCUS_RING, NAV_ROUTES } from "./_shared";
+import type { MenuLinkProps } from "./_shared";
 import { ExternalLink } from "@components/ExternalLink";
 
 import Logo from "@app/logo.svg?react";
@@ -23,12 +24,12 @@ const NAV_LINK = classNames(
 
 const NAV_LINK_INACTIVE = "font-medium text-gray-600 dark:text-gray-500";
 
-export const LeftNav = () => {
+export const LeftNav = ({ onNavigate }: MenuLinkProps) => {
   const { t } = useTranslation("common");
 
   return (
     <div className="flex shrink-0 items-center">
-      <Link to="/" aria-label="autobrr" className={classNames("shrink-0 rounded-md", FOCUS_RING)}>
+      <Link to="/" aria-label="autobrr" onClick={onNavigate} className={classNames("shrink-0 rounded-md", FOCUS_RING)}>
         <Logo className="h-10" aria-hidden="true" />
       </Link>
       <div className="ml-3 hidden lg:flex items-center space-x-4">

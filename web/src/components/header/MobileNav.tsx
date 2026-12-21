@@ -32,10 +32,9 @@ const MobileMenu = ({ logoutMutation, close }: MobileMenuProps) => {
   const [auth] = AuthContext.use();
   const showLogout = auth.capabilities?.password_login || auth.capabilities?.oidc_login;
 
-  // The logo and the inbox navigate from outside the panel, possibly to the current page.
-  // Search-only changes come from the page itself, and closing would steal its focus.
-  useEffect(() => router.subscribe("onBeforeNavigate", ({ fromLocation, pathChanged, hrefChanged }) => {
-    if (fromLocation && (pathChanged || !hrefChanged)) {
+  // Pages update their own search params while the menu is open, and closing would steal their focus.
+  useEffect(() => router.subscribe("onBeforeNavigate", ({ fromLocation, pathChanged }) => {
+    if (fromLocation && pathChanged) {
       close();
     }
   }), [router, close]);

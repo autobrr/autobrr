@@ -58,15 +58,15 @@ export const Header = () => {
       as="nav"
       className="bg-linear-to-b from-gray-100 dark:from-gray-925"
     >
-      {({ open }) => (
+      {({ open, close }) => (
         <>
           <div className="max-w-(--breakpoint-xl) mx-auto sm:px-6 lg:px-8">
             <div className="border-b border-gray-300 dark:border-gray-775">
               <div className="flex items-center justify-between h-16 px-4 sm:px-0">
-                <LeftNav />
+                <LeftNav onNavigate={open ? () => close() : undefined} />
                 <RightNav logoutMutation={logoutMutation.mutate} />
                 <div className="-mr-2 flex items-center gap-2 lg:hidden">
-                  <InboxMenu />
+                  <InboxMenu onNavigate={open ? () => close() : undefined} />
                   <ThemeToggle />
                   {/* Mobile menu button */}
                   <DisclosureButton

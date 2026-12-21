@@ -75,19 +75,19 @@ test.each(["Dashboard", "Filters"])("the menu closes after choosing %s", async (
   await waitFor(() => expect(screen.queryByRole("link", { name })).toBeNull());
 });
 
-test.each(["/", "/filters"])("the menu closes when something outside of it navigates to %s", async (to) => {
+test("the menu closes when something outside of it navigates to another page", async () => {
   const router = await renderMobileNav(vi.fn());
   expect(screen.getByRole("link", { name: "Filters" })).toBeTruthy();
 
-  await act(() => router.navigate({ to }));
+  await act(() => router.navigate({ to: "/filters" }));
 
   expect(screen.queryByRole("link", { name: "Filters" })).toBeNull();
 });
 
-test("the menu stays open when only the search params change", async () => {
+test.each([{}, { page: 2 }])("the menu stays open when the page navigates to itself with search params %o", async (search) => {
   const router = await renderMobileNav(vi.fn());
 
-  await act(() => router.navigate({ to: "/", search: { page: 2 } as never }));
+  await act(() => router.navigate({ to: "/", search: search as never }));
 
   expect(screen.getByRole("link", { name: "Filters" })).toBeTruthy();
 });
