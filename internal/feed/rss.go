@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/xml"
+	"html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -319,11 +320,15 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 	}
 
 	// extract magnet from HTML content when available.
-	if item.Content != "" {
-		magnetRegex := regexp.MustCompile(`(?i)href=["'](magnet:\?[^"']+)["']`)
+	if item.Content != "" && (s.feed.Settings == nil || s.feed.Settings.DownloadType != domain.FeedDownloadTypeTorrent || rls.DownloadURL == "") {
+		magnetRegex := regexp.MustCompile(`(?i)href\s*=\s*(?:"(magnet:\?[^"]+)"|'(magnet:\?[^']+)')`)
 
 		if matches := magnetRegex.FindStringSubmatch(item.Content); len(matches) > 1 {
-			rls.MagnetURI = strings.ReplaceAll(matches[1], "&amp;", "&")
+			magnetURI := matches[1]
+			if magnetURI == "" {
+				magnetURI = matches[2]
+			}
+			rls.MagnetURI = html.UnescapeString(magnetURI)
 		}
 	}
 

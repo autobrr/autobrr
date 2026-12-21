@@ -572,6 +572,31 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 			wantDownloadURL: "https://fake-feed.com/details.php?id=00000",
 			wantMagnetURI:   "magnet:?xt=urn:btih:deadbeef&dn=test&tr=udp://tracker.example:80",
 		},
+		{
+			name:          "magnet in spaced double-quoted href preserves apostrophes",
+			item:          &gofeed.Item{Content: `<a href = "magnet:?xt=urn:btih:deadbeef&dn=John's.Release">GET THIS TORRENT</a>`},
+			wantMagnetURI: "magnet:?xt=urn:btih:deadbeef&dn=John's.Release",
+		},
+		{
+			name:          "magnet in HTML content decodes numeric character references",
+			item:          &gofeed.Item{Content: `<a href="magnet:?xt=urn:btih:deadbeef&#38;dn=John&#39;s.Release">GET THIS TORRENT</a>`},
+			wantMagnetURI: "magnet:?xt=urn:btih:deadbeef&dn=John's.Release",
+		},
+		{
+			name:         "torrent type keeps an HTTP enclosure over an HTML magnet link",
+			downloadType: domain.FeedDownloadTypeTorrent,
+			item: &gofeed.Item{
+				Enclosures: []*gofeed.Enclosure{{URL: torrentURL, Type: "application/x-bittorrent"}},
+				Content:    `<a href="magnet:?xt=urn:btih:deadbeef">GET THIS TORRENT</a>`,
+			},
+			wantDownloadURL: torrentURL,
+		},
+		{
+			name:          "torrent type extracts an HTML magnet without a download URL",
+			downloadType:  domain.FeedDownloadTypeTorrent,
+			item:          &gofeed.Item{Content: `<a href="magnet:?xt=urn:btih:deadbeef">GET THIS TORRENT</a>`},
+			wantMagnetURI: "magnet:?xt=urn:btih:deadbeef",
+		},
 	}
 
 	for _, tt := range tests {
