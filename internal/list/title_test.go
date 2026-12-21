@@ -340,6 +340,14 @@ func Test_processTitle(t *testing.T) {
 			want: []string{"Spın̈al?Tap", "Spinal?Tap"},
 		},
 		{
+			name: "decomposed_latin_includes_composed_spelling",
+			args: args{
+				title:        "Du\u0308s\u0327",
+				matchRelease: false,
+			},
+			want: []string{"Du\u0308s\u0327", "D\u00fc\u015f", "Dus"},
+		},
+		{
 			name: "wildcard_only_title_ignored_in_match_release",
 			args: args{
 				title:        "?",

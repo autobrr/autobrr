@@ -55,8 +55,8 @@ func (p *MetacriticProcessor) process(data *metacritic.ListResponse) (*domain.Fi
 	}
 
 	for _, alb := range data.Albums {
-		artist := processTitle(alb.Artist, true)
-		album := processTitle(alb.Title, true)
+		artist := titleFragments(alb.Artist)
+		album := titleFragments(alb.Title)
 
 		for _, artistVar := range artist {
 			for _, albumVar := range album {
@@ -64,6 +64,10 @@ func (p *MetacriticProcessor) process(data *metacritic.ListResponse) (*domain.Fi
 				ts.AddTitle(title)
 			}
 		}
+	}
+
+	if ts.Len() == 0 {
+		return nil, nil
 	}
 
 	joinedTitles := ts.FilterString()

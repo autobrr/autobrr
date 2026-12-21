@@ -138,6 +138,9 @@ func titleVariations(title string) []string {
 	}
 
 	variants := []string{title}
+	if composed := norm.NFC.String(title); composed != title {
+		variants = append(variants, composed)
+	}
 	if folded := foldLatin(title); folded != title {
 		variants = append(variants, folded)
 	}
@@ -154,6 +157,19 @@ func titleVariations(title string) []string {
 	}
 
 	return result
+}
+
+// titleFragments returns wildcard-wrapped variations of title for building a larger pattern.
+// Short fragments are kept, so the combined pattern must go through Titles.Add to be checked for being overbroad.
+func titleFragments(title string) []string {
+	fragments := map[string]struct{}{}
+	for _, titleVar := range titleVariations(title) {
+		if titleVar = strings.Trim(strings.ReplaceAll(titleVar, ",", "?"), "?* "); titleVar != "" {
+			fragments["*"+titleVar+"*"] = struct{}{}
+		}
+	}
+
+	return slices.Collect(maps.Keys(fragments))
 }
 
 func processTitle(title string, matchRelease bool) []string {
