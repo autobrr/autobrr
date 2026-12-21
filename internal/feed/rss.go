@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/xml"
-	"html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -20,6 +19,7 @@ import (
 	"github.com/dustin/go-humanize"
 	"github.com/mmcdole/gofeed"
 	"github.com/rs/zerolog"
+	nethtml "golang.org/x/net/html"
 )
 
 var (
@@ -321,18 +321,44 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 
 	// extract magnet from HTML content when available.
 	if item.Content != "" && (s.feed.Settings == nil || s.feed.Settings.DownloadType != domain.FeedDownloadTypeTorrent || rls.DownloadURL == "") {
-		magnetRegex := regexp.MustCompile(`(?i)href\s*=\s*(?:"(magnet:\?[^"]+)"|'(magnet:\?[^']+)')`)
-
-		if matches := magnetRegex.FindStringSubmatch(item.Content); len(matches) > 1 {
-			magnetURI := matches[1]
-			if magnetURI == "" {
-				magnetURI = matches[2]
-			}
-			rls.MagnetURI = html.UnescapeString(magnetURI)
+		magnetURI, err := extractHTMLMagnetURI(item.Content)
+		if err != nil {
+			s.log.Warn().Err(err).Msg("could not parse feed item HTML content")
+		} else if magnetURI != "" {
+			rls.MagnetURI = magnetURI
 		}
 	}
 
 	return rls
+}
+
+func extractHTMLMagnetURI(content string) (string, error) {
+	doc, err := nethtml.Parse(strings.NewReader(content))
+	if err != nil {
+		return "", err
+	}
+
+	var findMagnet func(*nethtml.Node) string
+	findMagnet = func(node *nethtml.Node) string {
+		if node.Type == nethtml.ElementNode && node.Data == "a" {
+			for _, attr := range node.Attr {
+				if attr.Key == "href" && len(attr.Val) >= len(domain.MagnetURIPrefix) &&
+					strings.EqualFold(attr.Val[:len(domain.MagnetURIPrefix)], domain.MagnetURIPrefix) {
+					return domain.MagnetURIPrefix + attr.Val[len(domain.MagnetURIPrefix):]
+				}
+			}
+		}
+
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			if magnetURI := findMagnet(child); magnetURI != "" {
+				return magnetURI
+			}
+		}
+
+		return ""
+	}
+
+	return findMagnet(doc), nil
 }
 
 // isFreeleech basic freeleech parsing

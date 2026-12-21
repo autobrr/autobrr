@@ -583,6 +583,18 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 			wantMagnetURI: "magnet:?xt=urn:btih:deadbeef&dn=John's.Release",
 		},
 		{
+			name:            "magnet extraction ignores comments and non-anchor attributes",
+			item:            &gofeed.Item{Link: "https://fake-feed.com/details.php?id=00000", Content: `<!-- <a href="magnet:?xt=urn:btih:comment"> --><div data-href="magnet:?xt=urn:btih:attribute"></div><a href="magnet:?xt=urn:btih:anchor">GET THIS TORRENT</a>`},
+			wantDownloadURL: "https://fake-feed.com/details.php?id=00000",
+			wantMagnetURI:   "magnet:?xt=urn:btih:anchor",
+		},
+		{
+			name:            "magnet extraction normalizes mixed-case scheme",
+			item:            &gofeed.Item{Link: "https://fake-feed.com/details.php?id=00000", Content: `<a href="MAGNET:?xt=urn:btih:deadbeef">GET THIS TORRENT</a>`},
+			wantDownloadURL: "https://fake-feed.com/details.php?id=00000",
+			wantMagnetURI:   "magnet:?xt=urn:btih:deadbeef",
+		},
+		{
 			name:         "torrent type keeps an HTTP enclosure over an HTML magnet link",
 			downloadType: domain.FeedDownloadTypeTorrent,
 			item: &gofeed.Item{
