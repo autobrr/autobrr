@@ -318,6 +318,15 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 		rls.UserAgent = s.feed.UserAgent
 	}
 
+	// extract magnet from HTML content when available.
+	if item.Content != "" {
+		magnetRegex := regexp.MustCompile(`(?i)href=["'](magnet:\?[^"']+)["']`)
+
+		if matches := magnetRegex.FindStringSubmatch(item.Content); len(matches) > 1 {
+			rls.MagnetURI = strings.ReplaceAll(matches[1], "&amp;", "&")
+		}
+	}
+
 	return rls
 }
 

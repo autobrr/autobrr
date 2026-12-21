@@ -560,6 +560,18 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 			item:          &gofeed.Item{Enclosures: magnetEnclosure},
 			wantMagnetURI: magnetURI,
 		},
+		{
+			name:            "magnet in Atom HTML content is extracted",
+			item:            &gofeed.Item{Link: "https://fake-feed.com/details.php?id=00000", Content: `<a href="magnet:?xt=urn:btih:deadbeef&dn=test">GET THIS TORRENT</a>`},
+			wantDownloadURL: "https://fake-feed.com/details.php?id=00000",
+			wantMagnetURI:   "magnet:?xt=urn:btih:deadbeef&dn=test",
+		},
+		{
+			name:            "magnet in Atom HTML content decodes HTML entities",
+			item:            &gofeed.Item{Link: "https://fake-feed.com/details.php?id=00000", Content: `<a href="magnet:?xt=urn:btih:deadbeef&dn=test&amp;tr=udp://tracker.example:80">GET THIS TORRENT</a>`},
+			wantDownloadURL: "https://fake-feed.com/details.php?id=00000",
+			wantMagnetURI:   "magnet:?xt=urn:btih:deadbeef&dn=test&tr=udp://tracker.example:80",
+		},
 	}
 
 	for _, tt := range tests {
