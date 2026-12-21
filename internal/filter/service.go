@@ -1108,16 +1108,6 @@ func (b *outputBuffer) String() string {
 	return b.buf.String()
 }
 
-func externalFilterMacro(release *domain.Release) domain.Macro {
-	m := domain.NewMacro(*release)
-	// The retained HTTP fallback may identify a different torrent than the HTML magnet sent to the client.
-	if release.MagnetURIFromHTML && release.HasMagnetUri() {
-		m.DownloadUrl = release.MagnetURI
-		m.TorrentUrl = release.MagnetURI
-	}
-	return m
-}
-
 func (s *Service) execCmd(_ context.Context, external domain.FilterExternal, release *domain.Release) (int, string, error) {
 	l := s.log.With().Str("method", "execCmd").Str("trace_id", release.TraceID).Str("external_filter", external.Name).Str("release", release.TorrentName).Logger()
 
@@ -1126,7 +1116,7 @@ func (s *Service) execCmd(_ context.Context, external domain.FilterExternal, rel
 		return 0, "", errors.Wrap(err, "exec failed, could not find program: %s", external.ExecCmd)
 	}
 
-	m := externalFilterMacro(release)
+	m := domain.NewMacro(*release)
 
 	parsedArgs, err := m.Parse(external.ExecArgs)
 	if err != nil {
@@ -1177,7 +1167,7 @@ func (s *Service) webhook(ctx context.Context, external domain.FilterExternal, r
 		return webhookResponse{}, errors.New("external filter: missing host for webhook")
 	}
 
-	m := externalFilterMacro(release)
+	m := domain.NewMacro(*release)
 
 	// parse and replace values in argument string before continuing
 	dataArgs, err := m.Parse(external.WebhookData)

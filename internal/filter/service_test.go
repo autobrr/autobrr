@@ -268,66 +268,6 @@ func TestService_UpdateNotifications_ValidatesBeforePersisting(t *testing.T) {
 	assert.Zero(t, notificationSvc.storedFilterID)
 }
 
-func TestService_RunExternalFilters_URLMacros(t *testing.T) {
-	const (
-		fileURL = "https://feed.example/download/123.torrent"
-		magnet  = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Example"
-	)
-
-	for _, tt := range []struct {
-		name      string
-		magnetURI string
-		fromHTML  bool
-		wantURL   string
-	}{
-		{name: "selected HTML magnet", magnetURI: magnet, fromHTML: true, wantURL: magnet},
-		{name: "structured magnet", magnetURI: magnet, wantURL: fileURL},
-		{name: "file only", wantURL: fileURL},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				body, err := io.ReadAll(r.Body)
-				if err != nil || string(body) != tt.wantURL {
-					w.WriteHeader(http.StatusBadRequest)
-					return
-				}
-				w.WriteHeader(http.StatusOK)
-			}))
-			defer srv.Close()
-
-			svc := &Service{log: zerolog.Nop(), httpClient: srv.Client()}
-			release := &domain.Release{
-				Implementation:    domain.ReleaseImplementationRSS,
-				DownloadURL:       fileURL,
-				MagnetURI:         tt.magnetURI,
-				MagnetURIFromHTML: tt.fromHTML,
-			}
-			f := &domain.Filter{RejectReasons: domain.NewRejectionReasons()}
-			external := []domain.FilterExternal{
-				{
-					Enabled:             true,
-					Type:                domain.ExternalFilterTypeWebhook,
-					WebhookHost:         srv.URL,
-					WebhookData:         `{{ .DownloadUrl }}`,
-					WebhookExpectStatus: http.StatusOK,
-				},
-				{
-					Enabled:  true,
-					Type:     domain.ExternalFilterTypeExec,
-					ExecCmd:  "test",
-					ExecArgs: `"{{ .TorrentUrl }}" = "` + tt.wantURL + `"`,
-				},
-			}
-
-			ok, err := svc.RunExternalFilters(t.Context(), f, external, release)
-			require.NoError(t, err)
-			assert.True(t, ok, f.RejectReasons.String())
-			assert.Equal(t, fileURL, release.DownloadURL)
-			assert.Equal(t, tt.magnetURI, release.MagnetURI)
-		})
-	}
-}
-
 func TestService_TestExternal_Webhook(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)

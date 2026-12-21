@@ -504,10 +504,11 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 	t.Parallel()
 
 	const (
-		magnetURI  = "magnet:?xt=urn:btih:deadbeef"
-		htmlMagnet = `<a href="magnet:?xt=urn:btih:feedface">Download</a>`
-		detailURL  = "https://fake-feed.com/details.php?id=00000"
-		torrentURL = "https://fake-feed.com/torrent/download/00000.rsskey"
+		magnetURI     = "magnet:?xt=urn:btih:deadbeef"
+		bodyMagnetURI = "magnet:?xt=urn:btih:feedface"
+		htmlMagnet    = `<p>Size: 1 GB</p><a href="` + bodyMagnetURI + `">Download</a>`
+		detailURL     = "https://fake-feed.com/details.php?id=00000"
+		torrentURL    = "https://fake-feed.com/torrent/download/00000.rsskey"
 	)
 
 	magnetEnclosure := []*gofeed.Enclosure{{URL: magnetURI, Length: "1", Type: "application/x-bittorrent"}}
@@ -519,7 +520,6 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 		item            *gofeed.Item
 		wantDownloadURL string
 		wantMagnetURI   string
-		wantFromHTML    bool
 	}{
 		{
 			name:            "magnet type keeps the detail link as fallback",
@@ -564,82 +564,43 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 			wantMagnetURI: magnetURI,
 		},
 		{
-			name:            "magnet in Atom HTML content is extracted",
-			item:            &gofeed.Item{Link: "https://fake-feed.com/details.php?id=00000", Content: `<a href="magnet:?xt=urn:btih:deadbeef&dn=test">GET THIS TORRENT</a>`},
-			wantDownloadURL: "https://fake-feed.com/details.php?id=00000",
-			wantMagnetURI:   "magnet:?xt=urn:btih:deadbeef&dn=test",
-			wantFromHTML:    true,
+			name:            "magnet type finds the magnet in the content",
+			downloadType:    domain.FeedDownloadTypeMagnet,
+			item:            &gofeed.Item{Link: detailURL, Content: htmlMagnet},
+			wantDownloadURL: detailURL,
+			wantMagnetURI:   bodyMagnetURI,
 		},
 		{
-			name:            "magnet in Atom HTML content decodes HTML entities",
-			item:            &gofeed.Item{Link: "https://fake-feed.com/details.php?id=00000", Content: `<a href="magnet:?xt=urn:btih:deadbeef&dn=test&amp;tr=udp://tracker.example:80">GET THIS TORRENT</a>`},
-			wantDownloadURL: "https://fake-feed.com/details.php?id=00000",
-			wantMagnetURI:   "magnet:?xt=urn:btih:deadbeef&dn=test&tr=udp://tracker.example:80",
-			wantFromHTML:    true,
+			name:            "magnet type finds the magnet in the description",
+			downloadType:    domain.FeedDownloadTypeMagnet,
+			item:            &gofeed.Item{Link: detailURL, Description: htmlMagnet},
+			wantDownloadURL: detailURL,
+			wantMagnetURI:   bodyMagnetURI,
 		},
 		{
-			name:          "magnet in spaced double-quoted href preserves apostrophes",
-			item:          &gofeed.Item{Content: `<a href = "magnet:?xt=urn:btih:deadbeef&dn=John's.Release">GET THIS TORRENT</a>`},
-			wantMagnetURI: "magnet:?xt=urn:btih:deadbeef&dn=John's.Release",
-			wantFromHTML:  true,
+			name:            "magnet type prefers the magnet in the content over a torrent enclosure",
+			downloadType:    domain.FeedDownloadTypeMagnet,
+			item:            &gofeed.Item{Link: detailURL, Enclosures: torrentEnclosure, Content: htmlMagnet},
+			wantDownloadURL: torrentURL,
+			wantMagnetURI:   bodyMagnetURI,
 		},
 		{
-			name:          "magnet in HTML content decodes numeric character references",
-			item:          &gofeed.Item{Content: `<a href="magnet:?xt=urn:btih:deadbeef&#38;dn=John&#39;s.Release">GET THIS TORRENT</a>`},
-			wantMagnetURI: "magnet:?xt=urn:btih:deadbeef&dn=John's.Release",
-			wantFromHTML:  true,
-		},
-		{
-			name:            "magnet extraction ignores comments and non-anchor attributes",
-			item:            &gofeed.Item{Link: "https://fake-feed.com/details.php?id=00000", Content: `<!-- <a href="magnet:?xt=urn:btih:comment"> --><div data-href="magnet:?xt=urn:btih:attribute"></div><a href="magnet:?xt=urn:btih:anchor">GET THIS TORRENT</a>`},
-			wantDownloadURL: "https://fake-feed.com/details.php?id=00000",
-			wantMagnetURI:   "magnet:?xt=urn:btih:anchor",
-			wantFromHTML:    true,
-		},
-		{
-			name:            "magnet extraction normalizes mixed-case scheme",
-			item:            &gofeed.Item{Link: "https://fake-feed.com/details.php?id=00000", Content: `<a href="MAGNET:?xt=urn:btih:deadbeef">GET THIS TORRENT</a>`},
-			wantDownloadURL: "https://fake-feed.com/details.php?id=00000",
-			wantMagnetURI:   "magnet:?xt=urn:btih:deadbeef",
-			wantFromHTML:    true,
-		},
-		{
-			name:            "structured magnet takes precedence over HTML",
+			name:            "magnet element wins over the magnet in the content",
+			downloadType:    domain.FeedDownloadTypeMagnet,
 			item:            &gofeed.Item{Link: detailURL, Custom: map[string]string{"magnetURI": magnetURI}, Content: htmlMagnet},
 			wantDownloadURL: detailURL,
 			wantMagnetURI:   magnetURI,
 		},
 		{
-			name:            "torrent enclosure takes precedence over HTML without a download preference",
-			item:            &gofeed.Item{Link: detailURL, Enclosures: torrentEnclosure, Content: htmlMagnet},
-			wantDownloadURL: torrentURL,
-		},
-		{
-			name:            "magnet type uses the HTML magnet and keeps the torrent enclosure as fallback",
-			downloadType:    domain.FeedDownloadTypeMagnet,
-			item:            &gofeed.Item{Link: detailURL, Enclosures: torrentEnclosure, Content: htmlMagnet},
-			wantDownloadURL: torrentURL,
-			wantMagnetURI:   "magnet:?xt=urn:btih:feedface",
-			wantFromHTML:    true,
-		},
-		{
-			name:            "torrent type keeps a bare download link over an HTML magnet",
+			name:            "torrent type ignores the magnet in the content",
 			downloadType:    domain.FeedDownloadTypeTorrent,
 			item:            &gofeed.Item{Link: torrentURL, Content: htmlMagnet},
 			wantDownloadURL: torrentURL,
 		},
 		{
-			name:            "NZB type ignores HTML magnets",
-			downloadType:    domain.FeedDownloadTypeNzb,
-			item:            &gofeed.Item{Link: detailURL, Content: htmlMagnet},
-			wantDownloadURL: detailURL,
-		},
-		{
-			name:          "torrent type extracts an HTML magnet without a download URL",
-			downloadType:  domain.FeedDownloadTypeTorrent,
-			item:          &gofeed.Item{Content: `<a href="magnet:?xt=urn:btih:deadbeef">GET THIS TORRENT</a>`},
-			wantMagnetURI: "magnet:?xt=urn:btih:deadbeef",
-			wantFromHTML:  true,
+			name:            "unset type ignores the magnet in the content",
+			item:            &gofeed.Item{Link: torrentURL, Content: htmlMagnet},
+			wantDownloadURL: torrentURL,
 		},
 	}
 
@@ -661,7 +622,29 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 
 			assert.Equal(t, tt.wantDownloadURL, got.DownloadURL, "download url")
 			assert.Equal(t, tt.wantMagnetURI, got.MagnetURI, "magnet uri")
-			assert.Equal(t, tt.wantFromHTML, got.MagnetURIFromHTML, "magnet from HTML")
+		})
+	}
+}
+
+func Test_findHTMLMagnetURI(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{name: "empty", content: "", want: ""},
+		{name: "no magnet", content: `<a href="https://fake-feed.com/1.torrent">Download</a>`, want: ""},
+		{name: "decodes entities", content: `<a href="magnet:?xt=urn:btih:deadbeef&amp;dn=John&#39;s.Release">Download</a>`, want: "magnet:?xt=urn:btih:deadbeef&dn=John's.Release"},
+		{name: "only reads anchor hrefs", content: `<!-- <a href="magnet:?comment"> --><a data-href="magnet:?data" href="magnet:?anchor">Download</a>`, want: "magnet:?anchor"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := findHTMLMagnetURI(tt.content)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

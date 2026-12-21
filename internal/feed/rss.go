@@ -14,12 +14,13 @@ import (
 	"strings"
 
 	"github.com/autobrr/autobrr/internal/domain"
+	"github.com/autobrr/autobrr/pkg/errors"
 	"github.com/autobrr/autobrr/pkg/sanitize"
 
 	"github.com/dustin/go-humanize"
 	"github.com/mmcdole/gofeed"
 	"github.com/rs/zerolog"
-	nethtml "golang.org/x/net/html"
+	"golang.org/x/net/html"
 )
 
 var (
@@ -120,8 +121,7 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 		rls.Protocol = domain.ReleaseProtocolNzb
 	}
 
-	hasEnclosureURL := rls.DownloadURL != ""
-	if !hasEnclosureURL && item.Link != "" {
+	if rls.DownloadURL == "" && item.Link != "" {
 		rls.DownloadURL = sanitize.URLEncoding(item.Link)
 	}
 
@@ -308,6 +308,23 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 		//}
 	}
 
+	// RSS-Bridge and similar generators only publish the magnet as a link in the item
+	// body, which is content in Atom and description in RSS.
+	if preferMagnet && rls.MagnetURI == "" {
+		for _, body := range []string{item.Content, item.Description} {
+			magnetURI, err := findHTMLMagnetURI(body)
+			if err != nil {
+				s.log.Error().Err(err).Str("title", item.Title).Msg("could not find magnet in feed item body")
+				continue
+			}
+
+			if magnetURI != "" {
+				rls.MagnetURI = magnetURI
+				break
+			}
+		}
+	}
+
 	// basic freeleech parsing
 	if isFreeleech([]string{item.Title, item.Description}) {
 		rls.Freeleech = true
@@ -322,49 +339,29 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 		rls.UserAgent = s.feed.UserAgent
 	}
 
-	// Unlike a download enclosure, the item link may only point to a details page.
-	preferTorrent := s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeTorrent
-	useHTMLMagnet := preferMagnet || rls.DownloadURL == "" || (!preferTorrent && !hasEnclosureURL)
-	if useHTMLMagnet && item.Content != "" && rls.Protocol == domain.ReleaseProtocolTorrent && rls.MagnetURI == "" {
-		magnetURI, err := extractHTMLMagnetURI(item.Content)
-		if err != nil {
-			s.log.Warn().Err(err).Msg("could not parse feed item HTML content")
-		} else if magnetURI != "" {
-			rls.MagnetURI = magnetURI
-			rls.MagnetURIFromHTML = true
-		}
-	}
-
 	return rls
 }
 
-func extractHTMLMagnetURI(content string) (string, error) {
-	doc, err := nethtml.Parse(strings.NewReader(content))
+// findHTMLMagnetURI returns the first magnet linked from an anchor in content, or an empty string.
+func findHTMLMagnetURI(content string) (string, error) {
+	doc, err := html.Parse(strings.NewReader(content))
 	if err != nil {
-		return "", err
+		return "", errors.Wrap(err, "could not parse html")
 	}
 
-	var findMagnet func(*nethtml.Node) string
-	findMagnet = func(node *nethtml.Node) string {
-		if node.Type == nethtml.ElementNode && node.Data == "a" {
-			for _, attr := range node.Attr {
-				if attr.Key == "href" && len(attr.Val) >= len(domain.MagnetURIPrefix) &&
-					strings.EqualFold(attr.Val[:len(domain.MagnetURIPrefix)], domain.MagnetURIPrefix) {
-					return domain.MagnetURIPrefix + attr.Val[len(domain.MagnetURIPrefix):]
-				}
-			}
+	for node := range doc.Descendants() {
+		if node.Type != html.ElementNode || node.Data != "a" {
+			continue
 		}
 
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			if magnetURI := findMagnet(child); magnetURI != "" {
-				return magnetURI
+		for _, attr := range node.Attr {
+			if attr.Key == "href" && strings.HasPrefix(attr.Val, domain.MagnetURIPrefix) {
+				return attr.Val, nil
 			}
 		}
-
-		return ""
 	}
 
-	return findMagnet(doc), nil
+	return "", nil
 }
 
 // isFreeleech basic freeleech parsing
