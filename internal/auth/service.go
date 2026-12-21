@@ -81,7 +81,7 @@ func (s *Service) CreateUser(ctx context.Context, req domain.CreateUserRequest) 
 	}
 
 	if userCount > 0 {
-		return errors.New("only 1 user account is supported at the moment")
+		return domain.ErrUserAlreadyExists
 	}
 
 	hashed, err := s.CreateHash(req.Password)
@@ -92,6 +92,10 @@ func (s *Service) CreateUser(ctx context.Context, req domain.CreateUserRequest) 
 	req.Password = hashed
 
 	if err := s.userSvc.CreateUser(ctx, req); err != nil {
+		if errors.Is(err, domain.ErrUserAlreadyExists) {
+			return err
+		}
+
 		s.log.Error().Err(err).Str("username", req.Username).Msg("could not create user")
 		return errors.New("failed to create new user")
 	}
