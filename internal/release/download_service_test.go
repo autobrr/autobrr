@@ -112,9 +112,11 @@ func TestDownloadService_ResolveMagnetURI_Proxy(t *testing.T) {
 	tests := []struct {
 		name         string
 		proxyEnabled bool
+		redirect     bool
 		want         string
 	}{
 		{name: "enabled proxy is used", proxyEnabled: true, want: proxiedMagnet},
+		{name: "redirect to a magnet through the proxy is followed", proxyEnabled: true, redirect: true, want: proxiedMagnet},
 		{name: "disabled proxy is skipped", proxyEnabled: false, want: directMagnet},
 	}
 
@@ -126,6 +128,11 @@ func TestDownloadService_ResolveMagnetURI_Proxy(t *testing.T) {
 			defer srv.Close()
 
 			proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tt.redirect {
+					http.Redirect(w, r, proxiedMagnet, http.StatusFound)
+					return
+				}
+
 				io.WriteString(w, proxiedMagnet)
 			}))
 			defer proxySrv.Close()

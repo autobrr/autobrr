@@ -345,6 +345,8 @@ func (s *DownloadService) ResolveMagnetURI(ctx context.Context, r *domain.Releas
 				return errors.Wrap(err, "could not get proxied http client")
 			}
 
+			proxiedClient.Transport = &sharedhttp.MagnetRoundTripper{Base: proxiedClient.Transport}
+
 			httpClient = proxiedClient
 		} else {
 			l.Debug().Str("proxy", proxyConf.Name).Msg("proxy disabled, skipping")
