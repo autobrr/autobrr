@@ -76,23 +76,52 @@ func (r *UserRepo) FindByUsername(ctx context.Context, username string) (*domain
 	return &user, nil
 }
 
+// Store creates the user only while the users table is empty, so concurrent onboarding requests can not create a second account.
 func (r *UserRepo) Store(ctx context.Context, req domain.CreateUserRequest) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return errors.Wrap(err, "error begin transaction")
+	}
+
+	defer tx.Rollback()
+
+	// READ COMMITTED lets concurrent inserts both see an empty table; this lock mode conflicts with itself and serializes them.
+	// SQLite needs no lock, it allows a single writer.
+	if r.db.Driver == DriverPostgres {
+		if _, err := tx.ExecContext(ctx, "LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+			return errors.Wrap(err, "error locking users table")
+		}
+	}
+
 	queryBuilder := r.db.squirrel.
 		Insert("users").
 		Columns("username", "password").
-		Values(req.Username, req.Password)
+		Select(sq.Select().
+			Column(sq.Expr("?", req.Username)).
+			Column(sq.Expr("?", req.Password)).
+			Where("NOT EXISTS (SELECT 1 FROM users)"))
 
 	query, args, err := queryBuilder.ToSql()
 	if err != nil {
 		return errors.Wrap(err, "error building query")
 	}
 
-	_, err = r.db.Handler.ExecContext(ctx, query, args...)
+	result, err := tx.ExecContext(ctx, query, args...)
 	if err != nil {
 		return errors.Wrap(err, "error executing query")
 	}
 
-	return err
+	if rowsAffected, err := result.RowsAffected(); err != nil {
+		return errors.Wrap(err, "error getting rows affected")
+	} else if rowsAffected == 0 {
+		return domain.ErrUserAlreadyExists
+	}
+
+	if err := tx.Commit(); err != nil {
+		return errors.Wrap(err, "error storing user")
+	}
+
+	return nil
 }
 
 func (r *UserRepo) Update(ctx context.Context, user domain.UpdateUserRequest) error {

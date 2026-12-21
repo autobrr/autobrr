@@ -7,6 +7,8 @@ package database
 
 import (
 	"fmt"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/autobrr/autobrr/internal/domain"
@@ -46,6 +48,59 @@ func TestUserRepo_Store(t *testing.T) {
 
 			// Cleanup
 			_ = repo.Delete(ctx, userMockData.Username)
+		})
+	}
+}
+
+func TestUserRepo_Store_OnlyFirstUser(t *testing.T) {
+	ctx := t.Context()
+
+	for dbType, testDb := range testDBs {
+		db := testDb.db
+		log := setupLoggerForTest()
+
+		repo := NewUserRepo(log, db)
+
+		t.Run(fmt.Sprintf("StoreSecondUser_Fails [%s]", dbType), func(t *testing.T) {
+			first := getMockUser()
+			err := repo.Store(ctx, domain.CreateUserRequest{Username: first.Username, Password: first.Password})
+			require.NoError(t, err)
+			defer repo.Delete(ctx, first.Username)
+
+			err = repo.Store(ctx, domain.CreateUserRequest{Username: "second", Password: "password"})
+			assert.ErrorIs(t, err, domain.ErrUserAlreadyExists)
+
+			count, err := repo.GetUserCount(ctx)
+			require.NoError(t, err)
+			assert.Equal(t, 1, count)
+		})
+
+		t.Run(fmt.Sprintf("StoreConcurrent_OnlyOneSucceeds [%s]", dbType), func(t *testing.T) {
+			var wg sync.WaitGroup
+			var created atomic.Int32
+
+			for i := range 20 {
+				wg.Go(func() {
+					err := repo.Store(ctx, domain.CreateUserRequest{Username: fmt.Sprintf("user%d", i), Password: "password"})
+					if err == nil {
+						created.Add(1)
+						return
+					}
+
+					assert.ErrorIs(t, err, domain.ErrUserAlreadyExists)
+				})
+			}
+
+			wg.Wait()
+
+			count, err := repo.GetUserCount(ctx)
+			require.NoError(t, err)
+			assert.Equal(t, 1, count)
+			assert.Equal(t, int32(1), created.Load())
+
+			for i := range 20 {
+				_ = repo.Delete(ctx, fmt.Sprintf("user%d", i))
+			}
 		})
 	}
 }
