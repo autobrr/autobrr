@@ -18,12 +18,16 @@ import (
 	"github.com/autobrr/autobrr/distrib/windows/icons"
 	"github.com/autobrr/autobrr/internal/application"
 	"github.com/autobrr/autobrr/internal/meta"
+	"github.com/autobrr/autobrr/pkg/errors"
 
 	"github.com/gogpu/systray"
 )
 
-func newTray(app *application.App, quit context.CancelFunc, updater *selfUpdater, restart func(), updatedFrom string) *systray.SystemTray {
-	tray := systray.New()
+func newTray(app *application.App, quit context.CancelFunc, updater *selfUpdater, restart func(), updatedFrom string) (*systray.SystemTray, error) {
+	tray, err := systray.New(nil)
+	if err != nil {
+		return nil, errors.Wrap(err, "could not create tray icon")
+	}
 
 	menu := systray.NewMenu()
 
@@ -68,7 +72,7 @@ func newTray(app *application.App, quit context.CancelFunc, updater *selfUpdater
 
 	tray.Show()
 
-	return tray
+	return tray, nil
 }
 
 func addStartOnLogin(menu *systray.Menu, app *application.App) {
@@ -93,14 +97,14 @@ func addStartOnLogin(menu *systray.Menu, app *application.App) {
 
 	var item *systray.MenuItem
 	item = menu.AddCheckbox("Start on login", enabled, func() {
-		want := !item.IsChecked()
+		want := item.IsChecked()
 
 		if err := setStartOnLogin("autobrr", command, want); err != nil {
 			app.Log().Error().Err(err).Bool("enabled", want).Msg("could not change start on login")
+			item.SetChecked(!want)
+
 			return
 		}
-
-		item.SetChecked(want)
 	})
 }
 
