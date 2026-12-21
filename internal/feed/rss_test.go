@@ -504,12 +504,15 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 	t.Parallel()
 
 	const (
-		magnetURI  = "magnet:?xt=urn:btih:deadbeef"
-		detailURL  = "https://fake-feed.com/details.php?id=00000"
-		torrentURL = "https://fake-feed.com/torrent/download/00000.rsskey"
+		magnetURI     = "magnet:?xt=urn:btih:deadbeef"
+		bodyMagnetURI = "magnet:?xt=urn:btih:feedface"
+		htmlMagnet    = `<p>Size: 1 GB</p><a href="` + bodyMagnetURI + `">Download</a>`
+		detailURL     = "https://fake-feed.com/details.php?id=00000"
+		torrentURL    = "https://fake-feed.com/torrent/download/00000.rsskey"
 	)
 
 	magnetEnclosure := []*gofeed.Enclosure{{URL: magnetURI, Length: "1", Type: "application/x-bittorrent"}}
+	torrentEnclosure := []*gofeed.Enclosure{{URL: torrentURL, Length: "1000", Type: "application/x-bittorrent"}}
 
 	tests := []struct {
 		name            string
@@ -528,7 +531,7 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 		{
 			name:            "magnet type does not treat a torrent link as a magnet",
 			downloadType:    domain.FeedDownloadTypeMagnet,
-			item:            &gofeed.Item{Link: torrentURL, Enclosures: []*gofeed.Enclosure{{URL: torrentURL, Length: "1000", Type: "application/x-bittorrent"}}},
+			item:            &gofeed.Item{Link: torrentURL, Enclosures: torrentEnclosure},
 			wantDownloadURL: torrentURL,
 		},
 		{
@@ -540,7 +543,7 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 		{
 			name:            "magnet link wins over a torrent enclosure with the magnet download type",
 			downloadType:    domain.FeedDownloadTypeMagnet,
-			item:            &gofeed.Item{Link: magnetURI, Enclosures: []*gofeed.Enclosure{{URL: torrentURL, Length: "1000", Type: "application/x-bittorrent"}}},
+			item:            &gofeed.Item{Link: magnetURI, Enclosures: torrentEnclosure, Content: htmlMagnet},
 			wantDownloadURL: torrentURL,
 			wantMagnetURI:   magnetURI,
 		},
@@ -559,6 +562,45 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 			name:          "magnet in the enclosure is rescued without the magnet download type",
 			item:          &gofeed.Item{Enclosures: magnetEnclosure},
 			wantMagnetURI: magnetURI,
+		},
+		{
+			name:            "magnet type finds the magnet in the content",
+			downloadType:    domain.FeedDownloadTypeMagnet,
+			item:            &gofeed.Item{Link: detailURL, Content: htmlMagnet},
+			wantDownloadURL: detailURL,
+			wantMagnetURI:   bodyMagnetURI,
+		},
+		{
+			name:            "magnet type finds the magnet in the description",
+			downloadType:    domain.FeedDownloadTypeMagnet,
+			item:            &gofeed.Item{Link: detailURL, Description: htmlMagnet},
+			wantDownloadURL: detailURL,
+			wantMagnetURI:   bodyMagnetURI,
+		},
+		{
+			name:            "magnet type prefers the magnet in the content over a torrent enclosure",
+			downloadType:    domain.FeedDownloadTypeMagnet,
+			item:            &gofeed.Item{Link: detailURL, Enclosures: torrentEnclosure, Content: htmlMagnet},
+			wantDownloadURL: torrentURL,
+			wantMagnetURI:   bodyMagnetURI,
+		},
+		{
+			name:            "magnet element wins over the magnet in the content",
+			downloadType:    domain.FeedDownloadTypeMagnet,
+			item:            &gofeed.Item{Link: detailURL, Custom: map[string]string{"magnetURI": magnetURI}, Content: htmlMagnet},
+			wantDownloadURL: detailURL,
+			wantMagnetURI:   magnetURI,
+		},
+		{
+			name:            "torrent type ignores the magnet in the content",
+			downloadType:    domain.FeedDownloadTypeTorrent,
+			item:            &gofeed.Item{Link: torrentURL, Content: htmlMagnet},
+			wantDownloadURL: torrentURL,
+		},
+		{
+			name:            "unset type ignores the magnet in the content",
+			item:            &gofeed.Item{Link: torrentURL, Content: htmlMagnet},
+			wantDownloadURL: torrentURL,
 		},
 	}
 
@@ -580,6 +622,29 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 
 			assert.Equal(t, tt.wantDownloadURL, got.DownloadURL, "download url")
 			assert.Equal(t, tt.wantMagnetURI, got.MagnetURI, "magnet uri")
+		})
+	}
+}
+
+func Test_findHTMLMagnetURI(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{name: "empty", content: "", want: ""},
+		{name: "no magnet", content: `<a href="https://fake-feed.com/1.torrent">Download</a>`, want: ""},
+		{name: "decodes entities", content: `<a href="magnet:?xt=urn:btih:deadbeef&amp;dn=John&#39;s.Release">Download</a>`, want: "magnet:?xt=urn:btih:deadbeef&dn=John's.Release"},
+		{name: "only reads anchor hrefs", content: `<!-- <a href="magnet:?comment"> --><a data-href="magnet:?data" href="magnet:?anchor">Download</a>`, want: "magnet:?anchor"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := findHTMLMagnetURI(tt.content)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }
