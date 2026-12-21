@@ -104,6 +104,51 @@ func TestService_Process_PublishesEvent(t *testing.T) {
 	assert.True(t, published, "RELEASE_NEW event should have been published")
 }
 
+type checkFilterStub struct {
+	filterService
+	checked []string
+	check   func(release *domain.Release) error
+}
+
+func (s *checkFilterStub) FindByIndexerIdentifier(_ context.Context, _ string) ([]*domain.Filter, error) {
+	return []*domain.Filter{{ID: 1, Name: "filter", RejectReasons: domain.NewRejectionReasons()}}, nil
+}
+
+func (s *checkFilterStub) CheckFilter(_ context.Context, _ *domain.Filter, release *domain.Release) (bool, error) {
+	s.checked = append(s.checked, release.TorrentName)
+	return false, s.check(release)
+}
+
+func TestService_ProcessMultipleFromIndexer_ContinuesAfterFailedRelease(t *testing.T) {
+	tests := []struct {
+		name string
+		fail func() error
+	}{
+		{name: "error", fail: func() error { return errors.New("download unavailable") }},
+		{name: "panic", fail: func() error { panic("unexpected") }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			log := logger.Mock()
+
+			filterSvc := &checkFilterStub{check: func(release *domain.Release) error {
+				if release.TorrentName == "first" {
+					return tt.fail()
+				}
+				return nil
+			}}
+
+			s := &Service{log: log, eventBus: events.NewEventBus(log), filterSvc: filterSvc}
+
+			releases := []*domain.Release{{TorrentName: "first"}, {TorrentName: "second"}, {TorrentName: "third"}}
+
+			err := s.ProcessMultipleFromIndexer(t.Context(), releases, domain.IndexerMinimal{Name: "Mock", Identifier: "mock"})
+			assert.NoError(t, err)
+			assert.Equal(t, []string{"first", "second", "third"}, filterSvc.checked)
+		})
+	}
+}
+
 type indexerAPIServiceStub struct {
 	calls   int
 	torrent *domain.TorrentBasic

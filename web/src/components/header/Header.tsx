@@ -18,7 +18,10 @@ import { MobileNav } from "./MobileNav";
 import { useInboxEvents } from "@hooks/useInbox";
 import { AuthContext } from "@utils/Context";
 import { markLoggedOut } from "@utils/autoLogin";
+import { classNames } from "@utils";
+import { FOCUS_RING } from "./_shared";
 import { InboxMenu } from "./InboxMenu";
+import { ThemeToggle } from "./ThemeToggle";
 import { AlertBanner } from "./AlertBanner";
 
 export const Header = () => {
@@ -55,17 +58,24 @@ export const Header = () => {
       as="nav"
       className="bg-linear-to-b from-gray-100 dark:from-gray-925"
     >
-      {({ open }) => (
+      {({ open, close }) => (
         <>
           <div className="max-w-(--breakpoint-xl) mx-auto sm:px-6 lg:px-8">
             <div className="border-b border-gray-300 dark:border-gray-775">
               <div className="flex items-center justify-between h-16 px-4 sm:px-0">
-                <LeftNav />
+                <LeftNav onNavigate={open ? () => close() : undefined} />
                 <RightNav logoutMutation={logoutMutation.mutate} />
-                <div className="-mr-2 flex items-center gap-2 sm:hidden">
-                  <InboxMenu />
+                <div className="-mr-2 flex items-center gap-2 lg:hidden">
+                  <InboxMenu onNavigate={open ? () => close() : undefined} />
+                  <ThemeToggle />
                   {/* Mobile menu button */}
-                  <DisclosureButton className="bg-gray-200 dark:bg-gray-800 inline-flex items-center justify-center p-2 rounded-md text-gray-600 dark:text-gray-400 hover:text-white hover:bg-gray-700 cursor-pointer">
+                  <DisclosureButton
+                    className={classNames(
+                      "bg-gray-200 dark:bg-gray-800 inline-flex items-center justify-center p-2 rounded-md text-gray-600 dark:text-gray-400",
+                      "hover:text-gray-900 dark:hover:text-white hover:bg-gray-300 dark:hover:bg-gray-700 transition duration-100 cursor-pointer",
+                      FOCUS_RING
+                    )}
+                  >
                     <span className="sr-only">{t("header.openMainMenu")}</span>
                     {open ? (
                       <XMarkIcon

@@ -153,3 +153,14 @@ test("forward mode without a logout url hides log out", async () => {
   expect(await screen.findByText("Settings")).toBeTruthy();
   expect(screen.queryByText("Log out")).toBeNull();
 });
+
+test("a broken profile picture falls back to the OpenID icon", async () => {
+  AuthContext.set({ isLoggedIn: true, username: "ze0s", authMethod: "oidc", profilePicture: "/avatar.png" });
+  await renderApp();
+  const menuButton = screen.getByRole("button", { name: /open user menu/i });
+
+  fireEvent.error(menuButton.querySelector("img")!);
+
+  expect(menuButton.querySelector("img")).toBeNull();
+  expect(menuButton.querySelector("svg")).toBeTruthy();
+});

@@ -368,7 +368,7 @@ test("the bell menu closes before asking to mark messages read", async () => {
   vi.spyOn(APIClient.notifications.inbox, "list").mockResolvedValue(response());
   const markRead = vi.spyOn(APIClient.notifications.inbox, "markRead").mockResolvedValue(undefined as never);
 
-  renderInbox("/notifications", InboxMenu);
+  renderInbox("/notifications", () => <InboxMenu />);
 
   fireEvent.click(await screen.findByTitle("Notifications"));
   fireEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
@@ -388,7 +388,7 @@ test("the bell menu stays open while messages are marked read one by one", async
   const list = vi.spyOn(APIClient.notifications.inbox, "list").mockResolvedValue(response({ data: unread, unread_count: 2 }));
   const markRead = vi.spyOn(APIClient.notifications.inbox, "markRead").mockResolvedValue(undefined as never);
 
-  renderInbox("/notifications", InboxMenu);
+  renderInbox("/notifications", () => <InboxMenu />);
 
   fireEvent.click(await screen.findByTitle("Notifications"));
   const buttons = await screen.findAllByRole("button", { name: "Mark as read" });
