@@ -41,29 +41,21 @@ export const InboxMenu = () => {
   });
 
   const cancelModalButtonRef = useRef<HTMLInputElement | null>(null);
-  const [pending, setPending] = useState<number | "all" | null>(null);
   const [confirmIsOpen, setConfirmIsOpen] = useState(false);
-
-  const confirmMarkRead = (target: number | "all") => {
-    setPending(target);
-    setConfirmIsOpen(true);
-  };
 
   return (
     <Popover className="relative">
-      {pending !== null && (
-        <ConfirmModal
-          isOpen={confirmIsOpen}
-          isLoading={false}
-          toggle={() => setConfirmIsOpen(false)}
-          buttonRef={cancelModalButtonRef}
-          onConfirm={() => pending === "all" ? markAllReadMutation.mutate() : markReadMutation.mutate(pending)}
-          title={pending === "all" ? t("inbox.markAllRead") : t("inbox.markRead")}
-          text={pending === "all" ? t("inbox.confirmMarkAllRead") : t("inbox.confirmMarkReadOne")}
-          confirmLabel={pending === "all" ? t("inbox.markAllRead") : t("inbox.markRead")}
-          tone="primary"
-        />
-      )}
+      <ConfirmModal
+        isOpen={confirmIsOpen}
+        isLoading={false}
+        toggle={() => setConfirmIsOpen(false)}
+        buttonRef={cancelModalButtonRef}
+        onConfirm={() => markAllReadMutation.mutate()}
+        title={t("inbox.markAllRead")}
+        text={t("inbox.confirmMarkAllRead")}
+        confirmLabel={t("inbox.markAllRead")}
+        tone="primary"
+      />
 
       <PopoverButton
         className="relative p-1.5 rounded-full text-gray-600 dark:text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800 focus:outline-hidden transition duration-100 cursor-pointer"
@@ -93,7 +85,7 @@ export const InboxMenu = () => {
                 type="button"
                 onClick={() => {
                   close();
-                  confirmMarkRead("all");
+                  setConfirmIsOpen(true);
                 }}
                 disabled={unreadCount === 0 || markAllReadMutation.isPending}
                 className="inline-flex items-center px-2.5 py-1.5 rounded-md shadow-xs text-xs font-medium transition text-white bg-blue-600 hover:bg-blue-700 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500 dark:focus-visible:ring-offset-gray-850 disabled:opacity-50 disabled:hover:bg-blue-600 cursor-pointer disabled:cursor-not-allowed"
@@ -110,10 +102,7 @@ export const InboxMenu = () => {
                   <InboxMessageItem
                     key={message.id}
                     message={message}
-                    onMarkRead={(id) => {
-                      close();
-                      confirmMarkRead(id);
-                    }}
+                    onMarkRead={(id) => markReadMutation.mutate(id)}
                   />
                 ))}
               </ul>

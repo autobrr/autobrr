@@ -313,7 +313,7 @@ export const NotificationInbox = () => {
                     message={message}
                     selected={selected.has(message.id)}
                     onToggleSelected={toggleSelected}
-                    onMarkRead={(id) => confirmAction({ kind: "markRead", ids: [id] })}
+                    onMarkRead={(id) => markReadMutation.mutate([id])}
                     onDelete={(id) => confirmAction({ kind: "delete", ids: [id] })}
                   />
                 ))
