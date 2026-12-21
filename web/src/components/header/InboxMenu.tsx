@@ -17,9 +17,12 @@ import { ConfirmModal } from "@components/modals";
 import { InboxMessageItem } from "@components/notifications/InboxMessageItem";
 import { classNames } from "@utils";
 
+import { ICON_BUTTON } from "./_shared";
+import type { MenuLinkProps } from "./_shared";
+
 const MENU_QUERY: InboxQueryParams = { limit: 10, offset: 0, unread: false };
 
-export const InboxMenu = () => {
+export const InboxMenu = ({ onNavigate }: MenuLinkProps) => {
   const { t } = useTranslation("common");
   const queryClient = useQueryClient();
 
@@ -58,7 +61,10 @@ export const InboxMenu = () => {
       />
 
       <PopoverButton
-        className="relative p-1.5 rounded-full text-gray-600 dark:text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800 focus:outline-hidden transition duration-100 cursor-pointer"
+        className={classNames(
+          ICON_BUTTON,
+          "data-open:bg-gray-200 dark:data-open:bg-gray-800 data-open:text-gray-900 dark:data-open:text-white"
+        )}
         title={t("inbox.title")}
       >
         <span className="sr-only">{t("inbox.title")}</span>
@@ -113,6 +119,7 @@ export const InboxMenu = () => {
             <CloseButton
               as={Link}
               to="/notifications"
+              onClick={onNavigate}
               className={classNames(
                 "block shrink-0 rounded-b-md border-t border-gray-200 dark:border-gray-750 px-4 py-2.5 text-center text-sm font-medium",
                 "text-gray-700 dark:text-gray-300 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-750 dark:hover:text-white cursor-pointer"
