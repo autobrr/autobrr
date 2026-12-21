@@ -71,10 +71,12 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 
 	rls.ParseString(item.Title)
 
+	preferMagnet := s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeMagnet
+
 	// Only a real magnet goes into MagnetURI. ResolveMagnetURI fetches anything else
 	// over http before each action, which on a feed linking to .torrent files counts
 	// as a grab on the tracker for every release.
-	if s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeMagnet && strings.HasPrefix(item.Link, domain.MagnetURIPrefix) {
+	if preferMagnet && strings.HasPrefix(item.Link, domain.MagnetURIPrefix) {
 		rls.MagnetURI = item.Link
 	}
 
@@ -103,7 +105,7 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 				rls.ParseSizeBytesString(e.Length)
 			}
 
-			if s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeMagnet {
+			if preferMagnet {
 				if !strings.HasPrefix(rls.MagnetURI, domain.MagnetURIPrefix) && strings.HasPrefix(e.URL, domain.MagnetURIPrefix) {
 					rls.MagnetURI = e.URL
 					rls.DownloadURL = ""
@@ -322,8 +324,8 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 
 	// Unlike a download enclosure, the item link may only point to a details page.
 	preferTorrent := s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeTorrent
-	if item.Content != "" && rls.Protocol == domain.ReleaseProtocolTorrent && rls.MagnetURI == "" &&
-		!hasEnclosureURL && (!preferTorrent || rls.DownloadURL == "") {
+	useHTMLMagnet := preferMagnet || rls.DownloadURL == "" || (!preferTorrent && !hasEnclosureURL)
+	if useHTMLMagnet && item.Content != "" && rls.Protocol == domain.ReleaseProtocolTorrent && rls.MagnetURI == "" {
 		magnetURI, err := extractHTMLMagnetURI(item.Content)
 		if err != nil {
 			s.log.Warn().Err(err).Msg("could not parse feed item HTML content")

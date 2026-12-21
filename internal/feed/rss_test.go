@@ -511,6 +511,7 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 	)
 
 	magnetEnclosure := []*gofeed.Enclosure{{URL: magnetURI, Length: "1", Type: "application/x-bittorrent"}}
+	torrentEnclosure := []*gofeed.Enclosure{{URL: torrentURL, Length: "1000", Type: "application/x-bittorrent"}}
 
 	tests := []struct {
 		name            string
@@ -529,7 +530,7 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 		{
 			name:            "magnet type does not treat a torrent link as a magnet",
 			downloadType:    domain.FeedDownloadTypeMagnet,
-			item:            &gofeed.Item{Link: torrentURL, Enclosures: []*gofeed.Enclosure{{URL: torrentURL, Length: "1000", Type: "application/x-bittorrent"}}},
+			item:            &gofeed.Item{Link: torrentURL, Enclosures: torrentEnclosure},
 			wantDownloadURL: torrentURL,
 		},
 		{
@@ -541,7 +542,7 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 		{
 			name:            "magnet link wins over a torrent enclosure with the magnet download type",
 			downloadType:    domain.FeedDownloadTypeMagnet,
-			item:            &gofeed.Item{Link: magnetURI, Enclosures: []*gofeed.Enclosure{{URL: torrentURL, Length: "1000", Type: "application/x-bittorrent"}}},
+			item:            &gofeed.Item{Link: magnetURI, Enclosures: torrentEnclosure, Content: htmlMagnet},
 			wantDownloadURL: torrentURL,
 			wantMagnetURI:   magnetURI,
 		},
@@ -602,13 +603,16 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 			wantMagnetURI:   magnetURI,
 		},
 		{
-			name: "torrent enclosure takes precedence over HTML without a download preference",
-			item: &gofeed.Item{
-				Link:       detailURL,
-				Enclosures: []*gofeed.Enclosure{{URL: torrentURL, Type: "application/x-bittorrent"}},
-				Content:    htmlMagnet,
-			},
+			name:            "torrent enclosure takes precedence over HTML without a download preference",
+			item:            &gofeed.Item{Link: detailURL, Enclosures: torrentEnclosure, Content: htmlMagnet},
 			wantDownloadURL: torrentURL,
+		},
+		{
+			name:            "magnet type uses the HTML magnet and keeps the torrent enclosure as fallback",
+			downloadType:    domain.FeedDownloadTypeMagnet,
+			item:            &gofeed.Item{Link: detailURL, Enclosures: torrentEnclosure, Content: htmlMagnet},
+			wantDownloadURL: torrentURL,
+			wantMagnetURI:   "magnet:?xt=urn:btih:feedface",
 		},
 		{
 			name:            "torrent type keeps a bare download link over an HTML magnet",
