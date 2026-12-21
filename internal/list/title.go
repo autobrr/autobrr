@@ -14,8 +14,8 @@ import (
 )
 
 var (
-	// replaceRegexp replaces Unicode punctuation, symbols, and separators with wildcards.
-	replaceRegexp      = regexp.MustCompile(`[\p{P}\p{S}\p{Z}]`)
+	// replaceRegexp replaces Unicode punctuation, symbols, separators, C1 controls, and soft hyphens with wildcards.
+	replaceRegexp      = regexp.MustCompile(`[\p{P}\p{S}\p{Z}\x{0080}-\x{009F}\x{00AD}]`)
 	questionmarkRegexp = regexp.MustCompile(`[?]{2,}`)
 	// parentheticalRegexp strips parenthesized tokens such as (2024) or (US).
 	parentheticalRegexp  = regexp.MustCompile(`\(\S+\)`)
@@ -54,7 +54,8 @@ func foldLatin(s string) string {
 			continue
 		}
 
-		prevLatin = unicode.Is(unicode.Latin, r)
+		// Unicode classifies the micro sign as Common rather than Latin, but release names write it as "u".
+		prevLatin = unicode.Is(unicode.Latin, r) || r == 'µ'
 		if r < 0x80 || !prevLatin {
 			b.WriteRune(r)
 			continue
@@ -100,6 +101,34 @@ func foldLatin(s string) string {
 				b.WriteByte('a')
 			case 'º':
 				b.WriteByte('o')
+			case 'Ħ':
+				b.WriteByte('H')
+			case 'ħ':
+				b.WriteByte('h')
+			case 'Ŧ':
+				b.WriteByte('T')
+			case 'ŧ':
+				b.WriteByte('t')
+			case 'Ŋ':
+				b.WriteByte('N')
+			case 'ŋ':
+				b.WriteByte('n')
+			case 'ŉ':
+				b.WriteString("'n")
+			case 'Ĳ':
+				b.WriteString("IJ")
+			case 'ĳ':
+				b.WriteString("ij")
+			case 'Ŀ':
+				b.WriteByte('L')
+			case 'ŀ':
+				b.WriteByte('l')
+			case 'ĸ':
+				b.WriteByte('q')
+			case 'ſ':
+				b.WriteByte('s')
+			case 'µ':
+				b.WriteByte('u')
 			default:
 				b.WriteRune(dr)
 			}

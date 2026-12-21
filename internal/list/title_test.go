@@ -6,6 +6,7 @@ package list
 import (
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -340,6 +341,22 @@ func Test_processTitle(t *testing.T) {
 			want: []string{"Spın̈al?Tap", "Spinal?Tap"},
 		},
 		{
+			name: "rare_non_decomposing_latin",
+			args: args{
+				title:        "Ħajja",
+				matchRelease: true,
+			},
+			want: []string{"*Ħajja*", "*Hajja*"},
+		},
+		{
+			name: "soft_hyphen_and_c1_control_become_wildcards",
+			args: args{
+				title:        "Foo\u00adBar\u0085Baz",
+				matchRelease: true,
+			},
+			want: []string{"*Foo?Bar?Baz*"},
+		},
+		{
 			name: "decomposed_latin_includes_composed_spelling",
 			args: args{
 				title:        "Du\u0308s\u0327",
@@ -385,6 +402,17 @@ func Test_processTitle(t *testing.T) {
 			// order seem to be random so lets check if the elements are what we expect
 			assert.ElementsMatch(t, tt.want, processTitle(tt.args.title, tt.args.matchRelease))
 		})
+	}
+}
+
+func Test_foldLatin_coversLatin1AndExtendedA(t *testing.T) {
+	for r := rune(0x80); r <= 0x17F; r++ {
+		if !unicode.IsLetter(r) {
+			continue
+		}
+		for _, folded := range foldLatin(string(r)) {
+			assert.Lessf(t, folded, rune(0x80), "%c (%U) is not folded to ASCII", r, r)
+		}
 	}
 }
 
