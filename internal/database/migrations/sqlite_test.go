@@ -802,6 +802,39 @@ func TestRunMigrationTest_SQLite(t *testing.T) {
 			},
 			want: "",
 		},
+		{
+			name:   "Orphaned filter_indexer rows are deleted",
+			fields: fields{},
+			args: MigrationTestCase{
+				Name:                "Orphaned filter_indexer rows are deleted",
+				MigrationIndex:      106,
+				MigrationsUntilName: "106_irc_update_retromoviesclub_network",
+				MigrationToRun:      "107_delete_orphaned_filter_indexer",
+				SetupData: func(db *sql.DB) error {
+					_, err := db.Exec(`
+						INSERT INTO filter (id, name) VALUES (1, 'a'), (2, 'b');
+						INSERT INTO indexer (id, identifier, name) VALUES (1, 'kept', 'Kept');
+						INSERT INTO filter_indexer (filter_id, indexer_id) VALUES (1, 1), (1, 2), (2, 2);
+					`)
+					return err
+				},
+				ValidateResult: func(db *sql.DB, t *testing.T) {
+					rows, err := db.Query("SELECT filter_id, indexer_id FROM filter_indexer")
+					require.NoError(t, err)
+					defer rows.Close()
+
+					var links [][2]int
+					for rows.Next() {
+						var link [2]int
+						require.NoError(t, rows.Scan(&link[0], &link[1]))
+						links = append(links, link)
+					}
+					require.NoError(t, rows.Err())
+					assert.Equal(t, [][2]int{{1, 1}}, links)
+				},
+			},
+			want: "",
+		},
 	}
 
 	for _, tt := range tests {

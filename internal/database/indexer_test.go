@@ -6,6 +6,7 @@
 package database
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -226,6 +227,55 @@ func TestIndexerRepo_Delete(t *testing.T) {
 			// Verify
 			_, err = repo.FindByID(ctx, int(createdIndexer.ID))
 			assert.Error(t, err)
+		})
+	}
+}
+
+func TestIndexerRepo_Delete_RemovesFilterLinks(t *testing.T) {
+	ctx := t.Context()
+
+	for dbType, testDb := range testDBs {
+		db := testDb.db
+		log := setupLoggerForTest()
+		indexerRepo := NewIndexerRepo(log, db)
+		filterRepo := NewFilterRepo(log, db)
+
+		t.Run(fmt.Sprintf("Delete_RemovesFilterLinks [%s]", dbType), func(t *testing.T) {
+			if dbType == "sqlite" {
+				// Production runs without foreign key enforcement, only the tests turn it on.
+				_, err := db.Handler.ExecContext(ctx, "PRAGMA foreign_keys = OFF")
+				require.NoError(t, err)
+				t.Cleanup(func() {
+					_, err := db.Handler.ExecContext(context.Background(), "PRAGMA foreign_keys = ON")
+					assert.NoError(t, err)
+				})
+			}
+
+			kept := storeTestIndexer(t, indexerRepo, "kepttracker")
+			deleted := storeTestIndexer(t, indexerRepo, "deletedtracker")
+
+			filter := getMockFilter()
+			require.NoError(t, filterRepo.Store(ctx, filter))
+			require.NoError(t, filterRepo.StoreIndexerConnections(ctx, filter.ID, []domain.Indexer{{ID: kept.ID}, {ID: deleted.ID}}))
+
+			require.NoError(t, indexerRepo.Delete(ctx, int(deleted.ID)))
+
+			added := storeTestIndexer(t, indexerRepo, "addedtracker")
+			t.Cleanup(func() {
+				_ = indexerRepo.Delete(context.Background(), int(kept.ID))
+				_ = indexerRepo.Delete(context.Background(), int(added.ID))
+				_ = filterRepo.Delete(context.Background(), filter.ID)
+			})
+			if dbType == "sqlite" {
+				require.Equal(t, deleted.ID, added.ID, "SQLite reuses the id of the last deleted row")
+			}
+
+			connected, err := indexerRepo.FindByFilterID(ctx, filter.ID)
+			require.NoError(t, err)
+			require.Len(t, connected, 1)
+			assert.Equal(t, "kepttracker", connected[0].Identifier)
+
+			require.ErrorIs(t, indexerRepo.Delete(ctx, 999999), domain.ErrRecordNotFound)
 		})
 	}
 }
