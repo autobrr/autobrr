@@ -505,6 +505,7 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 
 	const (
 		magnetURI  = "magnet:?xt=urn:btih:deadbeef"
+		htmlMagnet = `<a href="magnet:?xt=urn:btih:feedface">Download</a>`
 		detailURL  = "https://fake-feed.com/details.php?id=00000"
 		torrentURL = "https://fake-feed.com/torrent/download/00000.rsskey"
 	)
@@ -595,13 +596,31 @@ func TestRSSSource_toReleaseMagnet(t *testing.T) {
 			wantMagnetURI:   "magnet:?xt=urn:btih:deadbeef",
 		},
 		{
-			name:         "torrent type keeps an HTTP enclosure over an HTML magnet link",
-			downloadType: domain.FeedDownloadTypeTorrent,
+			name:            "structured magnet takes precedence over HTML",
+			item:            &gofeed.Item{Link: detailURL, Custom: map[string]string{"magnetURI": magnetURI}, Content: htmlMagnet},
+			wantDownloadURL: detailURL,
+			wantMagnetURI:   magnetURI,
+		},
+		{
+			name: "torrent enclosure takes precedence over HTML without a download preference",
 			item: &gofeed.Item{
+				Link:       detailURL,
 				Enclosures: []*gofeed.Enclosure{{URL: torrentURL, Type: "application/x-bittorrent"}},
-				Content:    `<a href="magnet:?xt=urn:btih:deadbeef">GET THIS TORRENT</a>`,
+				Content:    htmlMagnet,
 			},
 			wantDownloadURL: torrentURL,
+		},
+		{
+			name:            "torrent type keeps a bare download link over an HTML magnet",
+			downloadType:    domain.FeedDownloadTypeTorrent,
+			item:            &gofeed.Item{Link: torrentURL, Content: htmlMagnet},
+			wantDownloadURL: torrentURL,
+		},
+		{
+			name:            "NZB type ignores HTML magnets",
+			downloadType:    domain.FeedDownloadTypeNzb,
+			item:            &gofeed.Item{Link: detailURL, Content: htmlMagnet},
+			wantDownloadURL: detailURL,
 		},
 		{
 			name:          "torrent type extracts an HTML magnet without a download URL",

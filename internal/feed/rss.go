@@ -118,7 +118,8 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 		rls.Protocol = domain.ReleaseProtocolNzb
 	}
 
-	if rls.DownloadURL == "" && item.Link != "" {
+	hasEnclosureURL := rls.DownloadURL != ""
+	if !hasEnclosureURL && item.Link != "" {
 		rls.DownloadURL = sanitize.URLEncoding(item.Link)
 	}
 
@@ -319,8 +320,10 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 		rls.UserAgent = s.feed.UserAgent
 	}
 
-	// extract magnet from HTML content when available.
-	if item.Content != "" && (s.feed.Settings == nil || s.feed.Settings.DownloadType != domain.FeedDownloadTypeTorrent || rls.DownloadURL == "") {
+	// Unlike a download enclosure, the item link may only point to a details page.
+	preferTorrent := s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeTorrent
+	if item.Content != "" && rls.Protocol == domain.ReleaseProtocolTorrent && rls.MagnetURI == "" &&
+		!hasEnclosureURL && (!preferTorrent || rls.DownloadURL == "") {
 		magnetURI, err := extractHTMLMagnetURI(item.Content)
 		if err != nil {
 			s.log.Warn().Err(err).Msg("could not parse feed item HTML content")

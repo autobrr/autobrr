@@ -79,7 +79,7 @@ func (s *DownloadService) releaseLogger(r *domain.Release) *zerolog.Logger {
 }
 
 func (s *DownloadService) DownloadRelease(ctx context.Context, rls *domain.Release) error {
-	if rls.HasMagnetUri() && rls.DownloadURL == "" {
+	if rls.HasMagnetUri() {
 		return errors.New("downloading magnet links is not supported: %s", rls.MagnetURI)
 	} else if rls.Protocol != domain.ReleaseProtocolTorrent {
 		return errors.New("could not download file: protocol %s is not supported", rls.Protocol)

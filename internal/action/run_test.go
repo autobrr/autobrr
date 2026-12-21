@@ -85,28 +85,6 @@ func TestCheckActionPreconditions_SkipsDownloadForMagnet(t *testing.T) {
 	assert.Equal(t, 0, dl.fetches, "magnet releases must not trigger a torrent download")
 }
 
-func TestCheckActionPreconditions_DownloadsForRawDataMacroWithMagnetFallback(t *testing.T) {
-	t.Parallel()
-
-	dl := &fakeDownloadService{}
-	svc := newTestService(dl)
-
-	release := &domain.Release{
-		TorrentName: "Test.Release-GRP",
-		Protocol:    domain.ReleaseProtocolTorrent,
-		DownloadURL: "https://example.com/release.torrent",
-		MagnetURI:   "magnet:?xt=urn:btih:abc123",
-	}
-	action := &domain.Action{Type: domain.ActionTypeExec, ExecArgs: "--torrent {{.TorrentDataRawBytes}}"}
-
-	err := svc.CheckActionPreconditions(t.Context(), action, release)
-
-	assert.NoError(t, err)
-	assert.Equal(t, 1, dl.fetches)
-	assert.NotEmpty(t, release.TorrentDataRawBytes)
-	assert.Equal(t, "magnet:?xt=urn:btih:abc123", release.MagnetURI)
-}
-
 // Actions that never touch the torrent should not pull it down.
 func TestCheckActionPreconditions_SkipsDownloadForArrActions(t *testing.T) {
 	t.Parallel()

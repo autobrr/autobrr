@@ -97,24 +97,3 @@ func TestDownloadService_ResolveMagnetURI(t *testing.T) {
 		})
 	}
 }
-
-func TestDownloadService_DownloadReleaseWithMagnetAndFileURL(t *testing.T) {
-	t.Parallel()
-
-	torrentData := []byte("d8:announce0:4:infod4:name4:test6:lengthi1eee")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write(torrentData)
-	}))
-	defer srv.Close()
-
-	svc := NewDownloadService(zerolog.New(io.Discard), &mockIndexerRepo{}, &mockProxyService{})
-	rls := domain.NewRelease(domain.IndexerMinimal{ID: 1, Name: "Mock Feed", Identifier: "mock-feed"})
-	rls.Protocol = domain.ReleaseProtocolTorrent
-	rls.DownloadURL = srv.URL
-	rls.MagnetURI = "magnet:?xt=urn:btih:deadbeef"
-
-	err := svc.DownloadRelease(t.Context(), rls)
-
-	assert.NoError(t, err)
-	assert.Equal(t, torrentData, rls.TorrentDataRawBytes)
-}
