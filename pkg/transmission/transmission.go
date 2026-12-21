@@ -4,7 +4,6 @@
 package transmission
 
 import (
-	"crypto/tls"
 	"net/http"
 	"net/url"
 	"time"
@@ -48,9 +47,9 @@ type customTransport struct {
 }
 
 func (t *customTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	dt := sharedhttp.Transport
+	transport := sharedhttp.Transport
 	if t.TLSSkipVerify {
-		dt.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+		transport = sharedhttp.TransportTLSInsecure
 	}
 
 	r := req.Clone(req.Context())
@@ -59,5 +58,5 @@ func (t *customTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		r.SetBasicAuth(t.Username, t.Password)
 	}
 
-	return dt.RoundTrip(r)
+	return transport.RoundTrip(r)
 }
