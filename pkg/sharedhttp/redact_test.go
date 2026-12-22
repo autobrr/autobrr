@@ -25,6 +25,8 @@ func TestRedactURL(t *testing.T) {
 		{name: "path", url: "https://example.org:8080/download/1/secret/file.torrent", want: "https://example.org:8080"},
 		{name: "userinfo", url: "https://user:secret@example.org/", want: "https://example.org"},
 		{name: "magnet", url: "magnet:?xt=urn:btih:abc&tr=https%3A%2F%2Fexample.org%2Fsecret", want: "magnet:"},
+		{name: "slash in password", url: "http://user:123/secret@example.org/", want: "REDACTED"},
+		{name: "already redacted", url: "REDACTED", want: "REDACTED"},
 		{name: "invalid", url: "https://example.org/secret\x7f", want: "REDACTED"},
 	}
 
@@ -53,6 +55,10 @@ func TestRedactError(t *testing.T) {
 	require.Error(t, err)
 	assert.EqualError(t, RedactError(err), `parse "REDACTED": invalid port`)
 
+	_, err = url.Parse("https://user@[secret]/")
+	require.Error(t, err)
+	assert.EqualError(t, RedactError(err), `parse "REDACTED": invalid host`)
+
 	_, err = url.Parse("192.168.1.5:8080/secret")
 	require.Error(t, err)
 	assert.EqualError(t, RedactError(err), `parse "REDACTED": first path segment in URL cannot contain colon`)
@@ -70,4 +76,33 @@ func TestRedactError(t *testing.T) {
 	other := errors.New("other")
 	assert.Equal(t, other, RedactError(other))
 	assert.NoError(t, RedactError(nil))
+}
+
+func TestRedactMessage(t *testing.T) {
+	_, noSchemeErr := http.Get("user:secret@127.0.0.1:1/secret")
+	require.ErrorContains(t, noSchemeErr, "secret")
+
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{name: "url in text", err: errors.New("get http://user:secret@example.org:1/secret?key=secret: refused"), want: "get http://example.org:1: refused"},
+		{name: "quoted url", err: errors.New(`Post "https://example.org/secret": EOF`), want: `Post "https://example.org": EOF`},
+		{name: "magnet", err: errors.New("could not add magnet:?xt=urn:btih:abc&tr=https%3A%2F%2Fexample.org%2Fsecret"), want: "could not add magnet:"},
+		{name: "two urls", err: errors.New("https://a.org/secret, https://b.org/secret"), want: "https://a.org, https://b.org"},
+		{name: "no scheme", err: noSchemeErr, want: `Get "user:": unsupported protocol scheme "user"`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := RedactMessage(tt.err)
+			assert.EqualError(t, got, tt.want)
+			assert.ErrorIs(t, got, tt.err)
+		})
+	}
+
+	other := errors.New("status code: 401")
+	assert.Equal(t, other, RedactMessage(other))
+	assert.NoError(t, RedactMessage(nil))
 }

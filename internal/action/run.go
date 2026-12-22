@@ -8,6 +8,7 @@ import (
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/pkg/errors"
+	"github.com/autobrr/autobrr/pkg/sharedhttp"
 
 	"github.com/rs/zerolog"
 )
@@ -20,6 +21,8 @@ func (s *Service) RunAction(ctx context.Context, action *domain.Action, release 
 
 	defer func() {
 		errors.RecoverPanic(recover(), &err)
+		// the error is stored with the release and sent with notifications
+		err = sharedhttp.RedactMessage(err)
 		if err != nil {
 			l.Error().Err(err).Msg("recovering from panic in run action")
 		}

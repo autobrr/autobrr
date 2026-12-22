@@ -4,7 +4,9 @@
 package sharedhttp
 
 import (
+	"net"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/autobrr/autobrr/pkg/errors"
@@ -14,7 +16,12 @@ import (
 // path or query of a tracker or indexer url, so nothing after the host is kept.
 func RedactURL(rawURL string) string {
 	u, err := url.Parse(rawURL)
-	if err != nil {
+	if err != nil || (u.Scheme == "" && u.Host == "") {
+		return "REDACTED"
+	}
+
+	// a password like 123/abc is read as port and path, the real host comes after the @
+	if u.User == nil && u.Port() != "" && strings.Contains(rawURL, "@") {
 		return "REDACTED"
 	}
 
@@ -31,11 +38,13 @@ func RedactError(err error) error {
 
 	inner := urlErr.Err
 	if inner != nil {
-		// these two quote a part of the url themselves
+		// these quote a part of the url themselves
 		switch msg := inner.Error(); {
 		case strings.HasPrefix(msg, "invalid port"):
 			// a password with a slash is read as the port
 			inner = errors.New("invalid port")
+		case strings.HasPrefix(msg, "invalid host"):
+			inner = errors.New("invalid host")
 		case strings.HasPrefix(msg, "failed to parse Location header"):
 			inner = errors.New("invalid redirect location")
 		}
@@ -43,3 +52,45 @@ func RedactError(err error) error {
 
 	return &url.Error{Op: urlErr.Op, URL: RedactURL(urlErr.URL), Err: inner}
 }
+
+var urlPattern = regexp.MustCompile(`(?:[a-zA-Z][a-zA-Z0-9+.-]*://|magnet:\?)[^\s"]+`)
+
+// RedactMessage redacts every url in the message of err and keeps the rest of the message. Use it
+// for errors from libraries that put urls in the message themselves.
+func RedactMessage(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	msg := err.Error()
+
+	// covers hosts without a scheme and the parts that net/url quotes, the pattern can't find those
+	if urlErr, ok := errors.AsType[*url.Error](err); ok {
+		msg = strings.ReplaceAll(msg, urlErr.Error(), RedactError(urlErr).Error())
+	}
+
+	// a dial error for a malformed host has the address as entered
+	if addrErr, ok := errors.AsType[*net.AddrError](err); ok && strings.Contains(addrErr.Addr, "@") {
+		msg = strings.ReplaceAll(msg, addrErr.Addr, "REDACTED")
+	}
+
+	msg = urlPattern.ReplaceAllStringFunc(msg, func(match string) string {
+		rawURL := strings.TrimRight(match, ":,;.)'")
+		return RedactURL(rawURL) + match[len(rawURL):]
+	})
+
+	if msg == err.Error() {
+		return err
+	}
+
+	return &redactedError{msg: msg, err: err}
+}
+
+type redactedError struct {
+	msg string
+	err error
+}
+
+func (e *redactedError) Error() string { return e.msg }
+
+func (e *redactedError) Unwrap() error { return e.err }

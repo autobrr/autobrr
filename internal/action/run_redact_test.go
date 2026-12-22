@@ -1,0 +1,72 @@
+// Copyright (c) 2021 - 2026, Ludvig Lundgren and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package action
+
+import (
+	"context"
+	"testing"
+
+	"github.com/autobrr/autobrr/internal/domain"
+	"github.com/autobrr/autobrr/internal/downloader"
+
+	"github.com/rs/zerolog"
+	"github.com/stretchr/testify/assert"
+)
+
+type redactDownloaderRepo struct {
+	client *domain.Downloader
+}
+
+func (r redactDownloaderRepo) List(context.Context) ([]domain.Downloader, error) { return nil, nil }
+func (r redactDownloaderRepo) FindByID(context.Context, int32) (*domain.Downloader, error) {
+	return r.client, nil
+}
+func (r redactDownloaderRepo) Store(context.Context, *domain.Downloader) error  { return nil }
+func (r redactDownloaderRepo) Update(context.Context, *domain.Downloader) error { return nil }
+func (r redactDownloaderRepo) Delete(context.Context, int32) error              { return nil }
+
+type redactDownloadService struct{}
+
+func (redactDownloadService) DownloadRelease(_ context.Context, r *domain.Release) error {
+	r.TorrentDataRawBytes = []byte("d4:infod4:name1:aee")
+	return nil
+}
+func (redactDownloadService) ResolveMagnetURI(context.Context, *domain.Release) error { return nil }
+
+func TestService_RunAction_ErrorsDoNotContainSecrets(t *testing.T) {
+	hosts := map[string]string{
+		"unreachable":  "http://user:secret@127.0.0.1:1/secret?token=secret",
+		"invalid port": "http://user:secret@127.0.0.1:bad/secret?token=secret",
+		"no scheme":    "user:secret@127.0.0.1:1/secret",
+	}
+
+	for _, clientType := range []string{
+		"ARIA2", "DELUGE_V1", "DELUGE_V2", "PORLA", "QBITTORRENT", "RTORRENT", "TRANSMISSION",
+		"SABNZBD", "NZBGET",
+		"LIDARR", "RADARR", "READARR", "SONARR", "SPORTARR", "WHISPARR",
+	} {
+		for name, host := range hosts {
+			t.Run(clientType+" "+name, func(t *testing.T) {
+				t.Parallel()
+
+				client := &domain.Downloader{ID: 1, Name: "client", Type: domain.DownloaderType(clientType), Enabled: true, Host: host}
+				service := &Service{
+					log:            zerolog.Nop(),
+					downloaderSvc:  downloader.NewService(zerolog.Nop(), redactDownloaderRepo{client: client}),
+					rlsDownloadSvc: redactDownloadService{},
+				}
+
+				release := &domain.Release{TorrentName: "release", Protocol: domain.ReleaseProtocolTorrent}
+				if clientType == "SABNZBD" || clientType == "NZBGET" {
+					release.Protocol = domain.ReleaseProtocolNzb
+				}
+
+				_, err := service.RunAction(t.Context(), &domain.Action{Name: "action", Type: domain.ActionType(clientType), ClientID: 1}, release)
+				if assert.Error(t, err) {
+					assert.NotContains(t, err.Error(), "secret")
+				}
+			})
+		}
+	}
+}
