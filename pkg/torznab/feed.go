@@ -97,6 +97,8 @@ type FeedItem struct {
 	MinimumRatio    float64 `xml:"-"`
 	MinimumSeedTime int     `xml:"-"`
 
+	// DownloadVolumeFactor is the share of the download that counts towards the user's ratio.
+	// It is 1 when the indexer does not report it, unless the item is tagged as freeleech.
 	DownloadVolumeFactor float64 `xml:"-"`
 	UploadVolumeFactor   float64 `xml:"-"`
 
@@ -156,6 +158,8 @@ func (f *FeedItem) MapCategories(categories []Category) {
 }
 
 func (f *FeedItem) parseAttributes() {
+	hasDownloadVolumeFactor := false
+
 	for _, attr := range f.Attributes {
 		switch attr.Name {
 		case "author":
@@ -207,6 +211,7 @@ func (f *FeedItem) parseAttributes() {
 		case "downloadvolumefactor":
 			if parsedFloat, err := strconv.ParseFloat(attr.Value, 32); err == nil {
 				f.DownloadVolumeFactor = parsedFloat
+				hasDownloadVolumeFactor = true
 				break
 			}
 		case "uploadvolumefactor":
@@ -240,6 +245,10 @@ func (f *FeedItem) parseAttributes() {
 				f.MagnetURI = attr.Value
 			}
 		}
+	}
+
+	if !hasDownloadVolumeFactor && !f.Freeleech {
+		f.DownloadVolumeFactor = 1
 	}
 
 	if f.Leechers == 0 && f.Peers > 0 && f.Seeders > 0 {
