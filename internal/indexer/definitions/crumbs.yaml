@@ -3,7 +3,7 @@ version: 2
 #id: crumbs
 name: Crumbs
 identifier: crumbs
-description: Crumbs is a private torrent tracker for MUSIC
+description: Crumbs is a private torrent tracker for music and video
 language: en-us
 urls:
   - https://crumbs.wtf/
@@ -108,6 +108,30 @@ irc:
                   baseUrl: https://crumbs.wtf/
                   groupId: "18980"
                   torrentId: "21502"
+
+              - line: 'TORRENT: Example Artist: Live Performance – [1991] [Video: Live Performance] BluRay/2160p/H.265/MKV/TrueHD/DD/HDR10/Atmos/Freeleech – live.performance,rock – https://crumbs.wtf/torrents.php?id=10001 – https://crumbs.wtf/torrents.php?id=10001&torrentid=20001&action=download'
+                expect:
+                  releaseName: 'Example Artist: Live Performance – [1991] [Video: Live Performance] BluRay/2160p/H.265/MKV/TrueHD/DD/HDR10/Atmos/Freeleech'
+                  title: 'Example Artist: Live Performance'
+                  year: "1991"
+                  category: 'Video: Live Performance'
+                  releaseTags: BluRay/2160p/H.265/MKV/TrueHD/DD/HDR10/Atmos/Freeleech
+                  tags: live.performance,rock
+                  baseUrl: https://crumbs.wtf/
+                  groupId: "10001"
+                  torrentId: "20001"
+
+              - line: 'TORRENT: Example Artist: Documentary – [2026] [Video: Documentary] WEB/1080p/H.264/MKV/DDP/Atmos – music.documentary,documentary,rock – https://crumbs.wtf/torrents.php?id=10002 – https://crumbs.wtf/torrents.php?id=10002&torrentid=20002&action=download'
+                expect:
+                  releaseName: 'Example Artist: Documentary – [2026] [Video: Documentary] WEB/1080p/H.264/MKV/DDP/Atmos'
+                  title: 'Example Artist: Documentary'
+                  year: "2026"
+                  category: 'Video: Documentary'
+                  releaseTags: WEB/1080p/H.264/MKV/DDP/Atmos
+                  tags: music.documentary,documentary,rock
+                  baseUrl: https://crumbs.wtf/
+                  groupId: "10002"
+                  torrentId: "20002"
 
         match:
           infourl: "/torrents.php?id={{ .groupId }}&torrentid={{ .torrentId }}"
