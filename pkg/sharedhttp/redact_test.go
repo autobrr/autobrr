@@ -26,6 +26,7 @@ func TestRedactURL(t *testing.T) {
 		{name: "userinfo", url: "https://user:secret@example.org/", want: "https://example.org"},
 		{name: "magnet", url: "magnet:?xt=urn:btih:abc&tr=https%3A%2F%2Fexample.org%2Fsecret", want: "magnet:"},
 		{name: "slash in password", url: "http://user:123/secret@example.org/", want: "REDACTED"},
+		{name: "slash in password with email as user", url: "http://user@example.org:123/secret@example.org/", want: "REDACTED"},
 		{name: "already redacted", url: "REDACTED", want: "REDACTED"},
 		{name: "invalid", url: "https://example.org/secret\x7f", want: "REDACTED"},
 	}
@@ -101,6 +102,9 @@ func TestRedactMessage(t *testing.T) {
 			assert.ErrorIs(t, got, tt.err)
 		})
 	}
+
+	magnet := "magnet:?xt=urn:btih:abc&dn=Some Name&tr=https%3A%2F%2Fexample.org%2Fsecret"
+	assert.EqualError(t, RedactMessage(errors.New("could not add "+magnet+": conflict"), "", magnet), "could not add magnet:: conflict")
 
 	other := errors.New("status code: 401")
 	assert.Equal(t, other, RedactMessage(other))

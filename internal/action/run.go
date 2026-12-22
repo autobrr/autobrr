@@ -22,7 +22,7 @@ func (s *Service) RunAction(ctx context.Context, action *domain.Action, release 
 	defer func() {
 		errors.RecoverPanic(recover(), &err)
 		// the error is stored with the release and sent with notifications
-		err = sharedhttp.RedactMessage(err)
+		err = sharedhttp.RedactMessage(err, release.MagnetURI, release.DownloadURL)
 		if err != nil {
 			l.Error().Err(err).Msg("recovering from panic in run action")
 		}

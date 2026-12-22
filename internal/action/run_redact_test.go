@@ -5,6 +5,9 @@ package action
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/autobrr/autobrr/internal/domain"
@@ -69,4 +72,33 @@ func TestService_RunAction_ErrorsDoNotContainSecrets(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestService_RunAction_ErrorsDoNotContainMagnet(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/torrents/add") {
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
+		http.SetCookie(w, &http.Cookie{Name: "SID", Value: "sid", Path: "/"})
+		_, _ = w.Write([]byte("Ok."))
+	}))
+	defer srv.Close()
+
+	client := &domain.Downloader{ID: 1, Name: "client", Type: domain.DownloaderTypeQbittorrent, Enabled: true, Host: srv.URL}
+	service := &Service{
+		log:            zerolog.Nop(),
+		downloaderSvc:  downloader.NewService(zerolog.Nop(), redactDownloaderRepo{client: client}),
+		rlsDownloadSvc: redactDownloadService{},
+	}
+
+	release := &domain.Release{
+		TorrentName: "release",
+		Protocol:    domain.ReleaseProtocolTorrent,
+		MagnetURI:   "magnet:?xt=urn:btih:0123456789012345678901234567890123456789&dn=Some Name&tr=https%3A%2F%2Fexample.org%2Fsecret",
+	}
+
+	_, err := service.RunAction(t.Context(), &domain.Action{Name: "action", Type: domain.ActionTypeQbittorrent, ClientID: 1}, release)
+	assert.ErrorContains(t, err, "magnet:")
+	assert.NotContains(t, err.Error(), "secret")
 }

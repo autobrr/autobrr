@@ -21,7 +21,7 @@ func RedactURL(rawURL string) string {
 	}
 
 	// a password like 123/abc is read as port and path, the real host comes after the @
-	if u.User == nil && u.Port() != "" && strings.Contains(rawURL, "@") {
+	if u.Port() != "" && strings.Contains(u.Path+u.RawQuery+u.Fragment, "@") {
 		return "REDACTED"
 	}
 
@@ -56,8 +56,9 @@ func RedactError(err error) error {
 var urlPattern = regexp.MustCompile(`(?:[a-zA-Z][a-zA-Z0-9+.-]*://|magnet:\?)[^\s"]+`)
 
 // RedactMessage redacts every url in the message of err and keeps the rest of the message. Use it
-// for errors from libraries that put urls in the message themselves.
-func RedactMessage(err error) error {
+// for errors from libraries that put urls in the message themselves. The pattern stops at a space, so
+// pass urls that come from a feed or announce as knownURLs, their names are not always escaped.
+func RedactMessage(err error, knownURLs ...string) error {
 	if err == nil {
 		return nil
 	}
@@ -72,6 +73,12 @@ func RedactMessage(err error) error {
 	// a dial error for a malformed host has the address as entered
 	if addrErr, ok := errors.AsType[*net.AddrError](err); ok && strings.Contains(addrErr.Addr, "@") {
 		msg = strings.ReplaceAll(msg, addrErr.Addr, "REDACTED")
+	}
+
+	for _, knownURL := range knownURLs {
+		if knownURL != "" {
+			msg = strings.ReplaceAll(msg, knownURL, RedactURL(knownURL))
+		}
 	}
 
 	msg = urlPattern.ReplaceAllStringFunc(msg, func(match string) string {
