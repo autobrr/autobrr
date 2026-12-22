@@ -20,3 +20,15 @@ func TestClient_ErrorsDoNotContainSecrets(t *testing.T) {
 	assert.ErrorContains(t, err, "127.0.0.1:1")
 	assert.NotContains(t, err.Error(), "secret")
 }
+
+func TestClient_InvalidHostErrorsDoNotContainSecrets(t *testing.T) {
+	client := New(Options{Addr: "http://user:secret@localhost:bad/", ApiKey: "secret"})
+
+	_, err := client.AddFromUrl(t.Context(), AddNzbRequest{Url: "https://example.org/file.nzb?apikey=secret"})
+	assert.ErrorContains(t, err, "invalid port")
+	assert.NotContains(t, err.Error(), "secret")
+
+	_, err = client.Version(t.Context())
+	assert.ErrorContains(t, err, "invalid port")
+	assert.NotContains(t, err.Error(), "secret")
+}

@@ -86,12 +86,12 @@ func (c *Client) call(ctx context.Context, method string, params []any, result a
 
 	endpoint, err := url.JoinPath(c.host, "/jsonrpc")
 	if err != nil {
-		return errors.Wrap(err, "could not build nzbget endpoint url")
+		return errors.Wrap(sharedhttp.RedactError(err), "could not build nzbget endpoint url")
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		return errors.Wrap(err, "could not build request")
+		return errors.Wrap(sharedhttp.RedactError(err), "could not build request")
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -103,7 +103,7 @@ func (c *Client) call(ctx context.Context, method string, params []any, result a
 
 	res, err := c.http.Do(req)
 	if err != nil {
-		return errors.Wrap(err, "could not make request to nzbget")
+		return errors.Wrap(sharedhttp.RedactError(err), "could not make request to nzbget")
 	}
 	defer sharedhttp.DrainAndClose(res)
 

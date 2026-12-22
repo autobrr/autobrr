@@ -77,19 +77,19 @@ func (c *Client) AddFromUrl(ctx context.Context, r AddNzbRequest) (*AddFileRespo
 
 	addr, err := url.JoinPath(c.addr, "/api")
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	u, err := url.Parse(addr)
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	u.RawQuery = v.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	if c.basicUser != "" && c.basicPass != "" {
@@ -126,19 +126,19 @@ func (c *Client) Version(ctx context.Context) (*VersionResponse, error) {
 
 	addr, err := url.JoinPath(c.addr, "/api")
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	u, err := url.Parse(addr)
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	u.RawQuery = v.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	if c.basicUser != "" && c.basicPass != "" {

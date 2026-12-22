@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/autobrr/autobrr/pkg/errors"
+	"github.com/autobrr/autobrr/pkg/sharedhttp"
 )
 
 type Downloader struct {
@@ -246,7 +247,7 @@ func (c Downloader) qbitBuildLegacyHost() (string, error) {
 	// parse url
 	u, err := url.Parse(c.Host)
 	if err != nil {
-		return "", err
+		return "", sharedhttp.RedactError(err)
 	}
 
 	// reset Opaque
@@ -285,7 +286,7 @@ func (c Downloader) transmissionBuildLegacyHost() (string, error) {
 	// parse url
 	u, err := url.Parse(c.Host)
 	if err != nil {
-		return "", err
+		return "", sharedhttp.RedactError(err)
 	}
 
 	// reset Opaque
@@ -319,7 +320,7 @@ func (c Downloader) transmissionBuildLegacyHost() (string, error) {
 	if !strings.HasSuffix(u.Path, "/rpc") {
 		path, err := url.JoinPath(u.Path, "/rpc")
 		if err != nil {
-			return "", err
+			return "", sharedhttp.RedactError(err)
 		}
 		u.Path = path
 	}

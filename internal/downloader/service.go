@@ -329,7 +329,7 @@ func (s *Service) initInstance(cfg *domain.Downloader) (*Instance, error) {
 
 		client, err := aria2.NewClient(clientCfg)
 		if err != nil {
-			return nil, errors.Wrap(err, "error creating aria2 client: %s", cfg.Host)
+			return nil, errors.Wrap(err, "error creating aria2 client: %s", cfg.Name)
 		}
 		instance.client = client
 
@@ -358,7 +358,7 @@ func (s *Service) initInstance(cfg *domain.Downloader) (*Instance, error) {
 	case domain.DownloaderTypeQbittorrent:
 		clientHost, err := cfg.BuildLegacyHost()
 		if err != nil {
-			return nil, errors.Wrap(err, "error building qBittorrent host url: %v", cfg.Host)
+			return nil, errors.Wrap(err, "error building qBittorrent host url: %s", cfg.Name)
 		}
 
 		clientCfg := qbittorrent.Config{
@@ -428,12 +428,12 @@ func (s *Service) initInstance(cfg *domain.Downloader) (*Instance, error) {
 	case domain.DownloaderTypeTransmission:
 		clientHost, err := cfg.BuildLegacyHost()
 		if err != nil {
-			return nil, errors.Wrap(err, "error building Transmission host url: %v", cfg.Host)
+			return nil, errors.Wrap(err, "error building Transmission host url: %s", cfg.Name)
 		}
 
 		transmissionURL, err := url.Parse(clientHost)
 		if err != nil {
-			return nil, errors.Wrap(err, "could not parse transmission url")
+			return nil, errors.Wrap(sharedhttp.RedactError(err), "could not parse transmission url")
 		}
 
 		clientCfg := &transmission.Config{
@@ -445,7 +445,7 @@ func (s *Service) initInstance(cfg *domain.Downloader) (*Instance, error) {
 
 		client, err := transmission.New(transmissionURL, clientCfg)
 		if err != nil {
-			return nil, errors.Wrap(err, "error logging into transmission client: %s", cfg.Host)
+			return nil, errors.Wrap(err, "error logging into transmission client: %s", cfg.Name)
 		}
 		instance.client = client
 
