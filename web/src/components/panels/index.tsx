@@ -21,6 +21,9 @@ import { classNames } from "@utils";
 interface SlideOverShellProps {
   isOpen: boolean;
   toggle: () => void;
+  /** Handles Escape, Android back and clicks outside the drawer; defaults to toggle. Return false to keep it open. */
+  onDismiss?: () => boolean | void;
+  popupRef?: RefObject<HTMLDivElement | null>;
   initialFocus?: RefObject<HTMLElement | null>;
   zIndexClass?: string;
   children: ReactNode;
@@ -29,13 +32,19 @@ interface SlideOverShellProps {
 // Deliberately non-modal: a modal drawer locks page scroll and closes on any
 // outside pointer press, which fights the overlays password managers inject
 // and freezes the panel. See https://github.com/autobrr/autobrr/issues/2536.
-export function SlideOverShell({ isOpen, toggle, initialFocus, zIndexClass, children }: SlideOverShellProps): ReactElement {
+export function SlideOverShell({ isOpen, toggle, onDismiss = toggle, popupRef, initialFocus, zIndexClass, children }: SlideOverShellProps): ReactElement {
   return (
     <Drawer.Root
       open={isOpen}
-      onOpenChange={(open) => {
-        if (!open) {
-          toggle();
+      onOpenChange={(open, details) => {
+        if (!open && onDismiss() === false) {
+          // Base UI only keeps handling Android back when the close is canceled. Chrome allows
+          // that once per user activation, a second back in a row ends it until the drawer reopens.
+          details.cancel();
+          if (details.reason === "escape-key") {
+            // Otherwise Android reports the same key press a second time as back.
+            details.event.preventDefault();
+          }
         }
       }}
       modal={false}
@@ -47,7 +56,7 @@ export function SlideOverShell({ isOpen, toggle, initialFocus, zIndexClass, chil
           className={classNames("fixed inset-0", zIndexClass ?? "")}
           onClick={(e) => {
             e.stopPropagation();
-            toggle();
+            onDismiss();
           }}
         />
         {/* Clicks bubble through the React portal to ancestors (e.g. the expandable
@@ -57,6 +66,7 @@ export function SlideOverShell({ isOpen, toggle, initialFocus, zIndexClass, chil
           onClick={(e) => e.stopPropagation()}
         >
           <Drawer.Popup
+            ref={popupRef}
             initialFocus={initialFocus}
             className="pointer-events-auto h-full w-screen max-w-2xl shadow-xl [transform:translateX(var(--drawer-swipe-movement-x))] transition-transform ease-in-out duration-500 sm:duration-700 data-starting-style:[transform:translateX(100%)] data-ending-style:[transform:translateX(100%)]"
           >

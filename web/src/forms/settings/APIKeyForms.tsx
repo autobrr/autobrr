@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Menu, MenuButton, MenuItem, MenuItems, Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { ChevronDownIcon, MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/24/solid";
@@ -21,6 +21,7 @@ import type { FormFieldErrors } from "@hooks/form";
 import { ErrorField } from "@components/inputs/common";
 import { KeyField } from "@components/fields/text";
 import { WarningAlert } from "@components/alerts";
+import { ConfirmModal } from "@components/modals";
 import { SlideOverShell, SlideOverTitle } from "@components/panels";
 import { API_KEY_RESOURCES } from "@domain/constants";
 import { classNames } from "@utils";
@@ -31,11 +32,61 @@ interface InitialValues {
 }
 
 export function APIKeyAddForm({ isOpen, toggle }: AddFormProps) {
+  const { t } = useTranslation("settings");
+  const [confirmClose, setConfirmClose] = useState(false);
+  // A ref, since a dismissal can arrive before the pending state has rendered.
+  const hasNewKey = useRef(false);
+  const setHasNewKey = useCallback((value: boolean) => {
+    hasNewKey.current = value;
+    if (!value) {
+      setConfirmClose(false);
+    }
+  }, []);
+
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const focusDrawer = useCallback(() => {
+    // Runs before the dialog has left the DOM, so wait until focus has dropped to the body.
+    // A closing drawer hands its focus back itself.
+    setTimeout(() => {
+      if (document.activeElement === document.body && drawerRef.current?.hasAttribute("data-open")) {
+        drawerRef.current.focus();
+      }
+    });
+  }, []);
+
+  // The key is only returned once, so closing before it is copied loses it.
+  const onDismiss = () => {
+    if (!hasNewKey.current) {
+      toggle();
+      return true;
+    }
+    // The drawer stops Escape from reaching the dialog, so close the dialog from here.
+    setConfirmClose(!confirmClose);
+    return false;
+  };
+
   return (
-    <SlideOverShell isOpen={isOpen} toggle={toggle}>
-      <APIKeyFormPanel toggle={toggle} />
+    <SlideOverShell isOpen={isOpen} toggle={toggle} onDismiss={onDismiss} popupRef={drawerRef}>
+      <APIKeyFormPanel toggle={toggle} onDismiss={onDismiss} setHasNewKey={setHasNewKey} />
+      <ConfirmModal
+        isOpen={confirmClose}
+        isLoading={false}
+        toggle={() => setConfirmClose(false)}
+        buttonRef={undefined}
+        onConfirm={toggle}
+        title={t("forms.apiKey.closeConfirmTitle")}
+        text={t("forms.apiKey.closeConfirmText")}
+        confirmLabel={t("forms.apiKey.closePanel")}
+      >
+        <OnUnmount run={focusDrawer} />
+      </ConfirmModal>
     </SlideOverShell>
   );
+}
+
+function OnUnmount({ run }: { run: () => void }) {
+  useEffect(() => run, [run]);
+  return null;
 }
 
 export function APIKeyUpdateForm({ isOpen, toggle, data }: UpdateFormProps<APIKey>) {
@@ -48,15 +99,21 @@ export function APIKeyUpdateForm({ isOpen, toggle, data }: UpdateFormProps<APIKe
 
 interface APIKeyFormPanelProps {
   toggle: () => void;
+  /** Handles Cancel and the close button; defaults to toggle. */
+  onDismiss?: () => void;
+  setHasNewKey?: (value: boolean) => void;
   apikey?: APIKey;
 }
 
-function APIKeyFormPanel({ toggle, apikey }: APIKeyFormPanelProps) {
+function APIKeyFormPanel({ toggle, onDismiss = toggle, setHasNewKey, apikey }: APIKeyFormPanelProps) {
   const { t } = useTranslation("settings");
   const queryClient = useQueryClient();
   const [createdKey, setCreatedKey] = useState<APIKey | null>(null);
+  const isCreating = useRef(false);
 
   const createMutation = useMutation({
+    // Fail when offline instead of pausing, which would create the key later with nobody there to see it.
+    networkMode: "always",
     mutationFn: (key: APIKey) => APIClient.apikeys.create(key),
     onSuccess: (created, key) => {
       queryClient.invalidateQueries({ queryKey: ApiKeys.lists() });
@@ -66,6 +123,8 @@ function APIKeyFormPanel({ toggle, apikey }: APIKeyFormPanelProps) {
       setCreatedKey(created);
     }
   });
+
+  useEffect(() => () => setHasNewKey?.(false), [setHasNewKey]);
 
   const updateMutation = useMutation({
     mutationFn: (key: APIKey) => APIClient.apikeys.update(key),
@@ -84,7 +143,18 @@ function APIKeyFormPanel({ toggle, apikey }: APIKeyFormPanelProps) {
       return;
     }
 
-    createMutation.mutate(formData as APIKey);
+    // Create can be clicked twice before it renders as disabled.
+    if (isCreating.current) {
+      return;
+    }
+    isCreating.current = true;
+    setHasNewKey?.(true);
+    createMutation.mutate(formData as APIKey, {
+      onError: () => {
+        isCreating.current = false;
+        setHasNewKey?.(false);
+      }
+    });
   };
 
   const validate = (values: InitialValues) => {
@@ -112,7 +182,7 @@ function APIKeyFormPanel({ toggle, apikey }: APIKeyFormPanelProps) {
   });
 
   if (createdKey) {
-    return <APIKeyCreatedPanel apikey={createdKey} toggle={toggle} />;
+    return <APIKeyCreatedPanel apikey={createdKey} toggle={toggle} onDismiss={onDismiss} />;
   }
 
   return (
@@ -138,7 +208,7 @@ function APIKeyFormPanel({ toggle, apikey }: APIKeyFormPanelProps) {
                 <button
                   type="button"
                   className="light:bg-white rounded-md text-gray-400 hover:text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-500 cursor-pointer"
-                  onClick={toggle}
+                  onClick={onDismiss}
                 >
                   <span className="sr-only">{t("forms.apiKey.closePanel")}</span>
                   <XMarkIcon className="h-6 w-6" aria-hidden="true"/>
@@ -198,7 +268,7 @@ function APIKeyFormPanel({ toggle, apikey }: APIKeyFormPanelProps) {
             <button
               type="button"
               className="bg-white dark:bg-gray-800 py-2 px-4 border border-gray-300 dark:border-gray-700 rounded-md shadow-xs text-sm font-medium text-gray-700 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-blue-500 cursor-pointer"
-              onClick={toggle}
+              onClick={onDismiss}
             >
               {t("forms.apiKey.cancel")}
             </button>
@@ -219,10 +289,18 @@ function APIKeyFormPanel({ toggle, apikey }: APIKeyFormPanelProps) {
 interface APIKeyCreatedPanelProps {
   apikey: APIKey;
   toggle: () => void;
+  onDismiss: () => void;
 }
 
-function APIKeyCreatedPanel({ apikey, toggle }: APIKeyCreatedPanelProps) {
+function APIKeyCreatedPanel({ apikey, toggle, onDismiss }: APIKeyCreatedPanelProps) {
   const { t } = useTranslation("settings");
+  // Done takes the place of Create, so the second click of a double-click lands on it.
+  const [isDoneEnabled, setIsDoneEnabled] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIsDoneEnabled(true), 500);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <div className="h-full min-h-0 flex flex-col bg-white dark:bg-gray-800">
@@ -237,7 +315,7 @@ function APIKeyCreatedPanel({ apikey, toggle }: APIKeyCreatedPanelProps) {
               <button
                 type="button"
                 className="light:bg-white rounded-md text-gray-400 hover:text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-500 cursor-pointer"
-                onClick={toggle}
+                onClick={onDismiss}
               >
                 <span className="sr-only">{t("forms.apiKey.closePanel")}</span>
                 <XMarkIcon className="h-6 w-6" aria-hidden="true"/>
@@ -259,7 +337,8 @@ function APIKeyCreatedPanel({ apikey, toggle }: APIKeyCreatedPanelProps) {
         <div className="flex justify-end">
           <button
             type="button"
-            className="inline-flex justify-center py-2 px-4 border border-transparent shadow-xs text-sm font-medium rounded-md text-white bg-blue-600 dark:bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-blue-500 cursor-pointer"
+            disabled={!isDoneEnabled}
+            className="inline-flex justify-center py-2 px-4 border border-transparent shadow-xs text-sm font-medium rounded-md text-white bg-blue-600 dark:bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-blue-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             onClick={toggle}
           >
             {t("forms.apiKey.done")}

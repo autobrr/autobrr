@@ -554,6 +554,8 @@
       "createdTitle": "Clave API creada",
       "createdDescription": "Copia la clave ahora. Solo se guarda su hash, así que no se volverá a mostrar.",
       "done": "Listo",
+      "closeConfirmTitle": "¿Cerrar sin la clave?",
+      "closeConfirmText": "Esta clave API solo se muestra una vez. Si no la copias, tendrás que crear una nueva.",
       "deleted": "Se eliminó la clave API {{name}}",
       "name": "Nombre",
       "key": "Clave",
