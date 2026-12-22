@@ -555,7 +555,7 @@
     "createdDescription": "请立即复制此密钥。系统只保存其哈希值，之后将不会再次显示。",
     "done": "完成",
     "closeConfirmTitle": "不保存密钥就关闭？",
-    "closeConfirmText": "此 API 密钥仅显示一次。关闭面板不会取消创建，也不会删除密钥。如未复制，您需要删除它并重新创建。",
+    "closeConfirmText": "关闭后 API 密钥仍然存在，但无法再次显示。如未复制，您需要创建新的密钥。",
     "deleted": "API 密钥 {{name}} 已删除",
     "name": "名称",
     "key": "密钥",
