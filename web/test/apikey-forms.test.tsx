@@ -237,6 +237,7 @@ test("Cancel asks when the key arrives but is not rendered yet", async () => {
   request.resolve(createdKey);
   await act(() => settled);
 
+  expect(await screen.findByText("Close without the key?")).toBeTruthy();
   expect(toggle).not.toHaveBeenCalled();
   expect(await screen.findByText("API key created")).toBeTruthy();
 });

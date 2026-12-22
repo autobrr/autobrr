@@ -555,7 +555,7 @@
     "createdDescription": "Kopier nøkkelen nå. Bare hashen lagres, så den vises ikke igjen.",
     "done": "Ferdig",
     "closeConfirmTitle": "Lukke uten nøkkelen?",
-    "closeConfirmText": "Denne API-nøkkelen vises bare én gang. Uten en kopi må du opprette en ny.",
+    "closeConfirmText": "Denne API-nøkkelen vises bare én gang. Å lukke avbryter ikke opprettelsen og sletter den ikke. Uten en kopi må du slette den og opprette en ny.",
     "deleted": "API-nøkkelen {{name}} ble slettet",
     "name": "Navn",
     "key": "Nøkkel",
