@@ -98,7 +98,7 @@ func (s *Service) runRTorrent(ctx context.Context, action *domain.Action, releas
 		}
 
 		if err := addTorrentMagnet(ctx, release.MagnetURI, args...); err != nil {
-			return nil, errors.Wrap(err, "could not add torrent from magnet: %s", release.MagnetURI)
+			return nil, errors.Wrap(err, "could not add torrent from magnet: %s", release.TorrentName)
 		}
 
 		l.Info().Str("client", cfg.Name).Msg("release successfully added to client")

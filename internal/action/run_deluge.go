@@ -147,7 +147,7 @@ func (s *Service) delugeV1(ctx context.Context, cfg *domain.Downloader, client *
 	case release.HasMagnetUri():
 		torrentHash, err = client.AddTorrentMagnet(ctx, release.MagnetURI, &options)
 		if err != nil {
-			return nil, errors.Wrap(err, "could not add torrent magnet %s to client: %s", release.MagnetURI, cfg.Name)
+			return nil, errors.Wrap(err, "could not add torrent magnet %s to client: %s", release.TorrentName, cfg.Name)
 		}
 		break
 
@@ -258,7 +258,7 @@ func (s *Service) delugeV2(ctx context.Context, cfg *domain.Downloader, client *
 	case release.HasMagnetUri():
 		torrentHash, err = client.AddTorrentMagnet(ctx, release.MagnetURI, &options)
 		if err != nil {
-			return nil, errors.Wrap(err, "could not add torrent magnet %s to client: %s", release.MagnetURI, cfg.Name)
+			return nil, errors.Wrap(err, "could not add torrent magnet %s to client: %s", release.TorrentName, cfg.Name)
 		}
 	default:
 		if err := s.rlsDownloadSvc.DownloadRelease(ctx, release); err != nil {

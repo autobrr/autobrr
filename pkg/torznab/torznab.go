@@ -107,7 +107,7 @@ func (c *Client) get(ctx context.Context, params url.Values) (*Feed, error) {
 
 	u, err := url.Parse(c.Host)
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	u.Path = strings.TrimSuffix(u.Path, "/")
@@ -131,7 +131,7 @@ func (c *Client) get(ctx context.Context, params url.Values) (*Feed, error) {
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, errors.Wrap(err, "could not make request. %+v", req)
+		return nil, errors.Wrap(sharedhttp.RedactError(err), "could not make request")
 	}
 
 	defer sharedhttp.DrainAndClose(resp)
@@ -216,7 +216,7 @@ func (c *Client) getCaps(ctx context.Context) (*Caps, error) {
 
 	u, err := url.Parse(c.Host)
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	u.Path = strings.TrimSuffix(u.Path, "/")
@@ -240,7 +240,7 @@ func (c *Client) getCaps(ctx context.Context) (*Caps, error) {
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, errors.Wrap(err, "could not make request. %+v", req)
+		return nil, errors.Wrap(sharedhttp.RedactError(err), "could not make request")
 	}
 
 	defer sharedhttp.DrainAndClose(resp)

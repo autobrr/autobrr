@@ -99,7 +99,7 @@ func (s *Service) RunAction(ctx context.Context, action *domain.Action, release 
 
 func (s *Service) CheckActionPreconditions(ctx context.Context, action *domain.Action, release *domain.Release) error {
 	if err := s.rlsDownloadSvc.ResolveMagnetURI(ctx, release); err != nil {
-		return errors.Wrap(err, "could not resolve magnet uri: %s", release.MagnetURI)
+		return errors.Wrap(err, "could not resolve magnet uri")
 	}
 
 	// Fetch the torrent once, here, onto the shared release. The action executors

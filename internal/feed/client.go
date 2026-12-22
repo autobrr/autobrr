@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 
+	"github.com/autobrr/autobrr/pkg/sharedhttp"
+
 	"github.com/mmcdole/gofeed"
 	"golang.org/x/net/publicsuffix"
 )
@@ -41,7 +43,7 @@ func NewFeedParser(client *http.Client, cookie string, userAgent string) *RSSPar
 func (c *RSSParser) ParseURLWithContext(ctx context.Context, feedURL string) (feed *gofeed.Feed, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, feedURL, nil)
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	req.Header.Set("User-Agent", cmp.Or(c.userAgent, "Gofeed/1.0"))
@@ -53,7 +55,7 @@ func (c *RSSParser) ParseURLWithContext(ctx context.Context, feedURL string) (fe
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	if resp != nil {

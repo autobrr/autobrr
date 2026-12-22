@@ -22,7 +22,7 @@ func (s *Service) runWebhook(ctx context.Context, action *domain.Action) error {
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, action.WebhookHost, bytes.NewBufferString(action.WebhookData))
 	if err != nil {
-		return errors.Wrap(err, "could not build request for webhook")
+		return errors.Wrap(sharedhttp.RedactError(err), "could not build request for webhook")
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -31,7 +31,7 @@ func (s *Service) runWebhook(ctx context.Context, action *domain.Action) error {
 	start := time.Now()
 	res, err := s.httpClient.Do(req)
 	if err != nil {
-		return errors.Wrap(err, "could not make request for webhook")
+		return errors.Wrap(sharedhttp.RedactError(err), "could not make request for webhook")
 	}
 
 	defer sharedhttp.DrainAndClose(res)

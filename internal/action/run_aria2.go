@@ -57,7 +57,7 @@ func (s *Service) runAria2(ctx context.Context, action *domain.Action, release *
 	case release.HasMagnetUri():
 		gid, err = client.AddURI(ctx, []string{release.MagnetURI}, options)
 		if err != nil {
-			return nil, errors.Wrap(err, "could not add torrent from magnet %s to client: %s", release.MagnetURI, cfg.Name)
+			return nil, errors.Wrap(err, "could not add torrent from magnet %s to client: %s", release.TorrentName, cfg.Name)
 		}
 
 	default:

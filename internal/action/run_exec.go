@@ -28,7 +28,7 @@ func (s *Service) runExecCmd(ctx context.Context, action *domain.Action, release
 
 	args, err := shellquote.Split(action.ExecArgs)
 	if err != nil {
-		return errors.Wrap(err, "could not parse exec args: %s", action.ExecArgs)
+		return errors.Wrap(err, "could not parse exec args")
 	}
 
 	// we need to split on space into a string slice, so we can spread the args into exec
@@ -42,7 +42,10 @@ func (s *Service) runExecCmd(ctx context.Context, action *domain.Action, release
 	output, err := command.CombinedOutput()
 	if err != nil {
 		// everything other than exit 0 is considered an error
-		return errors.Wrap(err, "error executing command: %s args: %s", cmd, args)
+		// the args can contain download urls and cookies, so keep them out of the error
+		l.Debug().Str("cmd", cmd).Strs("args", args).Msg("exec command failed")
+
+		return errors.Wrap(err, "error executing command: %s", cmd)
 	}
 
 	l.Trace().Str("output", string(output)).Msg("executed command")

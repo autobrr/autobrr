@@ -100,7 +100,7 @@ func (c *Client) AddFromUrl(ctx context.Context, r AddNzbRequest) (*AddFileRespo
 
 	res, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	defer sharedhttp.DrainAndClose(res)
@@ -149,7 +149,7 @@ func (c *Client) Version(ctx context.Context) (*VersionResponse, error) {
 
 	res, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, sharedhttp.RedactError(err)
 	}
 
 	defer sharedhttp.DrainAndClose(res)

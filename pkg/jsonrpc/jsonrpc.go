@@ -196,13 +196,13 @@ func (c *rpcClient) doCall(ctx context.Context, request RPCRequest) (*RPCRespons
 			// thing that tells the caller why the call failed
 			return nil, &HTTPError{
 				Code: httpResponse.StatusCode,
-				err:  errors.Wrap(err, "rpc call %v() on %v status code: %v. Could not decode body to rpc response", request.Method, httpRequest.URL.String(), httpResponse.StatusCode),
+				err:  errors.Wrap(err, "rpc call %v() on %v status code: %v. Could not decode body to rpc response", request.Method, httpRequest.URL.Redacted(), httpResponse.StatusCode),
 			}
 		}
 	}
 
 	if rpcResponse == nil {
-		return nil, errors.New("rpc call %v() on %v status code: %v. rpc response missing", request.Method, httpRequest.URL.String(), httpResponse.StatusCode)
+		return nil, errors.New("rpc call %v() on %v status code: %v. rpc response missing", request.Method, httpRequest.URL.Redacted(), httpResponse.StatusCode)
 	}
 
 	return rpcResponse, nil
