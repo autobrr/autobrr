@@ -2374,6 +2374,32 @@ func TestFilter_CheckFilter1(t *testing.T) {
 	}
 }
 
+func TestFilter_Sanitize_Tags(t *testing.T) {
+	tests := []struct {
+		name  string
+		tags  string
+		want  string
+		match bool
+	}{
+		{name: "comma separated", tags: "action,comedy", want: "action,comedy", match: true},
+		{name: "comma and space separated", tags: "action, comedy", want: "action,comedy", match: true},
+		{name: "one per line", tags: "action\ncomedy", want: "action,comedy", match: true},
+		{name: "one per line with trailing comma", tags: "action,\r\ncomedy\r\n", want: "action,comedy", match: true},
+		{name: "wildcards", tags: "dra*\ncom?dy", want: "dra*,com?dy", match: true},
+		{name: "tag containing a space", tags: "science fiction\ndrama", want: "science fiction,drama", match: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := &Filter{Tags: tt.tags}
+			assert.NoError(t, f.Sanitize())
+			assert.Equal(t, tt.want, f.Tags)
+
+			_, match := f.CheckFilter(&Release{Tags: []string{"comedy"}})
+			assert.Equal(t, tt.match, match)
+		})
+	}
+}
+
 func TestFilter_DownloadPeriod(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
