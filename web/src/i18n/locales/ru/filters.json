@@ -466,7 +466,7 @@
       "httpMethodDefault": "Выберите HTTP-метод",
       "httpMethodTooltip": "Выберите HTTP-метод для этого webhook. По умолчанию используется POST",
       "headers": "HTTP-заголовки запроса",
-      "headersPlaceholder": "HEADER=custom1,HEADER2=custom2",
+      "headersPlaceholder": "HEADER=custom1;HEADER2=custom2",
       "expectedStatus": "Ожидаемый HTTP-код ответа"
     },
     "retry": {

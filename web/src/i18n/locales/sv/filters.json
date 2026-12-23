@@ -466,7 +466,7 @@
       "httpMethodDefault": "Välj HTTP-metod",
       "httpMethodTooltip": "Välj HTTP-metod för webhooken. Standardvärdet är POST.",
       "headers": "HTTP-huvuden för begäran",
-      "headersPlaceholder": "HEADER=custom1,HEADER2=custom2",
+      "headersPlaceholder": "HEADER=custom1;HEADER2=custom2",
       "expectedStatus": "Förväntad HTTP-statuskod"
     },
     "retry": {

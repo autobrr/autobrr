@@ -466,7 +466,7 @@
       "httpMethodDefault": "Seleccionar método HTTP",
       "httpMethodTooltip": "Selecciona el método HTTP para este webhook. Por defecto POST",
       "headers": "Cabeceras de solicitud HTTP",
-      "headersPlaceholder": "HEADER=custom1,HEADER2=custom2",
+      "headersPlaceholder": "HEADER=custom1;HEADER2=custom2",
       "expectedStatus": "Código de estado HTTP esperado"
     },
     "retry": {
