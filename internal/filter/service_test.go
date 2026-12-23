@@ -386,6 +386,10 @@ func TestService_TestExternal_WebhookHeaders(t *testing.T) {
 			require.NoError(t, err)
 			assert.Empty(t, result.Error)
 			for key, value := range tt.want {
+				if value == "" {
+					assert.NotContains(t, got, key)
+					continue
+				}
 				assert.Equal(t, value, got.Get(key), key)
 			}
 		})
