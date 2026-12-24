@@ -75,6 +75,13 @@ export const ConfigQueryOptions = (enabled: boolean = true) =>
     enabled: enabled,
   });
 
+export const OIDCSettingsQueryOptions = () =>
+  queryOptions({
+    queryKey: SettingsKeys.oidc(),
+    queryFn: () => APIClient.config.getOIDC(),
+    refetchOnWindowFocus: false,
+  });
+
 export const UpdatesQueryOptions = (enabled: boolean) =>
   queryOptions({
     queryKey: SettingsKeys.updates(),

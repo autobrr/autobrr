@@ -68,30 +68,15 @@ func (s *OIDCService) ValidateConfig() error {
 		Bool("oidc_allowed_email_set", s.cfg.OIDCAllowedEmail != "").
 		Msg("initializing OIDC handler with oidcConfig")
 
-	var validationErrors []string
+	return s.cfg.ValidateOIDCConfig()
+}
 
-	if s.cfg.OIDCIssuer == "" {
-		validationErrors = append(validationErrors, "issuer is required")
-	}
-
-	if s.cfg.OIDCClientID == "" {
-		validationErrors = append(validationErrors, "client ID is required")
-	}
-
-	if s.cfg.OIDCClientSecret == "" {
-		validationErrors = append(validationErrors, "client secret is required")
-	}
-
-	if s.cfg.OIDCRedirectURL == "" {
-		validationErrors = append(validationErrors, "redirect URL is required")
-	}
-
-	if s.cfg.OIDCAllowedSubject != "" && s.cfg.OIDCAllowedEmail != "" {
-		validationErrors = append(validationErrors, "set only one of oidcAllowedSubject and oidcAllowedEmail")
-	}
-
-	if len(validationErrors) > 0 {
-		return errors.New("OIDC config validation errors: %s", strings.Join(validationErrors, ", "))
+// TestIssuer checks that issuer answers with a usable discovery document. The cause
+// is only logged, since it can hold the whole error page of the server that answered.
+func (s *OIDCService) TestIssuer(ctx context.Context, issuer string) error {
+	if _, err := s.discoverProvider(ctx, issuer); err != nil {
+		s.log.Error().Err(err).Str("issuer", issuer).Msg("OIDC provider test failed")
+		return errors.New("could not discover an OIDC provider at the issuer URL, see the logs for details")
 	}
 
 	return nil
@@ -124,7 +109,7 @@ func (s *OIDCService) discover(ctx context.Context) {
 	delay := oidcDiscoveryMinDelay
 
 	for attempt := 1; ; attempt++ {
-		discovered, err := s.discoverProvider(ctx)
+		discovered, err := s.discoverProvider(ctx, s.cfg.OIDCIssuer)
 		if err == nil {
 			s.discovered.Store(discovered)
 			s.log.Info().Str("issuer", discovered.issuer).Bool("pkce", discovered.supportsPKCE).Msg("OIDC provider initialized successfully")
@@ -145,8 +130,7 @@ func (s *OIDCService) discover(ctx context.Context) {
 
 // discoverProvider tries the issuer with and without a trailing slash, since
 // providers disagree on which form their discovery document reports.
-func (s *OIDCService) discoverProvider(ctx context.Context) (*discoveredProvider, error) {
-	issuer := s.cfg.OIDCIssuer
+func (s *OIDCService) discoverProvider(ctx context.Context, issuer string) (*discoveredProvider, error) {
 	candidates := []string{issuer}
 	if strings.HasSuffix(issuer, "/") {
 		candidates = append(candidates, strings.TrimRight(issuer, "/"))

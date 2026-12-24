@@ -116,3 +116,15 @@ func TestOIDCServiceValidateConfigRejectsBothAllowedUserSettings(t *testing.T) {
 	s.cfg.OIDCAllowedEmail = "me@example.com"
 	assert.ErrorContains(t, s.ValidateConfig(), "set only one of oidcAllowedSubject and oidcAllowedEmail")
 }
+
+func TestOIDCServiceTestIssuer(t *testing.T) {
+	var up atomic.Bool
+	srv := newTestProvider(t, &up)
+	s := NewOIDCService(zerolog.Nop(), &domain.Config{})
+
+	assert.EqualError(t, s.TestIssuer(t.Context(), srv.URL), "could not discover an OIDC provider at the issuer URL, see the logs for details")
+
+	up.Store(true)
+	assert.NoError(t, s.TestIssuer(t.Context(), srv.URL+"/"))
+	assert.False(t, s.IsReady(), "a test must not enable login")
+}

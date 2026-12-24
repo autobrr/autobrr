@@ -300,6 +300,13 @@ export const APIClient = {
     get: () => appClient.Get<Config>("api/config"),
     update: (config: ConfigUpdate) => appClient.Patch("api/config", {
       body: config
+    }),
+    getOIDC: () => appClient.Get<OIDCSettings>("api/config/oidc"),
+    updateOIDC: (settings: OIDCSettingsUpdate) => appClient.Put("api/config/oidc", {
+      body: settings
+    }),
+    testOIDC: (issuer: string) => appClient.Post("api/config/oidc/test", {
+      body: { issuer }
     })
   },
   downloaders: {

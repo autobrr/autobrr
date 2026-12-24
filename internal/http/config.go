@@ -47,13 +47,15 @@ type configHandler struct {
 
 	cfg         *config.AppConfig
 	versionInfo buildInfo
+	oidcService oidcService
 }
 
-func newConfigHandler(encoder encoder, versionInfo buildInfo, cfg *config.AppConfig) *configHandler {
+func newConfigHandler(encoder encoder, versionInfo buildInfo, cfg *config.AppConfig, oidcService oidcService) *configHandler {
 	return &configHandler{
 		encoder:     encoder,
 		cfg:         cfg,
 		versionInfo: versionInfo,
+		oidcService: oidcService,
 	}
 }
 
@@ -61,6 +63,14 @@ func (h configHandler) Routes(r chi.Router) {
 	r.With(requireScope(domain.APIResourceConfig, domain.APIAccessRead)).Get("/", h.getConfig)
 	// the config file holds login settings, so writing it would let a key widen its own access
 	r.With(requireUser).Patch("/", h.updateConfig)
+
+	r.Route("/oidc", func(r chi.Router) {
+		r.Use(requireUser)
+
+		r.Get("/", h.getOIDC)
+		r.Put("/", h.updateOIDC)
+		r.Post("/test", h.testOIDC)
+	})
 }
 
 func (h configHandler) getConfig(w http.ResponseWriter, r *http.Request) {

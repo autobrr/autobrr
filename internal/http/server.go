@@ -437,7 +437,7 @@ func (s *Server) apiRoutes() chi.Router {
 
 			r.Route("/actions", newActionHandler(encoder, s.actionService).Routes)
 			r.Route("/alerts", newAlertHandler(encoder, s.alertService).Routes)
-			r.Route("/config", newConfigHandler(encoder, s.buildInfo, s.config).Routes)
+			r.Route("/config", newConfigHandler(encoder, s.buildInfo, s.config, s.oidcService).Routes)
 			r.Route("/downloaders", newDownloaderHandler(encoder, s.downloaderService).Routes)
 			r.Route("/filters", newFilterHandler(encoder, s.filterService).Routes)
 			r.Route("/feeds", newFeedHandler(encoder, s.feedService).Routes)

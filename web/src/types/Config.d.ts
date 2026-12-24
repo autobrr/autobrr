@@ -44,6 +44,27 @@ interface ConfigUpdate {
   check_for_updates?: boolean;
 }
 
+interface OIDCSettingsBase {
+  enabled: boolean;
+  issuer: string;
+  client_id: string;
+  redirect_url: string;
+  disable_built_in_login: boolean;
+  auto_redirect: boolean;
+  allowed_subject: string;
+  allowed_email: string;
+}
+
+interface OIDCSettingsUpdate extends OIDCSettingsBase {
+  client_secret: string;
+}
+
+interface OIDCSettings extends OIDCSettingsBase {
+  client_secret_set: boolean;
+  env_overrides: Partial<Record<keyof OIDCSettingsUpdate, string>>;
+  restart_required: boolean;
+}
+
 interface LogFile {
   filename: string;
   size: string;

@@ -300,6 +300,89 @@ func NormalizeHost(host string) (string, error) {
 	return host, nil
 }
 
+// OIDCSettings holds the OIDC part of Config that can be changed from the web UI.
+type OIDCSettings struct {
+	Enabled             bool
+	Issuer              string
+	ClientID            string
+	ClientSecret        string
+	RedirectURL         string
+	DisableBuiltInLogin bool
+	AutoRedirect        bool
+	AllowedSubject      string
+	AllowedEmail        string
+}
+
+// OIDCSettings returns the OIDC settings of c.
+func (c *Config) OIDCSettings() OIDCSettings {
+	return OIDCSettings{
+		Enabled:             c.OIDCEnabled,
+		Issuer:              c.OIDCIssuer,
+		ClientID:            c.OIDCClientID,
+		ClientSecret:        c.OIDCClientSecret,
+		RedirectURL:         c.OIDCRedirectURL,
+		DisableBuiltInLogin: c.OIDCDisableBuiltInLogin,
+		AutoRedirect:        c.OIDCAutoRedirect,
+		AllowedSubject:      c.OIDCAllowedSubject,
+		AllowedEmail:        c.OIDCAllowedEmail,
+	}
+}
+
+// WithOIDCSettings returns a copy of c that uses the given OIDC settings.
+func (c *Config) WithOIDCSettings(s OIDCSettings) *Config {
+	cfg := *c
+	cfg.OIDCEnabled = s.Enabled
+	cfg.OIDCIssuer = s.Issuer
+	cfg.OIDCClientID = s.ClientID
+	cfg.OIDCClientSecret = s.ClientSecret
+	cfg.OIDCRedirectURL = s.RedirectURL
+	cfg.OIDCDisableBuiltInLogin = s.DisableBuiltInLogin
+	cfg.OIDCAutoRedirect = s.AutoRedirect
+	cfg.OIDCAllowedSubject = s.AllowedSubject
+	cfg.OIDCAllowedEmail = s.AllowedEmail
+
+	return &cfg
+}
+
+// SameLogin reports whether s and other send users to the same provider and
+// accept the same ones, so a login that worked with one works with the other.
+func (s OIDCSettings) SameLogin(other OIDCSettings) bool {
+	s.DisableBuiltInLogin, s.AutoRedirect = other.DisableBuiltInLogin, other.AutoRedirect
+
+	return s == other
+}
+
+// ValidateOIDCConfig checks that the settings OIDC login needs are present.
+func (c *Config) ValidateOIDCConfig() error {
+	var validationErrors []string
+
+	if c.OIDCIssuer == "" {
+		validationErrors = append(validationErrors, "issuer is required")
+	}
+
+	if c.OIDCClientID == "" {
+		validationErrors = append(validationErrors, "client ID is required")
+	}
+
+	if c.OIDCClientSecret == "" {
+		validationErrors = append(validationErrors, "client secret is required")
+	}
+
+	if c.OIDCRedirectURL == "" {
+		validationErrors = append(validationErrors, "redirect URL is required")
+	}
+
+	if c.OIDCAllowedSubject != "" && c.OIDCAllowedEmail != "" {
+		validationErrors = append(validationErrors, "set only one of oidcAllowedSubject and oidcAllowedEmail")
+	}
+
+	if len(validationErrors) > 0 {
+		return errors.New("OIDC config validation errors: %s", strings.Join(validationErrors, ", "))
+	}
+
+	return nil
+}
+
 // IsOIDCUserAllowed reports whether the OIDC user with the given subject and
 // provider-verified email may log in. Each setting is matched only against its
 // own claim, so a subject that looks like the allowed email never matches it.

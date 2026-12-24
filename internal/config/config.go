@@ -336,6 +336,9 @@ func (c *AppConfig) writeConfig(configPath string, configFile string) error {
 type AppConfig struct {
 	Config *domain.Config
 	m      *sync.Mutex
+
+	// oidcEnv is read once at startup, see oidcEnvOverrides.
+	oidcEnv map[string]string
 }
 
 // New loads the config at configPath. A config file it cannot read is logged
@@ -368,6 +371,7 @@ func newAppConfig(configPath string, strict bool) (*AppConfig, error) {
 		return nil, err
 	}
 	c.loadFromEnv()
+	c.oidcEnv = oidcEnvOverrides()
 
 	return c, nil
 }
@@ -741,7 +745,10 @@ func (c *AppConfig) DynamicReload(log zerolog.Logger) {
 }
 
 func (c *AppConfig) UpdateConfig() error {
-	filePath := path.Join(c.Config.ConfigPath, "config.toml")
+	c.m.Lock()
+	defer c.m.Unlock()
+
+	filePath := c.filePath()
 
 	f, err := os.ReadFile(filePath)
 	if err != nil {

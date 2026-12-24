@@ -358,6 +358,10 @@ The following environment variables can be used:
 | `AUTOBRR__PROFILING_HOST`                | Profiling listen address                                                                                      | `127.0.0.1` |
 | `AUTOBRR__PROFILING_PORT`                | Profiling listen port                                                                                         | `6060`      |
 
+#### OIDC settings in the web UI
+
+The OIDC settings can also be changed under Settings -> Account. They are saved to `config.toml` and apply after a restart. Settings provided by an environment variable take precedence, so the page shows them as locked. To avoid locking yourself out, password login can only be disabled there after logging in with OIDC.
+
 #### Automatic OIDC login
 
 With OIDC configured, set `AUTOBRR__OIDC_AUTO_REDIRECT=true` to send unauthenticated visitors directly to your provider's login page. OIDC must be enabled with either `AUTOBRR__OIDC_ENABLED=true` or `oidcEnabled = true` in `config.toml`. You can also set `oidcAutoRedirect = true` in `config.toml`. Restart autobrr after changing the setting. After the provider login, autobrr returns you to the page you were trying to open.

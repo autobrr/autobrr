@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { APIClient } from "@api/APIClient";
 import { fieldErrors, useAppForm } from "@hooks/form";
 import { Section } from "./_components";
+import { OIDCSettings } from "./OIDC";
 import { PasswordField, TextField } from "@components/inputs";
 import toast from "@components/hot-toast";
 import Toast from "@components/notifications/Toast";
@@ -30,6 +31,7 @@ const AccountSettings = () => {
     >
       <div className="py-0.5">
         {auth.authMethod === 'oidc' ? <OIDCAccount /> : <Credentials />}
+        <OIDCSettings />
       </div>
     </Section>
   );

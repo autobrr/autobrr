@@ -39,6 +39,7 @@ type oidcService interface {
 	OAuthExchange(ctx context.Context, code string, opts ...oauth2.AuthCodeOption) (*oauth2.Token, error)
 	OauthAuthCodeURL(state string, opts ...oauth2.AuthCodeOption) string
 	SupportsPKCE() bool
+	TestIssuer(ctx context.Context, issuer string) error
 }
 
 type OIDCConfig struct {

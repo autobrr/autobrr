@@ -93,6 +93,10 @@ type oidcAuthServiceMock struct {
 	unavailable bool
 }
 
+func (o *oidcAuthServiceMock) TestIssuer(ctx context.Context, issuer string) error {
+	return nil
+}
+
 func (o *oidcAuthServiceMock) IsEnabled() bool {
 	return false
 }

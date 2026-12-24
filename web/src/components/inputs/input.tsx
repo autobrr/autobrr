@@ -495,6 +495,7 @@ interface PasswordFieldProps {
   defaultValue?: string;
   help?: string;
   required?: boolean;
+  disabled?: boolean;
   tooltip?: React.JSX.Element;
 }
 
@@ -507,7 +508,8 @@ export const PasswordField = ({
   autoComplete,
   help,
   tooltip,
-  required
+  required,
+  disabled
 }: PasswordFieldProps) => {
   const [isVisible, toggleVisibility] = useToggle(false);
   const form = useFormContext();
@@ -546,8 +548,12 @@ export const PasswordField = ({
                     fieldHasError(field.state.meta)
                       ? "border-red-500 focus:ring-red-500 focus:border-red-500"
                       : "border-gray-300 dark:border-gray-700 focus:ring-blue-500 dark:focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-500",
-                    "mt-1 block w-full rounded-md bg-gray-100 dark:bg-gray-815 dark:text-gray-100"
+                    disabled
+                      ? "bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed"
+                      : "bg-gray-100 dark:bg-gray-815 dark:text-gray-100",
+                    "mt-1 block w-full rounded-md"
                   )}
+                  disabled={disabled}
                   placeholder={placeholder}
                 />
 
