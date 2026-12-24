@@ -75,7 +75,7 @@
     "autoRedirectHelp": "Ignore la page de connexion. Ouvre /login?autoRedirect=false pour y accéder.",
     "disableBuiltInLogin": "Désactiver la connexion par mot de passe",
     "disableBuiltInLoginHelp": "Seul OpenID Connect permet de se connecter.",
-    "disableBuiltInLoginLocked": "Connecte-toi une fois avec OpenID Connect pour débloquer cette option, afin qu'un mauvais réglage ne te bloque pas l'accès.",
+    "disableBuiltInLoginLocked": "Connecte-toi avec OpenID Connect après le dernier redémarrage pour débloquer cette option, afin qu'un mauvais réglage ne te bloque pas l'accès.",
     "required": "Requis",
     "setByEnv": "Défini par {{name}}",
     "envTitle": "Variables d'environnement :",

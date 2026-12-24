@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"os"
 	"path"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -39,6 +40,14 @@ func oidcFields(s *domain.OIDCSettings) []oidcField {
 		{name: "allowed_subject", key: "oidcAllowedSubject", env: "OIDC_ALLOWED_SUBJECT", text: &s.AllowedSubject},
 		{name: "allowed_email", key: "oidcAllowedEmail", env: "OIDC_ALLOWED_EMAIL", text: &s.AllowedEmail},
 	}
+}
+
+func (f oidcField) value() any {
+	if f.flag != nil {
+		return *f.flag
+	}
+
+	return *f.text
 }
 
 func (f oidcField) tomlValue() string {
@@ -96,7 +105,7 @@ func (c *AppConfig) SavedOIDC() (domain.OIDCSettings, error) {
 		return domain.OIDCSettings{}, errors.Wrap(err, "could not read config file: %s", c.filePath())
 	}
 
-	saved, err := parseOIDC(content)
+	_, saved, err := parseOIDC(content)
 	if err != nil {
 		return domain.OIDCSettings{}, err
 	}
@@ -119,11 +128,14 @@ func (c *AppConfig) WithOIDCEnv(settings domain.OIDCSettings) domain.OIDCSetting
 	return settings
 }
 
-// SaveOIDC writes changed OIDC settings to the config file. The running config is
-// left alone, because the login routes and provider are only set up at startup.
-// Settings provided by the environment are not written, which also keeps a secret
-// passed that way out of the file.
-func (c *AppConfig) SaveOIDC(settings domain.OIDCSettings) error {
+// UpdateOIDC passes the saved OIDC settings to update and writes the ones it
+// returns to the config file, unless it returns an error. The file is locked
+// throughout, so update must not call back into c for the saved settings.
+//
+// The running config is left alone, because the login routes and provider are only
+// set up at startup. Settings provided by the environment are not written, which
+// also keeps a secret passed that way out of the file.
+func (c *AppConfig) UpdateOIDC(update func(saved domain.OIDCSettings) (domain.OIDCSettings, error)) error {
 	c.m.Lock()
 	defer c.m.Unlock()
 
@@ -134,32 +146,37 @@ func (c *AppConfig) SaveOIDC(settings domain.OIDCSettings) error {
 		return errors.Wrap(err, "could not read config file: %s", filePath)
 	}
 
-	want, err := parseOIDC(content)
+	want, saved, err := parseOIDC(content)
+	if err != nil {
+		return err
+	}
+
+	settings, err := update(c.WithOIDCEnv(saved))
 	if err != nil {
 		return err
 	}
 
 	lines := strings.Split(string(content), "\n")
-	from := oidcFields(&settings)
+	old := oidcFields(&saved)
 
-	for i, f := range oidcFields(&want) {
-		if _, ok := c.oidcEnv[f.name]; ok || f.tomlValue() == from[i].tomlValue() {
+	for i, f := range oidcFields(&settings) {
+		if _, ok := c.oidcEnv[f.name]; ok || f.value() == old[i].value() {
 			continue
 		}
 
-		f.copyFrom(from[i])
+		want[strings.ToLower(f.key)] = f.value()
 		lines = setTomlLine(lines, f.key, f.tomlValue())
 	}
 
 	output := []byte(strings.Join(lines, "\n"))
 
-	// The edit is line based, so a layout it does not understand, such as a
-	// multi-line string, must not end up as a login config nobody asked for.
-	if got, err := parseOIDC(output); err != nil || got != want {
+	// The edit is line based, so in a layout it does not understand, such as a
+	// multi-line string, it could change other settings too.
+	if got, _, err := parseOIDC(output); err != nil || !reflect.DeepEqual(got, want) {
 		return errors.New("could not update the OIDC settings in %s, edit the file instead", filePath)
 	}
 
-	if err := os.WriteFile(filePath, output, 0644); err != nil {
+	if err := replaceFile(filePath, output); err != nil {
 		return errors.Wrap(err, "could not write config file: %s", filePath)
 	}
 
@@ -170,22 +187,23 @@ func (c *AppConfig) filePath() string {
 	return path.Join(c.Config.ConfigPath, "config.toml")
 }
 
-// parseOIDC uses its own viper instance, since the global one also feeds the
-// config watcher.
-func parseOIDC(content []byte) (domain.OIDCSettings, error) {
+// parseOIDC returns every setting in content, keyed in lower case, and the OIDC
+// ones. It uses its own viper instance, since the global one also feeds the config
+// watcher.
+func parseOIDC(content []byte) (map[string]any, domain.OIDCSettings, error) {
 	v := viper.New()
 	v.SetConfigType("toml")
 
 	if err := v.ReadConfig(bytes.NewReader(content)); err != nil {
-		return domain.OIDCSettings{}, errors.Wrap(err, "could not parse config file")
+		return nil, domain.OIDCSettings{}, errors.Wrap(err, "could not parse config file")
 	}
 
 	var cfg domain.Config
 	if err := v.Unmarshal(&cfg); err != nil {
-		return domain.OIDCSettings{}, errors.Wrap(err, "could not unmarshal config file")
+		return nil, domain.OIDCSettings{}, errors.Wrap(err, "could not unmarshal config file")
 	}
 
-	return cfg.OIDCSettings(), nil
+	return v.AllSettings(), cfg.OIDCSettings(), nil
 }
 
 // setTomlLine replaces the line that sets key, or else the commented out example

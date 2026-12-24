@@ -63,6 +63,7 @@ interface OIDCSettings extends OIDCSettingsBase {
   client_secret_set: boolean;
   env_overrides: Partial<Record<keyof OIDCSettingsUpdate, string>>;
   restart_required: boolean;
+  can_disable_built_in_login: boolean;
 }
 
 interface LogFile {

@@ -35,6 +35,7 @@ function renderAccount(settings: Partial<OIDCSettings> = {}) {
     client_secret_set: false,
     env_overrides: {},
     restart_required: false,
+    can_disable_built_in_login: false,
     ...settings
   });
 
@@ -63,14 +64,13 @@ test("OIDC settings from the environment are locked and name their variable", as
   expect(screen.getByLabelText("Client ID").hasAttribute("disabled")).toBe(false);
 });
 
-test("password login can only be disabled from an OIDC session", async () => {
+test("password login can only be disabled after an OIDC login", async () => {
   AuthContext.set({ isLoggedIn: true, username: "ze0s", authMethod: "password" });
   renderAccount({ enabled: true });
-  expect(await screen.findByText(/Log in with OpenID Connect once to unlock this/)).toBeTruthy();
+  expect(await screen.findByText(/Log in with OpenID Connect after the last restart to unlock this/)).toBeTruthy();
 
   cleanup();
-  AuthContext.set({ isLoggedIn: true, username: "ze0s", authMethod: "oidc" });
-  renderAccount({ enabled: true });
+  renderAccount({ enabled: true, can_disable_built_in_login: true });
   expect(await screen.findByText("Only OpenID Connect can be used to log in.")).toBeTruthy();
 });
 
@@ -93,4 +93,17 @@ test("saving OIDC settings fills in the redirect URL and requires a secret", asy
     client_secret: "s3cret",
     redirect_url: `${window.location.origin}/api/auth/oidc/callback`
   });
+});
+
+test("the client secret is cleared after saving", async () => {
+  const update = vi.spyOn(APIClient.config, "updateOIDC").mockResolvedValue();
+  AuthContext.set({ isLoggedIn: true, username: "ze0s", authMethod: "password" });
+  renderAccount({ enabled: true, issuer: "https://auth.example.com", client_id: "autobrr", client_secret_set: true, restart_required: true });
+
+  const secret = await screen.findByLabelText<HTMLInputElement>("Client secret");
+  fireEvent.change(secret, { target: { value: "s3cret" } });
+  fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]);
+
+  await waitFor(() => expect(update).toHaveBeenCalled());
+  await waitFor(() => expect(secret.value).toBe(""));
 });

@@ -75,7 +75,7 @@
     "autoRedirectHelp": "Skips the login page. Open /login?autoRedirect=false to reach it.",
     "disableBuiltInLogin": "Disable password login",
     "disableBuiltInLoginHelp": "Only OpenID Connect can be used to log in.",
-    "disableBuiltInLoginLocked": "Log in with OpenID Connect once to unlock this, so a wrong setting cannot lock you out.",
+    "disableBuiltInLoginLocked": "Log in with OpenID Connect after the last restart to unlock this, so a wrong setting cannot lock you out.",
     "required": "Required",
     "setByEnv": "Set by {{name}}",
     "envTitle": "Environment variables:",

@@ -8,11 +8,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/autobrr/autobrr/internal/config"
 	"github.com/autobrr/autobrr/internal/domain"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/render"
 )
 
@@ -47,15 +49,21 @@ type configHandler struct {
 
 	cfg         *config.AppConfig
 	versionInfo buildInfo
-	oidcService oidcService
+
+	issuerTester issuerTester
+	userCounter  userCounter
+	startedAt    int64
 }
 
-func newConfigHandler(encoder encoder, versionInfo buildInfo, cfg *config.AppConfig, oidcService oidcService) *configHandler {
+func newConfigHandler(encoder encoder, versionInfo buildInfo, cfg *config.AppConfig, issuerTester issuerTester, userCounter userCounter) *configHandler {
 	return &configHandler{
 		encoder:     encoder,
 		cfg:         cfg,
 		versionInfo: versionInfo,
-		oidcService: oidcService,
+
+		issuerTester: issuerTester,
+		userCounter:  userCounter,
+		startedAt:    time.Now().Unix(),
 	}
 }
 
@@ -66,6 +74,8 @@ func (h configHandler) Routes(r chi.Router) {
 
 	r.Route("/oidc", func(r chi.Router) {
 		r.Use(requireUser)
+		// a page on a sibling domain can post JSON as text/plain without a preflight
+		r.Use(middleware.AllowContentType("application/json"))
 
 		r.Get("/", h.getOIDC)
 		r.Put("/", h.updateOIDC)

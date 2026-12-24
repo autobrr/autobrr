@@ -75,7 +75,7 @@
     "autoRedirectHelp": "Überspringt die Anmeldeseite. Öffne /login?autoRedirect=false, um sie zu erreichen.",
     "disableBuiltInLogin": "Passwort-Anmeldung deaktivieren",
     "disableBuiltInLoginHelp": "Die Anmeldung ist nur noch über OpenID Connect möglich.",
-    "disableBuiltInLoginLocked": "Melde dich einmal über OpenID Connect an, um dies freizuschalten, damit dich eine falsche Einstellung nicht aussperrt.",
+    "disableBuiltInLoginLocked": "Melde dich nach dem letzten Neustart über OpenID Connect an, um dies freizuschalten, damit dich eine falsche Einstellung nicht aussperrt.",
     "required": "Pflichtfeld",
     "setByEnv": "Gesetzt durch {{name}}",
     "envTitle": "Umgebungsvariablen:",

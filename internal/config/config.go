@@ -759,7 +759,7 @@ func (c *AppConfig) UpdateConfig() error {
 	lines = c.processLines(lines)
 
 	output := strings.Join(lines, "\n")
-	if err := os.WriteFile(filePath, []byte(output), 0644); err != nil {
+	if err := replaceFile(filePath, []byte(output)); err != nil {
 		return errors.Wrap(err, "could not write config file: %s", filePath)
 	}
 

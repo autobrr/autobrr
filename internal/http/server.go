@@ -27,6 +27,11 @@ import (
 	"github.com/rs/zerolog/hlog"
 )
 
+type serverOIDCService interface {
+	oidcService
+	issuerTester
+}
+
 type Server struct {
 	log      zerolog.Logger
 	sse      *sse.Server
@@ -70,7 +75,7 @@ type Server struct {
 	listService         listService
 	matrixService       matrixService
 	notificationService notificationService
-	oidcService         oidcService
+	oidcService         serverOIDCService
 	proxyService        proxyService
 	releaseService      releaseService
 	updateService       updateService
@@ -100,7 +105,7 @@ type Deps struct {
 	ListService         listService
 	MatrixService       matrixService
 	NotificationService notificationService
-	OIDCService         oidcService
+	OIDCService         serverOIDCService
 	ProxyService        proxyService
 	ReleaseService      releaseService
 	UpdateService       updateService
@@ -437,7 +442,7 @@ func (s *Server) apiRoutes() chi.Router {
 
 			r.Route("/actions", newActionHandler(encoder, s.actionService).Routes)
 			r.Route("/alerts", newAlertHandler(encoder, s.alertService).Routes)
-			r.Route("/config", newConfigHandler(encoder, s.buildInfo, s.config, s.oidcService).Routes)
+			r.Route("/config", newConfigHandler(encoder, s.buildInfo, s.config, s.oidcService, s.authService).Routes)
 			r.Route("/downloaders", newDownloaderHandler(encoder, s.downloaderService).Routes)
 			r.Route("/filters", newFilterHandler(encoder, s.filterService).Routes)
 			r.Route("/feeds", newFeedHandler(encoder, s.feedService).Routes)

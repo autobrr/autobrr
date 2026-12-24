@@ -88,6 +88,9 @@ type Caller struct {
 	Username       string            `json:"username"`
 	ProfilePicture string            `json:"profile_picture,omitempty"`
 
+	// LoginAt is the Unix time of the login, set only for password and OIDC sessions.
+	LoginAt int64 `json:"-"`
+
 	// APIKey is set only when Method is domain.AuthMethodAPIKey.
 	APIKey *domain.APIKey `json:"-"`
 }
@@ -225,6 +228,7 @@ func (s *Server) sessionCaller(w http.ResponseWriter, r *http.Request) (*Caller,
 		Method:         domain.AuthMethod(s.sessionManager.GetString(ctx, "auth_method")),
 		Username:       s.sessionManager.GetString(ctx, "username"),
 		ProfilePicture: s.sessionManager.GetString(ctx, "profile_picture"),
+		LoginAt:        s.sessionManager.GetInt64(ctx, "created"),
 	}
 
 	// sessions outlive restarts, so one created before the allowed OIDC user

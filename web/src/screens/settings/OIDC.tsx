@@ -17,7 +17,6 @@ import { TestButton } from "@components/buttons/TestButton";
 import { toast } from "@components/hot-toast";
 import { PasswordField, SwitchGroup, TextField } from "@components/inputs";
 import Toast from "@components/notifications/Toast";
-import { AuthContext } from "@utils/Context";
 import { baseUrl } from "@utils";
 
 import { Section } from "./_components";
@@ -37,7 +36,6 @@ export function OIDCSettings() {
 function OIDCForm({ settings }: { settings: OIDCSettings }) {
   const { t } = useTranslation("settings");
   const queryClient = useQueryClient();
-  const authMethod = AuthContext.useSelector((s) => s.authMethod);
   const env = settings.env_overrides;
 
   const validate = (values: OIDCSettingsUpdate) => {
@@ -84,13 +82,17 @@ function OIDCForm({ settings }: { settings: OIDCSettings }) {
     validators: {
       onChange: ({ value }) => fieldErrors(validate(value))
     },
-    onSubmit: ({ value }) => saveMutation.mutate(value)
+    onSubmit: ({ value, formApi }) => saveMutation.mutate(value, {
+      // replacing one saved secret with another does not change the settings, so
+      // no remount clears the field and a later save would send it again
+      onSuccess: () => formApi.resetField("client_secret")
+    })
   });
 
   const anyUserAllowed = useSelector(form.store, ({ values }) =>
     values.enabled && !values.allowed_subject.trim() && !values.allowed_email.trim());
 
-  const needsOIDCLogin = authMethod !== "oidc" && !settings.disable_built_in_login;
+  const needsOIDCLogin = !settings.can_disable_built_in_login && !settings.disable_built_in_login;
 
   const envNote = (name: keyof OIDCSettingsUpdate) =>
     env[name] ? t("oidc.setByEnv", { name: env[name] }) : undefined;

@@ -75,7 +75,7 @@
     "autoRedirectHelp": "Omite la página de inicio de sesión. Abre /login?autoRedirect=false para verla.",
     "disableBuiltInLogin": "Desactivar el inicio de sesión con contraseña",
     "disableBuiltInLoginHelp": "Solo se puede iniciar sesión con OpenID Connect.",
-    "disableBuiltInLoginLocked": "Inicia sesión una vez con OpenID Connect para desbloquear esta opción, así un ajuste incorrecto no te dejará sin acceso.",
+    "disableBuiltInLoginLocked": "Inicia sesión con OpenID Connect después del último reinicio para desbloquear esta opción, así un ajuste incorrecto no te dejará sin acceso.",
     "required": "Obligatorio",
     "setByEnv": "Definido por {{name}}",
     "envTitle": "Variables de entorno:",

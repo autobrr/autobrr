@@ -197,7 +197,7 @@ func TestForwardAuthHandlerChain(t *testing.T) {
 func TestConfigHidesLogoutURLOutsideForwardMode(t *testing.T) {
 	cfg := &domain.Config{AuthLogoutURL: "javascript:alert(1)"}
 
-	router := newConfigHandler(encoder{}, buildInfo{}, &config.AppConfig{Config: cfg}, nil)
+	router := newConfigHandler(encoder{}, buildInfo{}, &config.AppConfig{Config: cfg}, nil, nil)
 	rr := httptest.NewRecorder()
 	asCaller(testUser)(http.HandlerFunc(router.getConfig)).ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil))
 	require.Equal(t, http.StatusOK, rr.Code)

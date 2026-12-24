@@ -4,6 +4,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -13,6 +14,14 @@ import (
 
 	"github.com/go-chi/render"
 )
+
+type issuerTester interface {
+	TestIssuer(ctx context.Context, issuer string) error
+}
+
+type userCounter interface {
+	GetUserCount(ctx context.Context) (int, error)
+}
 
 type oidcSettingsJson struct {
 	Enabled             bool   `json:"enabled"`
@@ -34,6 +43,8 @@ type oidcSettingsResponse struct {
 	EnvOverrides map[string]string `json:"env_overrides"`
 	// RestartRequired is set while the saved settings differ from the running ones.
 	RestartRequired bool `json:"restart_required"`
+	// CanDisableBuiltInLogin is set once a login has proven the running settings.
+	CanDisableBuiltInLogin bool `json:"can_disable_built_in_login"`
 }
 
 type oidcSettingsUpdate struct {
@@ -64,6 +75,8 @@ func (h configHandler) getOIDC(w http.ResponseWriter, r *http.Request) {
 		ClientSecretSet: saved.ClientSecret != "",
 		EnvOverrides:    h.cfg.OIDCEnvOverrides(),
 		RestartRequired: saved != h.cfg.Config.OIDCSettings(),
+
+		CanDisableBuiltInLogin: h.canDisableBuiltInLogin(r),
 	})
 }
 
@@ -74,34 +87,33 @@ func (h configHandler) updateOIDC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	saved, err := h.cfg.SavedOIDC()
-	if err != nil {
-		h.encoder.Error(w, err)
-		return
-	}
-
 	settings := domain.OIDCSettings{
 		Enabled:             data.Enabled,
 		Issuer:              strings.TrimSpace(data.Issuer),
-		ClientID:            strings.TrimSpace(data.ClientID),
-		ClientSecret:        strings.TrimSpace(data.ClientSecret),
+		ClientID:            data.ClientID,
+		ClientSecret:        data.ClientSecret,
 		RedirectURL:         strings.TrimSpace(data.RedirectURL),
 		DisableBuiltInLogin: data.DisableBuiltInLogin,
 		AutoRedirect:        data.AutoRedirect,
 		AllowedSubject:      strings.TrimSpace(data.AllowedSubject),
 		AllowedEmail:        strings.TrimSpace(data.AllowedEmail),
 	}
-	if settings.ClientSecret == "" {
-		settings.ClientSecret = saved.ClientSecret
-	}
-	settings = h.cfg.WithOIDCEnv(settings)
 
-	if err := h.validateOIDC(r, settings); err != nil {
-		h.encoder.StatusError(w, http.StatusBadRequest, err)
+	var invalid error
+	err := h.cfg.UpdateOIDC(func(saved domain.OIDCSettings) (domain.OIDCSettings, error) {
+		if strings.TrimSpace(settings.ClientSecret) == "" {
+			settings.ClientSecret = saved.ClientSecret
+		}
+		settings = h.cfg.WithOIDCEnv(settings)
+		invalid = h.validateOIDC(r, settings)
+
+		return settings, invalid
+	})
+	if invalid != nil {
+		h.encoder.StatusError(w, http.StatusBadRequest, invalid)
 		return
 	}
-
-	if err := h.cfg.SaveOIDC(settings); err != nil {
+	if err != nil {
 		h.encoder.Error(w, err)
 		return
 	}
@@ -118,6 +130,16 @@ func (h configHandler) validateOIDC(r *http.Request, settings domain.OIDCSetting
 		return err
 	}
 
+	if cfg.AuthCapabilities().Onboarding && !h.cfg.Config.AuthCapabilities().Onboarding {
+		count, err := h.userCounter.GetUserCount(r.Context())
+		if err != nil {
+			return errors.Wrap(err, "could not check for a local user")
+		}
+		if count == 0 {
+			return errors.New("without a local user, disabling OIDC would let anyone create the admin account: run autobrrctl create-user first")
+		}
+	}
+
 	if !settings.Enabled {
 		return nil
 	}
@@ -130,17 +152,28 @@ func (h configHandler) validateOIDC(r *http.Request, settings domain.OIDCSetting
 		return nil
 	}
 
-	running := h.cfg.Config.OIDCSettings()
-	if !settings.SameLogin(running) {
+	if !settings.SameLogin(h.cfg.Config.OIDCSettings()) {
 		return errors.New("built-in login must stay enabled until you have restarted autobrr and logged in with the new OIDC settings")
 	}
 
-	caller, ok := callerFromContext(r.Context())
-	if !running.DisableBuiltInLogin && (!ok || caller.Method != domain.AuthMethodOIDC) {
-		return errors.New("log in with OIDC before disabling built-in login")
+	if !h.canDisableBuiltInLogin(r) {
+		return errors.New("log in with OIDC again before disabling built-in login")
 	}
 
 	return nil
+}
+
+// canDisableBuiltInLogin reports whether OIDC login is known to work with the
+// running settings. Sessions outlive restarts, so only a login made since the
+// start, when those settings were loaded, counts.
+func (h configHandler) canDisableBuiltInLogin(r *http.Request) bool {
+	if h.cfg.Config.OIDCDisableBuiltInLogin {
+		return true
+	}
+
+	caller, ok := callerFromContext(r.Context())
+
+	return ok && caller.Method == domain.AuthMethodOIDC && caller.LoginAt > h.startedAt
 }
 
 func (h configHandler) testOIDC(w http.ResponseWriter, r *http.Request) {
@@ -152,7 +185,7 @@ func (h configHandler) testOIDC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.oidcService.TestIssuer(r.Context(), strings.TrimSpace(data.Issuer)); err != nil {
+	if err := h.issuerTester.TestIssuer(r.Context(), strings.TrimSpace(data.Issuer)); err != nil {
 		h.encoder.StatusError(w, http.StatusBadRequest, err)
 		return
 	}

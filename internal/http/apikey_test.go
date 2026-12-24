@@ -65,6 +65,7 @@ func (s *apikeyServiceStub) Update(_ context.Context, key *domain.APIKey) error 
 
 type oidcServiceStub struct {
 	oidcService
+	issuerTester
 }
 
 func (oidcServiceStub) IsEnabled() bool { return false }

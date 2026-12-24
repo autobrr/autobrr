@@ -75,7 +75,7 @@
     "autoRedirectHelp": "Пропускает страницу входа. Чтобы открыть её, перейдите на /login?autoRedirect=false.",
     "disableBuiltInLogin": "Отключить вход по паролю",
     "disableBuiltInLoginHelp": "Войти можно будет только через OpenID Connect.",
-    "disableBuiltInLoginLocked": "Чтобы разблокировать, один раз войдите через OpenID Connect: так ошибка в настройках не лишит вас доступа.",
+    "disableBuiltInLoginLocked": "Чтобы разблокировать, войдите через OpenID Connect после последнего перезапуска: так ошибка в настройках не лишит вас доступа.",
     "required": "Обязательно",
     "setByEnv": "Задано через {{name}}",
     "envTitle": "Переменные окружения:",

@@ -75,7 +75,7 @@
       "autoRedirectHelp": "Přeskočí přihlašovací stránku. Otevřete ji přes /login?autoRedirect=false.",
       "disableBuiltInLogin": "Zakázat přihlášení heslem",
       "disableBuiltInLoginHelp": "Přihlásit se lze jen přes OpenID Connect.",
-      "disableBuiltInLoginLocked": "Pro odemknutí se jednou přihlaste přes OpenID Connect, aby vám chybné nastavení neznemožnilo přístup.",
+      "disableBuiltInLoginLocked": "Pro odemknutí se po posledním restartu přihlaste přes OpenID Connect, aby vám chybné nastavení neznemožnilo přístup.",
       "required": "Povinné",
       "setByEnv": "Nastaveno pomocí {{name}}",
       "envTitle": "Proměnné prostředí:",

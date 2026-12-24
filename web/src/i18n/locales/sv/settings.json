@@ -75,7 +75,7 @@
     "autoRedirectHelp": "Hoppar över inloggningssidan. Öppna /login?autoRedirect=false för att nå den.",
     "disableBuiltInLogin": "Inaktivera lösenordsinloggning",
     "disableBuiltInLoginHelp": "Det går bara att logga in med OpenID Connect.",
-    "disableBuiltInLoginLocked": "Logga in med OpenID Connect en gång för att låsa upp detta, så att en felaktig inställning inte låser dig ute.",
+    "disableBuiltInLoginLocked": "Logga in med OpenID Connect efter den senaste omstarten för att låsa upp detta, så att en felaktig inställning inte låser dig ute.",
     "required": "Obligatoriskt",
     "setByEnv": "Anges av {{name}}",
     "envTitle": "Miljövariabler:",

@@ -75,7 +75,7 @@
     "autoRedirectHelp": "跳过登录页面。如需访问，请打开 /login?autoRedirect=false。",
     "disableBuiltInLogin": "禁用密码登录",
     "disableBuiltInLoginHelp": "只能使用 OpenID Connect 登录。",
-    "disableBuiltInLoginLocked": "请先使用 OpenID Connect 登录一次以解锁此项，避免错误的设置将你锁在外面。",
+    "disableBuiltInLoginLocked": "请在最近一次重启后使用 OpenID Connect 登录以解锁此项，避免错误的设置将你锁在外面。",
     "required": "必填",
     "setByEnv": "由 {{name}} 设置",
     "envTitle": "环境变量：",

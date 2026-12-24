@@ -360,7 +360,7 @@ The following environment variables can be used:
 
 #### OIDC settings in the web UI
 
-The OIDC settings can also be changed under Settings -> Account. They are saved to `config.toml` and apply after a restart. Settings provided by an environment variable take precedence, so the page shows them as locked. To avoid locking yourself out, password login can only be disabled there after logging in with OIDC.
+The OIDC settings can also be changed under Settings -> Account. They are saved to `config.toml` and apply after a restart. Settings provided by an environment variable take precedence, so the page shows them as locked. To avoid locking yourself out, password login can only be disabled there after logging in with OIDC since the last restart. Disabling OIDC requires a local user, which `autobrrctl create-user` can add.
 
 #### Automatic OIDC login
 
