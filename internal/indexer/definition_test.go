@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/autobrr/autobrr/internal/domain"
+	"github.com/autobrr/autobrr/pkg/newznab"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -185,5 +186,63 @@ func TestBundledDefinitionIRCAuth(t *testing.T) {
 		definition := s.definitions[identifier]
 		require.NotNil(t, definition.IRC, identifier)
 		assert.Nil(t, definition.IRC.Auth, identifier)
+	}
+}
+
+func TestCurupiraNumericMovieCategories(t *testing.T) {
+	t.Parallel()
+
+	var def *domain.IndexerDefinition
+	require.NoError(t, OpenAndDecodeDefinition("./definitions/curupira.yaml", &def))
+	def.Prepare()
+	def.SettingsMap = map[string]string{"apikey": "test-key"}
+
+	channel := def.IRC.ChannelsMap["#curupira-anuncios"]
+	require.NotNil(t, channel)
+	require.Len(t, channel.Parse.Lines, 1)
+
+	tests := []struct {
+		name         string
+		line         string
+		wantCategory string
+	}{
+		{
+			name:         "2050 maps to Movies/3D",
+			line:         "[2050] [Some.Movie.2024.3D.1080p.BluRay.H.264-GROUP] [2.50 GB] [01ABCDEFGH0123456789ABCDEF]",
+			wantCategory: newznab.CategoryMovies_3D.Name,
+		},
+		{
+			name:         "2060 maps to Movies/BluRay",
+			line:         "[2060] [Some.Movie.2024.1080p.BluRay.H.264-GROUP] [2.50 GB] [01ABCDEFGH0123456789ABCDEF]",
+			wantCategory: newznab.CategoryMovies_BluRay.Name,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rls := domain.NewRelease(domain.IndexerMinimal{
+				ID:         def.ID,
+				Name:       def.Name,
+				Identifier: def.Identifier,
+			})
+			rls.Protocol = domain.ReleaseProtocol(def.Protocol)
+
+			vars := map[string]string{}
+			parseLine := channel.Parse.Lines[0]
+			matched, err := parseLine.ParseLine(vars, tt.line, parseLine.Ignore)
+			require.NoError(t, err)
+			require.True(t, matched)
+
+			require.NoError(t, channel.Parse.Parse(def, vars, rls))
+			assert.Equal(t, tt.wantCategory, rls.Category)
+
+			filter := &domain.Filter{
+				Name:            tt.name,
+				MatchCategories: tt.wantCategory,
+			}
+			rejections, filterMatched := filter.CheckFilter(rls)
+			assert.Empty(t, rejections.String())
+			assert.True(t, filterMatched)
+		})
 	}
 }

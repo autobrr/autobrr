@@ -92,6 +92,8 @@ irc:
             "2045":
               category: "Movies/UHD"
             "2050":
+              category: "Movies/3D"
+            "2060":
               category: "Movies/BluRay"
             "3000":
               category: "Audio"
