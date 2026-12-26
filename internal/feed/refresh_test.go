@@ -26,6 +26,7 @@ func TestServiceRefreshEmitsOutcome(t *testing.T) {
 	}{
 		{name: "success", wantType: events.FeedRefreshSuccess},
 		{name: "error", err: errors.New("unexpected status code: 503"), wantType: events.FeedRefreshError, wantError: "could not fetch feed: unexpected status code: 503"},
+		{name: "error with api key", err: errors.New("get https://example.org/secret/api?apikey=secret: EOF"), wantType: events.FeedRefreshError, wantError: "could not fetch feed: get https://example.org: EOF"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -767,6 +768,39 @@ func TestNewHTTPClientTimeout(t *testing.T) {
 			require.NoError(t, err)
 
 			assert.Equal(t, tt.want, client.Timeout)
+		})
+	}
+}
+
+type secretFeedRepo struct {
+	feedRepo
+	feed domain.Feed
+}
+
+func (r secretFeedRepo) FindByID(context.Context, int) (*domain.Feed, error) {
+	return &r.feed, nil
+}
+
+func (r secretFeedRepo) FindOne(context.Context, domain.FindOneParams) (*domain.Feed, error) {
+	return &r.feed, nil
+}
+
+func TestService_ErrorsDoNotContainStoredAPIKey(t *testing.T) {
+	for _, feedType := range []domain.FeedType{domain.FeedTypeTorznab, domain.FeedTypeNewznab} {
+		t.Run(string(feedType), func(t *testing.T) {
+			feed := domain.Feed{ID: 1, Name: "feed", Type: string(feedType), URL: "http://127.0.0.1:1/api", ApiKey: "secret"}
+			s := &Service{log: zerolog.Nop(), repo: secretFeedRepo{feed: feed}}
+
+			_, err := s.FetchCapsByID(t.Context(), feed.ID)
+			assert.ErrorContains(t, err, "http://127.0.0.1:1")
+			assert.NotContains(t, err.Error(), "secret")
+
+			submitted := feed
+			submitted.ApiKey = domain.RedactedStr
+
+			err = s.Test(t.Context(), &submitted)
+			assert.ErrorContains(t, err, "http://127.0.0.1:1")
+			assert.NotContains(t, err.Error(), "secret")
 		})
 	}
 }

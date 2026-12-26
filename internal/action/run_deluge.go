@@ -119,7 +119,7 @@ func (s *Service) delugeV1(ctx context.Context, cfg *domain.Downloader, client *
 	// perform connection to Deluge server
 	err := client.Connect(ctx)
 	if err != nil {
-		return nil, errors.Wrap(err, "could not connect to client %s at %s", cfg.Name, cfg.Host)
+		return nil, errors.Wrap(err, "could not connect to client %s", cfg.Name)
 	}
 
 	defer client.Close()
@@ -230,7 +230,7 @@ func (s *Service) delugeV2(ctx context.Context, cfg *domain.Downloader, client *
 	// perform connection to Deluge server
 	err := client.Connect(ctx)
 	if err != nil {
-		return nil, errors.Wrap(err, "could not connect to client %s at %s", cfg.Name, cfg.Host)
+		return nil, errors.Wrap(err, "could not connect to client %s", cfg.Name)
 	}
 
 	defer client.Close()
