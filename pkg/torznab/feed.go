@@ -158,6 +158,10 @@ func (f *FeedItem) MapCategories(categories []Category) {
 }
 
 func (f *FeedItem) parseAttributes() {
+	// the factors are optional, and a missing one means normal traffic, not free
+	f.DownloadVolumeFactor = 1
+	f.UploadVolumeFactor = 1
+
 	hasDownloadVolumeFactor := false
 
 	for _, attr := range f.Attributes {
@@ -247,8 +251,8 @@ func (f *FeedItem) parseAttributes() {
 		}
 	}
 
-	if !hasDownloadVolumeFactor && !f.Freeleech {
-		f.DownloadVolumeFactor = 1
+	if f.Freeleech && !hasDownloadVolumeFactor {
+		f.DownloadVolumeFactor = 0
 	}
 
 	if f.Leechers == 0 && f.Peers > 0 && f.Seeders > 0 {
