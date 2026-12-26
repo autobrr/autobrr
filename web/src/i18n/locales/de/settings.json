@@ -554,6 +554,8 @@
       "createdTitle": "API-Schlüssel erstellt",
       "createdDescription": "Kopiere den Schlüssel jetzt. Gespeichert wird nur sein Hash, er wird also nicht noch einmal angezeigt.",
       "done": "Fertig",
+      "closeConfirmTitle": "Ohne den Schlüssel schließen?",
+      "closeConfirmText": "Der API-Schlüssel bleibt nach dem Schließen bestehen, kann aber nicht noch einmal angezeigt werden. Ohne Kopie brauchst du einen neuen.",
       "deleted": "API-Schlüssel {{name}} wurde gelöscht",
       "name": "Name",
       "key": "Schlüssel",

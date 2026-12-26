@@ -555,6 +555,8 @@
       "createdTitle": "API-nyckeln har skapats",
       "createdDescription": "Kopiera nyckeln nu. Endast dess hashvärde sparas, så nyckeln visas bara den här gången.",
       "done": "Klar",
+      "closeConfirmTitle": "Stänga utan nyckeln?",
+      "closeConfirmText": "API-nyckeln finns kvar efter stängning men kan inte visas igen. Utan en kopia måste du skapa en ny.",
       "deleted": "API-nyckeln {{name}} har tagits bort",
       "name": "Namn",
       "key": "Nyckel",

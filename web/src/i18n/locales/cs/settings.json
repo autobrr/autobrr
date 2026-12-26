@@ -554,6 +554,8 @@
       "createdTitle": "API klíč byl vytvořen",
       "createdDescription": "Zkopírujte si klíč hned teď. Uloží se jen jeho hash, takže už ho znovu neuvidíte.",
       "done": "Hotovo",
+      "closeConfirmTitle": "Zavřít bez klíče?",
+      "closeConfirmText": "API klíč bude po zavření dál existovat, ale už ho nepůjde znovu zobrazit. Bez kopie budete muset vytvořit nový.",
       "deleted": "API klíč {{name}} byl odstraněn",
       "name": "Jméno",
       "key": "Klíč",

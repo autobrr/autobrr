@@ -554,6 +554,8 @@
     "createdTitle": "API-nøkkel opprettet",
     "createdDescription": "Kopier nøkkelen nå. Bare hashen lagres, så den vises ikke igjen.",
     "done": "Ferdig",
+    "closeConfirmTitle": "Lukke uten nøkkelen?",
+    "closeConfirmText": "API-nøkkelen finnes fortsatt etter lukking, men kan ikke vises igjen. Uten en kopi må du opprette en ny.",
     "deleted": "API-nøkkelen {{name}} ble slettet",
     "name": "Navn",
     "key": "Nøkkel",

@@ -555,6 +555,8 @@
     "createdTitle": "API key created",
     "createdDescription": "Copy this key now. Only its hash is stored, so it will not be shown again.",
     "done": "Done",
+    "closeConfirmTitle": "Close without the key?",
+    "closeConfirmText": "The API key still exists after closing, but it cannot be shown again. Without a copy, you will need to create a new one.",
     "deleted": "API key {{name}} was deleted",
     "name": "Name",
     "key": "Key",
