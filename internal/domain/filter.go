@@ -425,6 +425,7 @@ func (f *Filter) Sanitize() error {
 	f.MatchUploaders = sanitize.FilterString(f.MatchUploaders)
 	f.ExceptUploaders = sanitize.FilterString(f.ExceptUploaders)
 
+	f.Tags = sanitize.FilterString(f.Tags)
 	f.TagsAny = sanitize.FilterString(f.TagsAny)
 	f.ExceptTags = sanitize.FilterString(f.ExceptTags)
 
