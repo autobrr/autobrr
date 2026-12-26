@@ -154,7 +154,7 @@ func (c *rpcClient) newRequest(ctx context.Context, req any) (*http.Request, err
 
 	request, err := http.NewRequestWithContext(ctx, "POST", c.endpoint, bytes.NewReader(body))
 	if err != nil {
-		return nil, errors.Wrap(sharedhttp.RedactError(err), "error creating request")
+		return nil, errors.Wrap(err, "error creating request")
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
@@ -179,7 +179,7 @@ func (c *rpcClient) doCall(ctx context.Context, request RPCRequest) (*RPCRespons
 
 	httpResponse, err := c.httpClient.Do(httpRequest)
 	if err != nil {
-		return nil, errors.Wrap(sharedhttp.RedactError(err), "error during rpc http request")
+		return nil, errors.Wrap(err, "error during rpc http request")
 	}
 
 	defer sharedhttp.DrainAndClose(httpResponse)
@@ -196,13 +196,13 @@ func (c *rpcClient) doCall(ctx context.Context, request RPCRequest) (*RPCRespons
 			// thing that tells the caller why the call failed
 			return nil, &HTTPError{
 				Code: httpResponse.StatusCode,
-				err:  errors.Wrap(err, "rpc call %v() on %v status code: %v. Could not decode body to rpc response", request.Method, sharedhttp.RedactURL(c.endpoint), httpResponse.StatusCode),
+				err:  errors.Wrap(err, "rpc call %v() on %v status code: %v. Could not decode body to rpc response", request.Method, httpRequest.URL.String(), httpResponse.StatusCode),
 			}
 		}
 	}
 
 	if rpcResponse == nil {
-		return nil, errors.New("rpc call %v() on %v status code: %v. rpc response missing", request.Method, sharedhttp.RedactURL(c.endpoint), httpResponse.StatusCode)
+		return nil, errors.New("rpc call %v() on %v status code: %v. rpc response missing", request.Method, httpRequest.URL.String(), httpResponse.StatusCode)
 	}
 
 	return rpcResponse, nil

@@ -19,7 +19,7 @@ import (
 func (c *Client) get(ctx context.Context, endpoint string) (int, []byte, error) {
 	u, err := url.Parse(c.config.Hostname)
 	if err != nil {
-		return 0, nil, errors.Wrap(sharedhttp.RedactError(err), "could not parse url")
+		return 0, nil, errors.Wrap(err, "could not parse url: %s", c.config.Hostname)
 	}
 
 	u.Path = path.Join(u.Path, "/api/v1/", endpoint)
@@ -58,7 +58,7 @@ func (c *Client) get(ctx context.Context, endpoint string) (int, []byte, error) 
 func (c *Client) getJSON(ctx context.Context, endpoint string, params url.Values, data any) error {
 	u, err := url.Parse(c.config.Hostname)
 	if err != nil {
-		return errors.Wrap(sharedhttp.RedactError(err), "could not parse url")
+		return errors.Wrap(err, "could not parse url: %s", c.config.Hostname)
 	}
 
 	u.Path = path.Join(u.Path, "/api/v1/", endpoint)
@@ -98,7 +98,7 @@ func (c *Client) getJSON(ctx context.Context, endpoint string, params url.Values
 func (c *Client) post(ctx context.Context, endpoint string, data any) (*http.Response, error) {
 	u, err := url.Parse(c.config.Hostname)
 	if err != nil {
-		return nil, errors.Wrap(sharedhttp.RedactError(err), "could not parse url")
+		return nil, errors.Wrap(err, "could not parse url: %s", c.config.Hostname)
 	}
 
 	u.Path = path.Join(u.Path, "/api/v1/", endpoint)
@@ -141,7 +141,7 @@ func (c *Client) post(ctx context.Context, endpoint string, data any) (*http.Res
 func (c *Client) postBody(ctx context.Context, endpoint string, data any) (int, []byte, error) {
 	u, err := url.Parse(c.config.Hostname)
 	if err != nil {
-		return 0, nil, errors.Wrap(sharedhttp.RedactError(err), "could not parse url")
+		return 0, nil, errors.Wrap(err, "could not parse url: %s", c.config.Hostname)
 	}
 
 	u.Path = path.Join(u.Path, "/api/v1/", endpoint)

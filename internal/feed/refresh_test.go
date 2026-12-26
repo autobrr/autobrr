@@ -26,6 +26,7 @@ func TestServiceRefreshEmitsOutcome(t *testing.T) {
 	}{
 		{name: "success", wantType: events.FeedRefreshSuccess},
 		{name: "error", err: errors.New("unexpected status code: 503"), wantType: events.FeedRefreshError, wantError: "could not fetch feed: unexpected status code: 503"},
+		{name: "error with api key", err: errors.New("get https://example.org/secret/api?apikey=secret: EOF"), wantType: events.FeedRefreshError, wantError: "could not fetch feed: get https://example.org: EOF"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

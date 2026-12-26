@@ -80,7 +80,7 @@ func (s *DownloadService) releaseLogger(r *domain.Release) *zerolog.Logger {
 
 func (s *DownloadService) DownloadRelease(ctx context.Context, rls *domain.Release) error {
 	if rls.HasMagnetUri() {
-		return errors.New("downloading magnet links is not supported")
+		return errors.New("downloading magnet links is not supported: %s", rls.MagnetURI)
 	} else if rls.Protocol != domain.ReleaseProtocolTorrent {
 		return errors.New("could not download file: protocol %s is not supported", rls.Protocol)
 	}
@@ -130,7 +130,7 @@ func (s *DownloadService) downloadTorrentFile(ctx context.Context, indexer *doma
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.DownloadURL, nil)
 	if err != nil {
-		return errors.Wrap(sharedhttp.RedactError(err), "error downloading file")
+		return errors.Wrap(err, "error downloading file")
 	}
 
 	userAgent := "autobrr"
@@ -194,8 +194,6 @@ func retryableRequest(httpClient *http.Client, req *http.Request, r *domain.Rele
 		// Get the data
 		resp, err := httpClient.Do(req)
 		if err != nil {
-			err = sharedhttp.RedactError(err)
-
 			if _, ok := errors.AsType[*net.OpError](err); ok {
 				return retry.Unrecoverable(errors.Wrap(err, "issue from proxy"))
 			}
@@ -220,19 +218,19 @@ func retryableRequest(httpClient *http.Client, req *http.Request, r *domain.Rele
 		//	return retry.Unrecoverable(errors.New("redirect encountered for torrent (%s) file (%s) - status code: %d - check indexer keys for %s", r.TorrentName, r.DownloadURL, resp.StatusCode, r.Indexer.Name))
 
 		case http.StatusUnauthorized, http.StatusForbidden:
-			return retry.Unrecoverable(errors.New("unrecoverable error downloading torrent (%s) file (%s) - status code: %d - check indexer keys for %s", r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), resp.StatusCode, r.Indexer.Name))
+			return retry.Unrecoverable(errors.New("unrecoverable error downloading torrent (%s) file (%s) - status code: %d - check indexer keys for %s", r.TorrentName, r.DownloadURL, resp.StatusCode, r.Indexer.Name))
 
 		case http.StatusMethodNotAllowed:
-			return retry.Unrecoverable(errors.New("unrecoverable error downloading torrent (%s) file (%s) from '%s' - status code: %d. Check if the request method is correct", r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), r.Indexer.Name, resp.StatusCode))
+			return retry.Unrecoverable(errors.New("unrecoverable error downloading torrent (%s) file (%s) from '%s' - status code: %d. Check if the request method is correct", r.TorrentName, r.DownloadURL, r.Indexer.Name, resp.StatusCode))
 
 		case http.StatusNotFound:
 			return errors.New("torrent %s not found on %s (%d) - retrying", r.TorrentName, r.Indexer.Name, resp.StatusCode)
 
 		case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-			return errors.New("server error (%d) encountered while downloading torrent (%s) file (%s) from '%s' - retrying", resp.StatusCode, r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), r.Indexer.Name)
+			return errors.New("server error (%d) encountered while downloading torrent (%s) file (%s) from '%s' - retrying", resp.StatusCode, r.TorrentName, r.DownloadURL, r.Indexer.Name)
 
 		case http.StatusInternalServerError:
-			return errors.New("server error (%d) encountered while downloading torrent (%s) file (%s) - check indexer keys for %s", resp.StatusCode, r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), r.Indexer.Name)
+			return errors.New("server error (%d) encountered while downloading torrent (%s) file (%s) - check indexer keys for %s", resp.StatusCode, r.TorrentName, r.DownloadURL, r.Indexer.Name)
 
 		case http.StatusTooManyRequests:
 			// check Retry-After header if it contains seconds to wait for the next retry
@@ -240,7 +238,7 @@ func retryableRequest(httpClient *http.Client, req *http.Request, r *domain.Rele
 			if after == "" {
 				delay := 3
 				return &RetriableError{
-					Err:        errors.New("rate-limit reached (%d) while downloading torrent (%s) file (%s) indexer (%s), retrying in %d seconds...", resp.StatusCode, r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), r.Indexer.Name, delay),
+					Err:        errors.New("rate-limit reached (%d) while downloading torrent (%s) file (%s) indexer (%s), retrying in %d seconds...", resp.StatusCode, r.TorrentName, r.DownloadURL, r.Indexer.Name, delay),
 					RetryAfter: time.Duration(delay) * time.Second,
 				}
 			}
@@ -248,13 +246,13 @@ func retryableRequest(httpClient *http.Client, req *http.Request, r *domain.Rele
 			if retryAfter, e := strconv.ParseInt(after, 10, 32); e == nil {
 				// the server returns 0 to inform that the operation cannot be retried
 				if retryAfter <= 0 {
-					return retry.Unrecoverable(errors.New("rate-limit reached (%d) while downloading torrent (%s) file (%s) indexer (%s)", resp.StatusCode, r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), r.Indexer.Name))
+					return retry.Unrecoverable(errors.New("rate-limit reached (%d) while downloading torrent (%s) file (%s) indexer (%s)", resp.StatusCode, r.TorrentName, r.DownloadURL, r.Indexer.Name))
 				}
 				if retryAfter > 7200 {
-					return retry.Unrecoverable(errors.New("rate-limit reached (%d) while downloading torrent (%s) file (%s) indexer (%s) retry-after %d seconds is higher than allowed limit of 2h, aborting", resp.StatusCode, r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), r.Indexer.Name, retryAfter))
+					return retry.Unrecoverable(errors.New("rate-limit reached (%d) while downloading torrent (%s) file (%s) indexer (%s) retry-after %d seconds is higher than allowed limit of 2h, aborting", resp.StatusCode, r.TorrentName, r.DownloadURL, r.Indexer.Name, retryAfter))
 				}
 
-				rateLimitErr := errors.New("rate-limit reached (%d) while downloading torrent (%s) file (%s) indexer (%s), retrying in %d seconds", resp.StatusCode, r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), r.Indexer.Name, retryAfter)
+				rateLimitErr := errors.New("rate-limit reached (%d) while downloading torrent (%s) file (%s) indexer (%s), retrying in %d seconds", resp.StatusCode, r.TorrentName, r.DownloadURL, r.Indexer.Name, retryAfter)
 
 				return &RetriableError{
 					Err:        rateLimitErr,
@@ -357,7 +355,7 @@ func (s *DownloadService) ResolveMagnetURI(ctx context.Context, r *domain.Releas
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.MagnetURI, nil)
 	if err != nil {
-		return errors.Wrap(sharedhttp.RedactError(err), "could not build request to resolve magnet uri")
+		return errors.Wrap(err, "could not build request to resolve magnet uri")
 	}
 
 	//req.Header.Set("Content-Type", "application/json")
@@ -365,7 +363,7 @@ func (s *DownloadService) ResolveMagnetURI(ctx context.Context, r *domain.Releas
 
 	res, err := httpClient.Do(req)
 	if err != nil {
-		return errors.Wrap(sharedhttp.RedactError(err), "could not make request to resolve magnet uri")
+		return errors.Wrap(err, "could not make request to resolve magnet uri")
 	}
 
 	defer sharedhttp.DrainAndClose(res)

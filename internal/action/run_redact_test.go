@@ -12,6 +12,7 @@ import (
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/internal/downloader"
+	"github.com/autobrr/autobrr/pkg/errors"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
@@ -29,9 +30,15 @@ func (r redactDownloaderRepo) Store(context.Context, *domain.Downloader) error  
 func (r redactDownloaderRepo) Update(context.Context, *domain.Downloader) error { return nil }
 func (r redactDownloaderRepo) Delete(context.Context, int32) error              { return nil }
 
-type redactDownloadService struct{}
+type redactDownloadService struct {
+	err error
+}
 
-func (redactDownloadService) DownloadRelease(_ context.Context, r *domain.Release) error {
+func (s redactDownloadService) DownloadRelease(_ context.Context, r *domain.Release) error {
+	if s.err != nil {
+		return s.err
+	}
+
 	r.TorrentDataRawBytes = []byte("d4:infod4:name1:aee")
 	return nil
 }
@@ -100,5 +107,25 @@ func TestService_RunAction_ErrorsDoNotContainMagnet(t *testing.T) {
 
 	_, err := service.RunAction(t.Context(), &domain.Action{Name: "action", Type: domain.ActionTypeQbittorrent, ClientID: 1}, release)
 	assert.ErrorContains(t, err, "magnet:")
+	assert.NotContains(t, err.Error(), "secret")
+}
+
+func TestService_RunAction_WebhookErrorDoesNotContainSecrets(t *testing.T) {
+	service := &Service{log: zerolog.Nop(), rlsDownloadSvc: redactDownloadService{}, httpClient: http.DefaultClient}
+
+	_, err := service.RunAction(t.Context(), &domain.Action{Type: domain.ActionTypeWebhook, WebhookHost: "http://127.0.0.1:1/hook/secret?token=secret"}, &domain.Release{})
+	assert.ErrorContains(t, err, "http://127.0.0.1:1")
+	assert.NotContains(t, err.Error(), "secret")
+}
+
+func TestService_RunAction_DownloadErrorDoesNotContainSecrets(t *testing.T) {
+	downloadURL := "https://example.org/download/secret/Some Name.torrent?passkey=secret"
+	service := &Service{
+		log:            zerolog.Nop(),
+		rlsDownloadSvc: redactDownloadService{err: errors.New("unrecoverable error downloading file (%s) - status code: 401", downloadURL)},
+	}
+
+	_, err := service.RunAction(t.Context(), &domain.Action{Type: domain.ActionTypeWatchFolder}, &domain.Release{TorrentName: "release", DownloadURL: downloadURL})
+	assert.ErrorContains(t, err, "file (https://example.org) - status code: 401")
 	assert.NotContains(t, err.Error(), "secret")
 }

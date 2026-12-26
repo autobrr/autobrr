@@ -50,18 +50,6 @@ func TestBuildEndpoint(t *testing.T) {
 	}
 }
 
-func TestBuildEndpoint_ErrorsDoNotContainSecrets(t *testing.T) {
-	for _, host := range []string{
-		"http://user:secret@localhost:bad/secret",
-		"ftp://user:secret@localhost:6800/secret",
-		"http:///secret",
-	} {
-		_, err := BuildEndpoint(host)
-		assert.ErrorContains(t, err, "aria2: ")
-		assert.NotContains(t, err.Error(), "secret")
-	}
-}
-
 type rpcCall struct {
 	Method string `json:"method"`
 	Params []any  `json:"params"`

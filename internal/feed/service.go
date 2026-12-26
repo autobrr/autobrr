@@ -12,6 +12,7 @@ import (
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/internal/events"
 	"github.com/autobrr/autobrr/pkg/errors"
+	"github.com/autobrr/autobrr/pkg/sharedhttp"
 
 	"github.com/robfig/cron/v3"
 	"github.com/rs/zerolog"
@@ -544,7 +545,7 @@ func (s *Service) scheduleJob(job *refreshJob) error {
 
 // refresh runs the job and emits its outcome for notifications.
 func (s *Service) refresh(ctx context.Context, job *refreshJob) error {
-	err := job.Run(ctx)
+	err := sharedhttp.RedactError(job.Run(ctx), job.feed.URL)
 
 	event := events.FeedRefreshEvent{Type: events.FeedRefreshSuccess, Feed: job.feed}
 	if err != nil {

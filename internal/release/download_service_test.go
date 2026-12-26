@@ -148,35 +148,3 @@ func TestDownloadService_ResolveMagnetURI_Proxy(t *testing.T) {
 		})
 	}
 }
-
-func TestRetryableRequest_ErrorsDoNotContainSecrets(t *testing.T) {
-	const path = "/download/secret/file.torrent?passkey=secret"
-
-	request := func(t *testing.T, baseURL string) error {
-		t.Helper()
-
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, baseURL+path, nil)
-		assert.NoError(t, err)
-
-		return retryableRequest(http.DefaultClient, req, &domain.Release{TorrentName: "Some.Release", DownloadURL: baseURL + path})()
-	}
-
-	t.Run("connection error", func(t *testing.T) {
-		err := request(t, "http://127.0.0.1:1")
-		assert.ErrorContains(t, err, "127.0.0.1:1")
-		assert.NotContains(t, err.Error(), "secret")
-	})
-
-	for _, status := range []int{401, 403, 404, 405, 429, 500, 502, 503, 504} {
-		t.Run(http.StatusText(status), func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.WriteHeader(status)
-			}))
-			defer srv.Close()
-
-			err := request(t, srv.URL)
-			assert.Error(t, err)
-			assert.NotContains(t, err.Error(), "secret")
-		})
-	}
-}

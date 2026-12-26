@@ -433,7 +433,7 @@ func (s *Service) initInstance(cfg *domain.Downloader) (*Instance, error) {
 
 		transmissionURL, err := url.Parse(clientHost)
 		if err != nil {
-			return nil, errors.Wrap(sharedhttp.RedactError(err), "could not parse transmission url")
+			return nil, errors.Wrap(err, "could not parse transmission url")
 		}
 
 		clientCfg := &transmission.Config{

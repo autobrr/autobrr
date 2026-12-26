@@ -95,7 +95,7 @@ func BuildEndpoint(host string) (string, error) {
 
 	u, err := url.Parse(host)
 	if err != nil {
-		return "", errors.Wrap(sharedhttp.RedactError(err), "aria2: could not parse host url")
+		return "", errors.Wrap(err, "aria2: could not parse host url: %s", host)
 	}
 
 	switch u.Scheme {
@@ -105,17 +105,17 @@ func BuildEndpoint(host string) (string, error) {
 		u.Scheme = "https"
 	case "http", "https":
 	default:
-		return "", errors.New("aria2: unsupported scheme %s in host url", u.Scheme)
+		return "", errors.New("aria2: unsupported scheme %s in host url: %s", u.Scheme, host)
 	}
 
 	if u.Host == "" {
-		return "", errors.New("aria2: missing host in url")
+		return "", errors.New("aria2: missing host in url: %s", host)
 	}
 
 	if !strings.HasSuffix(strings.TrimSuffix(u.Path, "/"), "/jsonrpc") {
 		path, err := url.JoinPath(u.Path, "/jsonrpc")
 		if err != nil {
-			return "", errors.Wrap(sharedhttp.RedactError(err), "aria2: could not build endpoint path")
+			return "", errors.Wrap(err, "aria2: could not build endpoint path: %s", host)
 		}
 		u.Path = path
 	}

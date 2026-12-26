@@ -60,7 +60,7 @@ func (s *Service) runQbittorrent(ctx context.Context, action *domain.Action, rel
 
 	if release.HasMagnetUri() {
 		if _, err = client.AddTorrentFromUrlCtx(ctx, release.MagnetURI, options); err != nil {
-			return nil, errors.Wrap(err, "could not add torrent %s to client: %s", release.TorrentName, cfg.Name)
+			return nil, errors.Wrap(err, "could not add torrent %s to client: %s", release.MagnetURI, cfg.Name)
 		}
 
 		l.Info().Str("client", cfg.Name).Msg("release successfully added to client")

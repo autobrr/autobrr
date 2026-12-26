@@ -945,7 +945,7 @@ func (r *Release) DownloadTorrentFileCtx(ctx context.Context) error {
 
 func (r *Release) downloadTorrentFile(ctx context.Context) error {
 	if r.HasMagnetUri() {
-		return errors.New("downloading magnet links is not supported")
+		return errors.New("downloading magnet links is not supported: %s", r.MagnetURI)
 	} else if r.Protocol != ReleaseProtocolTorrent {
 		return errors.New("could not download file: protocol %s is not supported", r.Protocol)
 	}
@@ -959,7 +959,7 @@ func (r *Release) downloadTorrentFile(ctx context.Context) error {
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.DownloadURL, nil)
 	if err != nil {
-		return errors.Wrap(sharedhttp.RedactError(err), "error downloading file")
+		return errors.Wrap(err, "error downloading file")
 	}
 
 	req.Header.Set("User-Agent", "autobrr")
@@ -985,7 +985,7 @@ func (r *Release) downloadTorrentFile(ctx context.Context) error {
 		// Get the data
 		resp, err := client.Do(req)
 		if err != nil {
-			return errors.Wrap(sharedhttp.RedactError(err), "error downloading file")
+			return errors.Wrap(err, "error downloading file")
 		}
 		defer sharedhttp.DrainAndClose(resp)
 
@@ -998,18 +998,18 @@ func (r *Release) downloadTorrentFile(ctx context.Context) error {
 		//	return retry.Unrecoverable(errors.New("redirect encountered for torrent (%s) file (%s) - status code: %d - check indexer keys for %s", r.TorrentName, r.DownloadURL, resp.StatusCode, r.Indexer.Name))
 
 		case http.StatusUnauthorized, http.StatusForbidden:
-			return retry.Unrecoverable(errors.New("unrecoverable error downloading torrent (%s) file (%s) - status code: %d - check indexer keys for %s", r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), resp.StatusCode, r.Indexer.Name))
+			return retry.Unrecoverable(errors.New("unrecoverable error downloading torrent (%s) file (%s) - status code: %d - check indexer keys for %s", r.TorrentName, r.DownloadURL, resp.StatusCode, r.Indexer.Name))
 
 		case http.StatusMethodNotAllowed:
-			return retry.Unrecoverable(errors.New("unrecoverable error downloading torrent (%s) file (%s) from '%s' - status code: %d. Check if the request method is correct", r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), r.Indexer.Name, resp.StatusCode))
+			return retry.Unrecoverable(errors.New("unrecoverable error downloading torrent (%s) file (%s) from '%s' - status code: %d. Check if the request method is correct", r.TorrentName, r.DownloadURL, r.Indexer.Name, resp.StatusCode))
 		case http.StatusNotFound:
 			return errors.New("torrent %s not found on %s (%d) - retrying", r.TorrentName, r.Indexer.Name, resp.StatusCode)
 
 		case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-			return errors.New("server error (%d) encountered while downloading torrent (%s) file (%s) from '%s' - retrying", resp.StatusCode, r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), r.Indexer.Name)
+			return errors.New("server error (%d) encountered while downloading torrent (%s) file (%s) from '%s' - retrying", resp.StatusCode, r.TorrentName, r.DownloadURL, r.Indexer.Name)
 
 		case http.StatusInternalServerError:
-			return errors.New("server error (%d) encountered while downloading torrent (%s) file (%s) - check indexer keys for %s", resp.StatusCode, r.TorrentName, sharedhttp.RedactURL(r.DownloadURL), r.Indexer.Name)
+			return errors.New("server error (%d) encountered while downloading torrent (%s) file (%s) - check indexer keys for %s", resp.StatusCode, r.TorrentName, r.DownloadURL, r.Indexer.Name)
 
 		default:
 			return retry.Unrecoverable(errors.New("unexpected status code %d: check indexer keys for %s", resp.StatusCode, r.Indexer.Name))
