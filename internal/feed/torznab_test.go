@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"encoding/xml"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -170,6 +171,42 @@ func TestTorznabSource_toRelease_metadata(t *testing.T) {
 	assert.Equal(t, 54321, rls.MetaTMDB, "tmdb id")
 	assert.Equal(t, pubDate, rls.PublishDate, "publish date")
 }
+
+func TestTorznabSource_toRelease_freeleech(t *testing.T) {
+	tests := []struct {
+		name          string
+		attrs         string
+		wantFreeleech bool
+		wantPercent   int
+		wantBonus     []string
+	}{
+		{name: "factor missing"},
+		{name: "factor empty", attrs: `<attr name="downloadvolumefactor" value=""/>`},
+		{name: "factor 1", attrs: `<attr name="downloadvolumefactor" value="1"/>`},
+		{name: "factor 0.5", attrs: `<attr name="downloadvolumefactor" value="0.5"/>`, wantPercent: 50, wantBonus: []string{"Freeleech50"}},
+		{name: "factor 0", attrs: `<attr name="downloadvolumefactor" value="0"/>`, wantFreeleech: true, wantPercent: 100, wantBonus: []string{"Freeleech", "Freeleech100"}},
+		{name: "factor missing with freeleech tag", attrs: `<attr name="tag" value="freeleech"/>`, wantFreeleech: true, wantPercent: 100, wantBonus: []string{"Freeleech", "Freeleech100"}},
+		{name: "factor wins over freeleech tag", attrs: `<attr name="tag" value="freeleech"/><attr name="downloadvolumefactor" value="1"/>`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var item torznab.FeedItem
+			require.NoError(t, xml.Unmarshal([]byte(`<item><title>Some.Release.2026.1080p</title>`+tt.attrs+`</item>`), &item))
+
+			s := &torznabSource{feed: &domain.Feed{}}
+			rls := s.toRelease(&item)
+
+			assert.Equal(t, tt.wantFreeleech, rls.Freeleech)
+			assert.Equal(t, tt.wantPercent, rls.FreeleechPercent)
+			assert.ElementsMatch(t, tt.wantBonus, rls.Bonus)
+
+			_, matched := (&domain.Filter{Freeleech: true}).CheckFilter(rls)
+			assert.Equal(t, tt.wantFreeleech, matched)
+		})
+	}
+}
+
 func TestNativeTorznabSignedEnclosure(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/openApi/torznab/api", r.URL.Path)
