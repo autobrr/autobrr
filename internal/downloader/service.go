@@ -335,23 +335,21 @@ func (s *Service) initInstance(cfg *domain.Downloader) (*Instance, error) {
 
 	case domain.DownloaderTypeDelugeV1:
 		clientCfg := deluge.Settings{
-			Hostname:             cfg.Host,
-			Port:                 uint(cfg.Port),
-			Login:                cfg.Username,
-			Password:             cfg.Password,
-			DebugServerResponses: true,
-			ReadWriteTimeout:     time.Second * 60,
+			Hostname:         cfg.Host,
+			Port:             uint(cfg.Port),
+			Login:            cfg.Username,
+			Password:         cfg.Password,
+			ReadWriteTimeout: time.Second * 60,
 		}
 		instance.client = deluge.NewV1(clientCfg)
 
 	case domain.DownloaderTypeDelugeV2:
 		clientCfg := deluge.Settings{
-			Hostname:             cfg.Host,
-			Port:                 uint(cfg.Port),
-			Login:                cfg.Username,
-			Password:             cfg.Password,
-			DebugServerResponses: true,
-			ReadWriteTimeout:     time.Second * 60,
+			Hostname:         cfg.Host,
+			Port:             uint(cfg.Port),
+			Login:            cfg.Username,
+			Password:         cfg.Password,
+			ReadWriteTimeout: time.Second * 60,
 		}
 		instance.client = deluge.NewV2(clientCfg)
 
@@ -555,6 +553,16 @@ func (s *Service) initInstance(cfg *domain.Downloader) (*Instance, error) {
 func (s *Service) GetInstance(ctx context.Context, clientId int32) (*Instance, error) {
 	cachedClient, ok := s.instances.Get(clientId)
 	if ok {
+		cfg := cachedClient.Config()
+
+		switch cfg.Type {
+		case domain.DownloaderTypeDelugeV1, domain.DownloaderTypeDelugeV2:
+			// A Deluge client holds a single connection without locking, so overlapping
+			// pushes on a shared one close each other's connection. Only reuse the config.
+			// https://github.com/autobrr/autobrr/issues/2929
+			return s.initInstance(cfg)
+		}
+
 		return cachedClient, nil
 	}
 
