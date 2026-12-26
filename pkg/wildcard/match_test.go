@@ -132,6 +132,56 @@ func TestMatch(t *testing.T) {
 			matched: true,
 		},
 		{
+			pattern: "Hustruer?Ti??r?Etter*",
+			text:    "Hustruer.Ti.År.Etter.576p.WEB-DL.AAC.2.0.H.264-Anthelia",
+			matched: true,
+		},
+		{
+			pattern: "Bj?rk*",
+			text:    "Björk - Homogenic",
+			matched: true,
+		},
+		{
+			pattern: "Bj?rk*",
+			text:    "Bjrk - Homogenic",
+			matched: false,
+		},
+		{
+			pattern: "Don?t?Look*",
+			text:    "Don’t Look Up",
+			matched: true,
+		},
+		{
+			pattern: "?",
+			text:    "é",
+			matched: true,
+		},
+		{
+			pattern: "??",
+			text:    "é",
+			matched: false,
+		},
+		{
+			pattern: "Beyonc?*",
+			text:    "Beyonce",
+			matched: true,
+		},
+		{
+			pattern: "Beyonc?*",
+			text:    "Beyoncé",
+			matched: true,
+		},
+		{
+			pattern: "Beyonc?*",
+			text:    "Beyonc",
+			matched: false,
+		},
+		{
+			pattern: "Beyonc??*",
+			text:    "Beyoncé",
+			matched: false,
+		},
+		{
 			pattern: "Lee*",
 			text:    "Let Go",
 			matched: false,
