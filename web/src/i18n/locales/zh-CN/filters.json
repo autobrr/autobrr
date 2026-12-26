@@ -466,7 +466,7 @@
       "httpMethodDefault": "选择 HTTP 方法",
       "httpMethodTooltip": "选择此 Webhook 使用的 HTTP 方法，默认是 POST。",
       "headers": "HTTP 请求头",
-      "headersPlaceholder": "HEADER=custom1,HEADER2=custom2",
+      "headersPlaceholder": "HEADER=custom1;HEADER2=custom2",
       "expectedStatus": "期望 HTTP 状态码"
     },
     "retry": {

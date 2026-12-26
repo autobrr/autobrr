@@ -331,6 +331,71 @@ func TestService_TestExternal_Webhook(t *testing.T) {
 	})
 }
 
+func TestService_TestExternal_WebhookHeaders(t *testing.T) {
+	var got http.Header
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header
+	}))
+	defer srv.Close()
+
+	svc := &Service{log: zerolog.Nop(), httpClient: srv.Client()}
+
+	tests := []struct {
+		name    string
+		headers string
+		want    map[string]string
+	}{
+		{
+			name:    "single header",
+			headers: "Authorization=Bearer token",
+			want:    map[string]string{"Authorization": "Bearer token"},
+		},
+		{
+			name:    "value containing equals signs",
+			headers: "Authorization=Basic dXNlcjpwYXNzd29yZA==",
+			want:    map[string]string{"Authorization": "Basic dXNlcjpwYXNzd29yZA=="},
+		},
+		{
+			name:    "multiple headers",
+			headers: "X-One=1;X-Two=a=b",
+			want:    map[string]string{"X-One": "1", "X-Two": "a=b"},
+		},
+		{
+			name:    "space after separator",
+			headers: "X-One=1; X-Two=2",
+			want:    map[string]string{"X-One": "1", "X-Two": "2"},
+		},
+		{
+			name:    "entry without a value is skipped",
+			headers: "X-One;X-Two=2;",
+			want:    map[string]string{"X-One": "", "X-Two": "2"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got = nil
+
+			result, err := svc.TestExternal(t.Context(), &domain.FilterExternal{
+				Name:                "webhook",
+				Type:                domain.ExternalFilterTypeWebhook,
+				WebhookHost:         srv.URL,
+				WebhookHeaders:      tt.headers,
+				WebhookExpectStatus: http.StatusOK,
+			})
+			require.NoError(t, err)
+			assert.Empty(t, result.Error)
+			for key, value := range tt.want {
+				if value == "" {
+					assert.NotContains(t, got, key)
+					continue
+				}
+				assert.Equal(t, value, got.Get(key), key)
+			}
+		})
+	}
+}
+
 func TestService_TestExternal_Exec(t *testing.T) {
 	svc := &Service{log: zerolog.Nop()}
 

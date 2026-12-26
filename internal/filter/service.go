@@ -1192,14 +1192,12 @@ func (s *Service) webhook(ctx context.Context, external domain.FilterExternal, r
 
 	if external.WebhookHeaders != "" {
 		for header := range strings.SplitSeq(external.WebhookHeaders, ";") {
-			h := strings.Split(header, "=")
-
-			if len(h) != 2 {
+			key, value, ok := strings.Cut(header, "=")
+			if !ok {
 				continue
 			}
 
-			// add header to req
-			req.Header.Add(h[0], h[1]) // go already canonicalizes the provided header key.
+			req.Header.Add(strings.TrimSpace(key), value)
 		}
 	}
 
