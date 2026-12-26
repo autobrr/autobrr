@@ -3,11 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { useEffect, useRef } from "react";
+import { Disclosure, DisclosureButton, DisclosurePanel } from "@headlessui/react";
 import {
   BarsArrowDownIcon,
   BellIcon,
   ChatBubbleLeftRightIcon,
   ChatBubbleOvalLeftEllipsisIcon,
+  ChevronDownIcon,
   CogIcon,
   FolderArrowDownIcon,
   GlobeAltIcon,
@@ -17,7 +20,7 @@ import {
   Square3Stack3DIcon,
   UserCircleIcon
 } from "@heroicons/react/24/outline";
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { classNames } from "@utils";
@@ -50,9 +53,10 @@ const subNavigation: NavTabType[] = [
 
 interface NavLinkProps {
   item: NavTabType;
+  onClick: () => void;
 }
 
-function SubNavLink({ item }: NavLinkProps) {
+function SubNavLink({ item, onClick }: NavLinkProps) {
   const { t } = useTranslation("settings");
   // const { pathname } = useLocation();
   // const splitLocation = pathname.split("/");
@@ -65,6 +69,7 @@ function SubNavLink({ item }: NavLinkProps) {
       activeOptions={{ exact: item.exact }}
       search={{}}
       params={{}}
+      onClick={onClick}
       // aria-current={splitLocation[2] === item.href ? "page" : undefined}
     >
       {({ isActive }) => {
@@ -89,19 +94,65 @@ function SubNavLink({ item }: NavLinkProps) {
   );
 }
 
+const isSettingsPath = (pathname: string) => pathname.toLowerCase().startsWith("/settings");
+
+interface SettingsLinksProps extends SidebarNavProps {
+  section: string;
+  open: boolean;
+  close: () => void;
+}
+
+function SettingsLinks({ subNavigation, section, open, close }: SettingsLinksProps) {
+  const router = useRouter();
+  const lastSection = useRef(section);
+
+  // Covers browser back and forward. close() moves focus to the menu button, so skip it when already closed or leaving.
+  useEffect(() => {
+    if (lastSection.current === section) {
+      return;
+    }
+    lastSection.current = section;
+    if (open && isSettingsPath(router.state.location.pathname)) {
+      close();
+    }
+  }, [router, section, open, close]);
+
+  return subNavigation.map((item) => (
+    <SubNavLink key={item.href} item={item} onClick={() => close()} />
+  ));
+}
+
 interface SidebarNavProps {
   subNavigation: NavTabType[];
 }
 
 function SidebarNav({ subNavigation }: SidebarNavProps) {
+  const { t } = useTranslation("settings");
+  // Settings stays mounted while the next page loads, so keep naming the section that is still shown.
+  // Routes match case-insensitively, but the location keeps the casing of the url.
+  const pathname = useRouterState({
+    select: ({ location, resolvedLocation }) =>
+      (isSettingsPath(location.pathname) ? location : resolvedLocation ?? location).pathname.toLowerCase()
+  });
+  const current = subNavigation.find((item) => !item.exact && pathname.startsWith(item.href)) ?? subNavigation[0];
+
   return (
-    <aside className="py-2 lg:col-span-3 border-b lg:border-b-0 lg:border-r border-gray-150 dark:border-gray-725">
-      <nav className="space-y-1">
-        {subNavigation.map((item) => (
-          <SubNavLink key={item.href} item={item} />
-        ))}
-      </nav>
-    </aside>
+    <Disclosure as="aside" className="lg:py-2 lg:col-span-3 border-b lg:border-b-0 lg:border-r border-gray-150 dark:border-gray-725">
+      {({ open }) => (
+        <>
+          <DisclosureButton className="lg:hidden flex w-full items-center px-4 py-3 rounded-t-lg text-sm font-bold text-gray-900 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 cursor-pointer">
+            <current.icon className="shrink-0 mr-3 h-6 w-6 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+            <span className="sr-only">{t("title")}: </span>
+            <span className="truncate">{t(current.labelKey)}</span>
+            <ChevronDownIcon className={classNames("ml-auto shrink-0 h-5 w-5 transition-transform", open ? "rotate-180" : "")} aria-hidden="true" />
+          </DisclosureButton>
+          {/* static keeps the links mounted, since the sidebar is always visible from lg up */}
+          <DisclosurePanel static as="nav" className={classNames("space-y-1 pb-2 lg:block lg:pb-0", open ? "" : "hidden")}>
+            {({ close }) => <SettingsLinks subNavigation={subNavigation} section={current.href} open={open} close={close} />}
+          </DisclosurePanel>
+        </>
+      )}
+    </Disclosure>
   );
 }
 
