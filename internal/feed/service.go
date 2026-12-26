@@ -413,6 +413,7 @@ func (s *Service) test(ctx context.Context, feed *domain.Feed) error {
 
 	res, err := src.fetch(ctx, 0)
 	if err != nil {
+		err = sharedhttp.RedactError(err, feed.URL)
 		l.Error().Err(err).Msg("could not test feed")
 		return err
 	}
@@ -682,7 +683,13 @@ func (s *Service) FetchCaps(ctx context.Context, feed *domain.Feed) (*domain.Fee
 		return nil, errors.New("feed type %s has no capabilities", feed.Type)
 	}
 
-	return capsSrc.caps(ctx)
+	caps, err := capsSrc.caps(ctx)
+	if err != nil {
+		// the stored api key is hidden from api responses, so it can't be in the error either
+		return nil, sharedhttp.RedactError(err, feed.URL)
+	}
+
+	return caps, nil
 }
 
 func (s *Service) FetchCapsByID(ctx context.Context, id int) (*domain.FeedCapabilities, error) {

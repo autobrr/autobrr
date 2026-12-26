@@ -6,6 +6,7 @@ package sharedhttp
 import (
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 
@@ -53,6 +54,21 @@ func TestRedactError(t *testing.T) {
 			assert.ErrorIs(t, got, tt.err)
 		})
 	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", "/secret/%zz")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer srv.Close()
+
+	_, err := http.Get(srv.URL + "/secret")
+	require.ErrorContains(t, err, "/secret/%zz")
+	assert.EqualError(t, RedactError(err), `Get "`+srv.URL+`": invalid redirect location`)
+
+	_, err = http.Get(`http://127.0.0.1:1/?x="&apikey=secret`)
+	require.ErrorContains(t, err, "secret")
+	assert.ErrorContains(t, RedactError(err), `Get "http://127.0.0.1:1": `)
+	assert.NotContains(t, RedactError(err).Error(), "secret")
 
 	other := errors.New("status code: 401")
 	assert.Equal(t, other, RedactError(other))

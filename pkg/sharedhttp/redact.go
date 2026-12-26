@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/autobrr/autobrr/pkg/errors"
@@ -28,9 +29,12 @@ func RedactError(err error, knownURLs ...string) error {
 	msg := err.Error()
 
 	if urlErr, ok := errors.AsType[*url.Error](err); ok {
-		// the reason can quote a part of the url, like a password with a slash that is read as the port
 		if urlErr.Op == "parse" {
+			// the reason can quote a part of the url, like a password with a slash that is read as the port
 			msg = strings.ReplaceAll(msg, urlErr.Error(), "invalid url")
+		} else if reason := urlErr.Err.Error(); strings.HasPrefix(reason, "failed to parse Location header") {
+			// net/http quotes the location, which the pattern can't find when it is relative
+			msg = strings.ReplaceAll(msg, reason, "invalid redirect location")
 		}
 
 		// covers hosts without a scheme, the pattern can't find those
@@ -44,6 +48,8 @@ func RedactError(err error, knownURLs ...string) error {
 
 	for _, knownURL := range knownURLs {
 		if knownURL != "" {
+			// url.Error quotes the url, which escapes any quotes in it
+			msg = strings.ReplaceAll(msg, strconv.Quote(knownURL), strconv.Quote(redactURL(knownURL)))
 			msg = strings.ReplaceAll(msg, knownURL, redactURL(knownURL))
 		}
 	}
