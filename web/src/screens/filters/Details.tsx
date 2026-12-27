@@ -174,9 +174,20 @@ const collectFieldErrors = (form: AnyFormApi) => {
 const INT32_MIN = -2147483648;
 const INT32_MAX = 2147483647;
 
+// 10 years in each unit, same limits as FilterMaxDownloadsUnit.MaxPeriod in the backend
+const MAX_DOWNLOADS_PERIOD: Record<string, number> = {
+  MINUTE: 5256000,
+  HOUR: 87600,
+  DAY: 3650,
+  WEEK: 520,
+  MONTH: 120
+};
+
+const numberOutOfRange = (min: number, max: number) => i18n.t("filters:details.numberOutOfRange", { min, max });
+
 // The database columns are 32-bit integers
 const int32 = (min = 0) => {
-  const error = () => i18n.t("filters:details.numberOutOfRange", { min, max: INT32_MAX });
+  const error = () => numberOutOfRange(min, INT32_MAX);
 
   return z.number({ error }).refine((value) => Number.isInteger(value) && value >= min && value <= INT32_MAX, { error });
 };
@@ -311,6 +322,15 @@ const schema = z.object({
         path: ["max_downloads_unit"]
       });
     }
+  }
+
+  const maxPeriod = MAX_DOWNLOADS_PERIOD[value.max_downloads_unit ?? ""];
+  if (value.max_downloads_window_type === "ROLLING" && maxPeriod && (value.max_downloads_period ?? 1) > maxPeriod) {
+    ctx.addIssue({
+      message: numberOutOfRange(1, maxPeriod),
+      code: "custom",
+      path: ["max_downloads_period"]
+    });
   }
 });
 

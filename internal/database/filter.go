@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -30,6 +31,12 @@ func NewFilterRepo(log zerolog.Logger, db *DB) *FilterRepo {
 		log: log.With().Str("repo", "filter").Logger(),
 		db:  db,
 	}
+}
+
+// clampInt32 fits a stored value to the int32 range. SQLite can hold larger
+// values in INTEGER columns, and int is 32-bit on arm and 386.
+func clampInt32(n int64) int {
+	return int(min(max(n, math.MinInt32), math.MaxInt32))
 }
 
 func clampPeriod(n int) int {
@@ -166,7 +173,6 @@ func (r *FilterRepo) find(ctx context.Context, params domain.FilterQueryParams) 
 		var f domain.Filter
 
 		var maxDownloadsUnit, maxDownloadsWindowType sql.Null[string]
-		// SQLite can hold values beyond int32, and failing the scan makes every filter unreachable
 		var maxDownloads, maxDownloadsPeriod sql.Null[int64]
 
 		if err := rows.Scan(&f.ID, &f.Enabled, &f.Name, &f.Priority, &maxDownloads, &maxDownloadsUnit, &maxDownloadsPeriod, &maxDownloadsWindowType, &f.CreatedAt, &f.UpdatedAt, &f.ActionsCount, &f.ActionsEnabledCount, &f.IsAutoUpdated); err != nil {
@@ -174,7 +180,7 @@ func (r *FilterRepo) find(ctx context.Context, params domain.FilterQueryParams) 
 		}
 
 		if maxDownloads.Valid {
-			f.MaxDownloads = int(maxDownloads.V)
+			f.MaxDownloads = clampInt32(maxDownloads.V)
 		}
 
 		if maxDownloadsUnit.Valid {
@@ -182,7 +188,7 @@ func (r *FilterRepo) find(ctx context.Context, params domain.FilterQueryParams) 
 		}
 
 		if maxDownloadsPeriod.Valid {
-			f.MaxDownloadsPeriod = int(maxDownloadsPeriod.V)
+			f.MaxDownloadsPeriod = clampInt32(maxDownloadsPeriod.V)
 		}
 
 		if maxDownloadsWindowType.Valid {
@@ -347,6 +353,7 @@ func (r *FilterRepo) FindByID(ctx context.Context, filterID int) (*domain.Filter
 	var minSize, maxSize, maxDownloadsUnit, maxDownloadsWindowType, matchReleases, exceptReleases, matchReleaseGroups, exceptReleaseGroups, matchReleaseTags, exceptReleaseTags, matchDescription, exceptDescription, freeleechPercent, shows, seasons, episodes, years, months, days, artists, albums, matchCategories, exceptCategories, matchUploaders, exceptUploaders, matchRecordLabels, exceptRecordLabels, tags, exceptTags, tagsMatchLogic, exceptTagsMatchLogic sql.NullString
 	var useRegex, scene, freeleech, hasLog, hasCue, perfectFlac sql.NullBool
 	var delay, maxDownloads, maxDownloadsPeriod, logScore sql.NullInt64
+	var minSeeders, maxSeeders, minLeechers, maxLeechers int64
 	var releaseProfileDuplicateId sql.NullInt64
 
 	err = row.Scan(
@@ -415,10 +422,10 @@ func (r *FilterRepo) FindByID(ctx context.Context, filterID int) (*domain.Filter
 		&exceptTagsMatchLogic,
 		pq.Array(&f.Origins),
 		pq.Array(&f.ExceptOrigins),
-		&f.MinSeeders,
-		&f.MaxSeeders,
-		&f.MinLeechers,
-		&f.MaxLeechers,
+		&minSeeders,
+		&maxSeeders,
+		&minLeechers,
+		&maxLeechers,
 		&releaseProfileDuplicateId,
 		&f.CreatedAt,
 		&f.UpdatedAt,
@@ -433,10 +440,10 @@ func (r *FilterRepo) FindByID(ctx context.Context, filterID int) (*domain.Filter
 
 	f.MinSize = minSize.String
 	f.MaxSize = maxSize.String
-	f.Delay = int(delay.Int64)
-	f.MaxDownloads = int(maxDownloads.Int64)
+	f.Delay = clampInt32(delay.Int64)
+	f.MaxDownloads = clampInt32(maxDownloads.Int64)
 	f.MaxDownloadsUnit = domain.FilterMaxDownloadsUnit(maxDownloadsUnit.String)
-	f.MaxDownloadsPeriod = int(maxDownloadsPeriod.Int64)
+	f.MaxDownloadsPeriod = clampInt32(maxDownloadsPeriod.Int64)
 	f.MaxDownloadsWindowType = domain.FilterMaxDownloadsWindowType(maxDownloadsWindowType.String)
 	f.MatchReleases = matchReleases.String
 	f.ExceptReleases = exceptReleases.String
@@ -455,7 +462,11 @@ func (r *FilterRepo) FindByID(ctx context.Context, filterID int) (*domain.Filter
 	f.Days = days.String
 	f.Artists = artists.String
 	f.Albums = albums.String
-	f.LogScore = int(logScore.Int64)
+	f.LogScore = clampInt32(logScore.Int64)
+	f.MinSeeders = clampInt32(minSeeders)
+	f.MaxSeeders = clampInt32(maxSeeders)
+	f.MinLeechers = clampInt32(minLeechers)
+	f.MaxLeechers = clampInt32(maxLeechers)
 	f.Log = hasLog.Bool
 	f.Cue = hasCue.Bool
 	f.PerfectFlac = perfectFlac.Bool
@@ -611,6 +622,7 @@ func (r *FilterRepo) findByIndexerIdentifier(ctx context.Context, indexer string
 		var minSize, maxSize, maxDownloadsUnit, maxDownloadsWindowType, matchReleases, exceptReleases, matchReleaseGroups, exceptReleaseGroups, matchReleaseTags, exceptReleaseTags, matchDescription, exceptDescription, freeleechPercent, shows, seasons, episodes, years, months, days, artists, albums, matchCategories, exceptCategories, matchUploaders, exceptUploaders, matchRecordLabels, exceptRecordLabels, tags, exceptTags, tagsMatchLogic, exceptTagsMatchLogic sql.NullString
 		var useRegex, scene, freeleech, hasLog, hasCue, perfectFlac sql.NullBool
 		var delay, maxDownloads, maxDownloadsPeriod, logScore sql.NullInt64
+		var minSeeders, maxSeeders, minLeechers, maxLeechers int64
 		var releaseProfileDuplicateID, rdpId sql.NullInt64
 
 		var rdpName sql.NullString
@@ -682,10 +694,10 @@ func (r *FilterRepo) findByIndexerIdentifier(ctx context.Context, indexer string
 			&exceptTagsMatchLogic,
 			pq.Array(&f.Origins),
 			pq.Array(&f.ExceptOrigins),
-			&f.MinSeeders,
-			&f.MaxSeeders,
-			&f.MinLeechers,
-			&f.MaxLeechers,
+			&minSeeders,
+			&maxSeeders,
+			&minLeechers,
+			&maxLeechers,
 			&f.CreatedAt,
 			&f.UpdatedAt,
 			&releaseProfileDuplicateID,
@@ -719,10 +731,10 @@ func (r *FilterRepo) findByIndexerIdentifier(ctx context.Context, indexer string
 
 		f.MinSize = minSize.String
 		f.MaxSize = maxSize.String
-		f.Delay = int(delay.Int64)
-		f.MaxDownloads = int(maxDownloads.Int64)
+		f.Delay = clampInt32(delay.Int64)
+		f.MaxDownloads = clampInt32(maxDownloads.Int64)
 		f.MaxDownloadsUnit = domain.FilterMaxDownloadsUnit(maxDownloadsUnit.String)
-		f.MaxDownloadsPeriod = int(maxDownloadsPeriod.Int64)
+		f.MaxDownloadsPeriod = clampInt32(maxDownloadsPeriod.Int64)
 		f.MaxDownloadsWindowType = domain.FilterMaxDownloadsWindowType(maxDownloadsWindowType.String)
 		f.MatchReleases = matchReleases.String
 		f.ExceptReleases = exceptReleases.String
@@ -741,7 +753,11 @@ func (r *FilterRepo) findByIndexerIdentifier(ctx context.Context, indexer string
 		f.Days = days.String
 		f.Artists = artists.String
 		f.Albums = albums.String
-		f.LogScore = int(logScore.Int64)
+		f.LogScore = clampInt32(logScore.Int64)
+		f.MinSeeders = clampInt32(minSeeders)
+		f.MaxSeeders = clampInt32(maxSeeders)
+		f.MinLeechers = clampInt32(minLeechers)
+		f.MaxLeechers = clampInt32(maxLeechers)
 		f.Log = hasLog.Bool
 		f.Cue = hasCue.Bool
 		f.PerfectFlac = perfectFlac.Bool
@@ -888,16 +904,16 @@ func (r *FilterRepo) findExternalFilters(ctx context.Context, filterIDs []int) (
 
 		external.ExecCmd = extExecCmd.String
 		external.ExecArgs = extExecArgs.String
-		external.ExecExpectStatus = int(extExecStatus.Int64)
+		external.ExecExpectStatus = clampInt32(extExecStatus.Int64)
 
 		external.WebhookHost = extWebhookHost.String
 		external.WebhookMethod = extWebhookMethod.String
 		external.WebhookData = extWebhookData.String
 		external.WebhookHeaders = extWebhookHeaders.String
-		external.WebhookExpectStatus = int(extWebhookStatus.Int64)
+		external.WebhookExpectStatus = clampInt32(extWebhookStatus.Int64)
 		external.WebhookRetryStatus = extWebhookRetryStatus.String
-		external.WebhookRetryAttempts = int(extWebhookRetryAttempts.Int64)
-		external.WebhookRetryDelaySeconds = int(extWebhookDelaySeconds.Int64)
+		external.WebhookRetryAttempts = clampInt32(extWebhookRetryAttempts.Int64)
+		external.WebhookRetryDelaySeconds = clampInt32(extWebhookDelaySeconds.Int64)
 
 		externalFilters[filterID] = append(externalFilters[filterID], external)
 	}

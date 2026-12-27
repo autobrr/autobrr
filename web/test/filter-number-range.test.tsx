@@ -54,7 +54,7 @@ const save = () => act(async () => {
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 });
 
-async function renderField(field: string) {
+async function renderField(field: string, overrides: Partial<Filter> = {}) {
   const filter = {
     id: 1,
     name: "Test filter",
@@ -63,7 +63,8 @@ async function renderField(field: string) {
     max_downloads_unit: "DAY",
     actions: [] as Action[],
     external: [] as ExternalFilter[],
-    indexers: [{ id: 1, name: "Test indexer", enabled: true } as Indexer]
+    indexers: [{ id: 1, name: "Test indexer", enabled: true } as Indexer],
+    ...overrides
   } as Filter;
 
   vi.spyOn(APIClient.indexers, "getOptions").mockResolvedValue([]);
@@ -107,4 +108,31 @@ test("priority accepts negative values", async () => {
   fireEvent.change(input, { target: { value: "-1" } });
   await save();
   await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ priority: -1 })));
+});
+
+test("a rolling period above 10 years blocks saving until corrected", async () => {
+  const { update, input } = await renderField("max_downloads_period", {
+    max_downloads_unit: "MONTH",
+    max_downloads_window_type: "ROLLING"
+  });
+
+  fireEvent.change(input, { target: { value: "121" } });
+  await save();
+  expect(update).not.toHaveBeenCalled();
+  expect(screen.getByText("Must be a whole number between 1 and 120")).toBeTruthy();
+
+  fireEvent.change(input, { target: { value: "120" } });
+  await save();
+  await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ max_downloads_period: 120 })));
+});
+
+test("an unused fixed window period does not block saving", async () => {
+  const { update, input } = await renderField("max_downloads", {
+    max_downloads_window_type: "FIXED",
+    max_downloads_period: 2147483647
+  });
+
+  fireEvent.change(input, { target: { value: "5" } });
+  await save();
+  await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ max_downloads: 5 })));
 });

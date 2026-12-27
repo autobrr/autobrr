@@ -192,7 +192,21 @@ func TestService_UpdatePartial_RejectsOutOfRangeValues(t *testing.T) {
 		repo: &filterRepoStub{filter: &domain.Filter{ID: 1}},
 	}
 
-	err := svc.UpdatePartial(t.Context(), domain.FilterUpdate{ID: 1, MaxDownloads: new(1000000000000)})
+	err := svc.UpdatePartial(t.Context(), domain.FilterUpdate{ID: 1, MaxDownloads: new(-1)})
+	assert.ErrorIs(t, err, domain.ErrFilterValueOutOfRange)
+}
+
+func TestService_UpdatePartial_RejectsPeriodAboveStoredUnitLimit(t *testing.T) {
+	svc := &Service{
+		log: zerolog.Nop(),
+		repo: &filterRepoStub{filter: &domain.Filter{
+			ID:                     1,
+			MaxDownloadsUnit:       domain.FilterMaxDownloadsMonth,
+			MaxDownloadsWindowType: domain.FilterMaxDownloadsWindowRolling,
+		}},
+	}
+
+	err := svc.UpdatePartial(t.Context(), domain.FilterUpdate{ID: 1, MaxDownloadsPeriod: new(100000)})
 	assert.ErrorIs(t, err, domain.ErrFilterValueOutOfRange)
 }
 

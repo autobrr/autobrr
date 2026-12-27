@@ -51,14 +51,34 @@ const (
 	FilterMaxDownloadsEver   FilterMaxDownloadsUnit = "EVER"
 )
 
-// MaxDownloadsPeriodNormalized is the rolling window multiplier clamped to a
-// minimum of 1; FIXED windows always span a single unit.
+// MaxPeriod returns the longest rolling window in the unit, 10 years. SQLite
+// yields NULL for dates it can't represent, and a NULL window start counts no
+// downloads, so an unbounded period would turn the limit off.
+func (u FilterMaxDownloadsUnit) MaxPeriod() int {
+	switch u {
+	case FilterMaxDownloadsMinute:
+		return 10 * 365 * 24 * 60
+	case FilterMaxDownloadsHour:
+		return 10 * 365 * 24
+	case FilterMaxDownloadsDay:
+		return 10 * 365
+	case FilterMaxDownloadsWeek:
+		return 10 * 52
+	case FilterMaxDownloadsMonth:
+		return 10 * 12
+	}
+
+	return math.MaxInt32
+}
+
+// MaxDownloadsPeriodNormalized is the rolling window multiplier clamped between
+// 1 and the unit's MaxPeriod; FIXED windows always span a single unit.
 func (f *Filter) MaxDownloadsPeriodNormalized() int {
 	if f.MaxDownloadsWindowType != FilterMaxDownloadsWindowRolling || f.MaxDownloadsPeriod <= 0 {
 		return 1
 	}
 
-	return f.MaxDownloadsPeriod
+	return min(f.MaxDownloadsPeriod, f.MaxDownloadsUnit.MaxPeriod())
 }
 
 // DownloadPeriod returns the rolling window size and its unit keyword, with
@@ -378,6 +398,34 @@ func (f *FilterUpdate) Validate() error {
 	return filter.validateNumbers()
 }
 
+// ValidateDownloadPeriod checks the rolling window that results from applying
+// the partial update to the current filter.
+func (f *FilterUpdate) ValidateDownloadPeriod(current *Filter) error {
+	if f.MaxDownloadsPeriod == nil && f.MaxDownloadsUnit == nil && f.MaxDownloadsWindowType == nil {
+		return nil
+	}
+
+	filter := Filter{
+		MaxDownloadsPeriod:     current.MaxDownloadsPeriod,
+		MaxDownloadsUnit:       current.MaxDownloadsUnit,
+		MaxDownloadsWindowType: current.MaxDownloadsWindowType,
+	}
+
+	if f.MaxDownloadsPeriod != nil {
+		filter.MaxDownloadsPeriod = *f.MaxDownloadsPeriod
+	}
+
+	if f.MaxDownloadsUnit != nil {
+		filter.MaxDownloadsUnit = *f.MaxDownloadsUnit
+	}
+
+	if f.MaxDownloadsWindowType != nil {
+		filter.MaxDownloadsWindowType = *f.MaxDownloadsWindowType
+	}
+
+	return filter.validateDownloadPeriod()
+}
+
 type numericField struct {
 	name  string
 	value int64
@@ -429,12 +477,30 @@ func (f *Filter) validateNumbers() error {
 	return nil
 }
 
+// validateDownloadPeriod only applies to ROLLING windows, the period is unused
+// and hidden in the UI for FIXED ones.
+func (f *Filter) validateDownloadPeriod() error {
+	if f.MaxDownloadsWindowType != FilterMaxDownloadsWindowRolling {
+		return nil
+	}
+
+	if limit := f.MaxDownloadsUnit.MaxPeriod(); f.MaxDownloadsPeriod > limit {
+		return errors.Wrap(ErrFilterValueOutOfRange, "validation: max_downloads_period must be between 1 and %d for unit %s, got %d", limit, f.MaxDownloadsUnit, f.MaxDownloadsPeriod)
+	}
+
+	return nil
+}
+
 func (f *Filter) Validate() error {
 	if f.Name == "" {
 		return errors.New("validation: name can't be empty")
 	}
 
 	if err := f.validateNumbers(); err != nil {
+		return err
+	}
+
+	if err := f.validateDownloadPeriod(); err != nil {
 		return err
 	}
 
