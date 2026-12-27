@@ -187,3 +187,38 @@ func TestBundledDefinitionIRCAuth(t *testing.T) {
 		assert.Nil(t, definition.IRC.Auth, identifier)
 	}
 }
+
+func TestFuzerDefaultBaseURL(t *testing.T) {
+	t.Parallel()
+
+	s := &Service{definitions: map[string]domain.IndexerDefinition{}}
+	require.NoError(t, s.LoadIndexerDefinitions())
+
+	def, ok := s.definitions["fuzer"]
+	require.True(t, ok, "fuzer definition should be loaded")
+	require.NotEmpty(t, def.URLS)
+	assert.Equal(t, "https://rss.fuzer.xyz", strings.TrimRight(def.URLS[0], "/"))
+
+	require.NotNil(t, def.IRC)
+	require.NotEmpty(t, def.IRC.Channels)
+	channel := def.IRC.ChannelsMap[strings.ToLower(def.IRC.Channels[0].Name)]
+	require.NotNil(t, channel)
+	require.NotEmpty(t, channel.Parse.Lines)
+
+	def.SettingsMap = map[string]string{"apikey": "test-api-key"}
+
+	parseLine := channel.Parse.Lines[0]
+	line := "New Torrent: Some Simulation Game-GROUP Category: משחקים PC By: SomeUploader Size: 58.58GB Link: http://fuzer.me/attachment.php?attachmentid=101010 [Some.Simulation.Game-GROUP]"
+	vars := map[string]string{}
+	matched, err := parseLine.ParseLine(vars, line, parseLine.Ignore)
+	require.NoError(t, err)
+	require.True(t, matched)
+
+	rls := domain.NewRelease(domain.IndexerMinimal{
+		ID:         def.ID,
+		Name:       def.Name,
+		Identifier: def.Identifier,
+	})
+	require.NoError(t, channel.Parse.Parse(&def, vars, rls))
+	assert.Equal(t, "https://rss.fuzer.xyz/download?apikey=test-api-key&id=101010", rls.DownloadURL)
+}
