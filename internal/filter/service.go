@@ -368,6 +368,11 @@ func (s *Service) validateNotifications(ctx context.Context, notifications []dom
 }
 
 func (s *Service) UpdatePartial(ctx context.Context, filter domain.FilterUpdate) error {
+	if err := filter.Validate(); err != nil {
+		s.log.Error().Err(err).Int("filter_id", filter.ID).Msg("validation error")
+		return err
+	}
+
 	if _, err := s.repo.FindByID(ctx, filter.ID); err != nil {
 		s.log.Error().Err(err).Int("filter_id", filter.ID).Msg("could not find filter")
 		return err

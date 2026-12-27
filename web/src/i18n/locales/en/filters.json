@@ -79,7 +79,8 @@
     "save": "Save",
     "validationError": "Validation error",
     "validationErrors": "Validation errors",
-    "mustSelectClient": "Must select client"
+    "mustSelectClient": "Must select client",
+    "numberOutOfRange": "Must be a whole number between {{min}} and {{max}}"
   },
   "importer": {
     "title": "Import filter (in JSON or autodl-irssi format)",

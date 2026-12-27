@@ -44,6 +44,47 @@ func TestFilterHandlerUpdateNotifications(t *testing.T) {
 	assert.Equal(t, []domain.FilterNotification{{NotificationID: 3, Events: []string{"PUSH_APPROVED"}}}, service.notifications)
 }
 
+type filterValidatingServiceStub struct {
+	filterService
+}
+
+func (s *filterValidatingServiceStub) Store(_ context.Context, filter *domain.Filter) error {
+	return filter.Validate()
+}
+
+func (s *filterValidatingServiceStub) Update(_ context.Context, filter *domain.Filter) error {
+	return filter.Validate()
+}
+
+func (s *filterValidatingServiceStub) UpdatePartial(_ context.Context, filter domain.FilterUpdate) error {
+	return filter.Validate()
+}
+
+func TestFilterHandlerRejectsOutOfRangeNumbers(t *testing.T) {
+	handler := newFilterHandler(encoder{}, &filterValidatingServiceStub{})
+	router := chi.NewRouter()
+	router.Use(asCaller(testUser))
+	handler.Routes(router)
+
+	for _, field := range []string{"priority", "max_downloads"} {
+		body := `{"name":"test","` + field + `":1000000000000}`
+
+		for method, path := range map[string]string{
+			http.MethodPost:  "/",
+			http.MethodPut:   "/7/",
+			http.MethodPatch: "/7/",
+		} {
+			t.Run(method+"_"+field, func(t *testing.T) {
+				recorder := httptest.NewRecorder()
+				router.ServeHTTP(recorder, httptest.NewRequest(method, path, strings.NewReader(body)))
+
+				assert.Equal(t, http.StatusBadRequest, recorder.Code)
+				assert.Contains(t, recorder.Body.String(), field)
+			})
+		}
+	}
+}
+
 type filterExternalTestServiceStub struct {
 	filterService
 	called   bool

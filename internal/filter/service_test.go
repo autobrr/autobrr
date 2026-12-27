@@ -186,6 +186,16 @@ func TestService_UpdatePartial_MissingFilterWinsOverUnknownIndexer(t *testing.T)
 	assert.ErrorIs(t, err, domain.ErrRecordNotFound)
 }
 
+func TestService_UpdatePartial_RejectsOutOfRangeValues(t *testing.T) {
+	svc := &Service{
+		log:  zerolog.Nop(),
+		repo: &filterRepoStub{filter: &domain.Filter{ID: 1}},
+	}
+
+	err := svc.UpdatePartial(t.Context(), domain.FilterUpdate{ID: 1, MaxDownloads: new(1000000000000)})
+	assert.ErrorIs(t, err, domain.ErrFilterValueOutOfRange)
+}
+
 func TestService_Update_ValidatesNotificationsBeforePersisting(t *testing.T) {
 	svc := &Service{
 		log:             zerolog.Nop(),

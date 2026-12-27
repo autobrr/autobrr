@@ -79,7 +79,8 @@
     "save": "Сохранить",
     "validationError": "Ошибка валидации",
     "validationErrors": "Ошибки валидации",
-    "mustSelectClient": "Необходимо выбрать клиент"
+    "mustSelectClient": "Необходимо выбрать клиент",
+    "numberOutOfRange": "Должно быть целым числом от {{min}} до {{max}}"
   },
   "importer": {
     "title": "Импортировать фильтр (в формате JSON или autodl-irssi)",

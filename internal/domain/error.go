@@ -25,6 +25,7 @@ var (
 	ErrNotificationBuiltin            = errors.New("built-in notification can not be created, deleted or change type")
 	ErrNotificationInvalid            = errors.New("invalid notification settings")
 	ErrExternalFilterTypeUnsupported  = errors.New("unsupported external filter type")
+	ErrFilterValueOutOfRange          = errors.New("value out of range")
 	ErrIRCNetworkHandlerNotFound      = errors.New("could not find network handler")
 	ErrIRCChannelNotFound             = errors.New("could not find channel")
 	ErrIRCChannelNoAnnounceProcessor  = errors.New("channel has no announce processor")

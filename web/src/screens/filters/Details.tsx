@@ -171,6 +171,14 @@ const collectFieldErrors = (form: AnyFormApi) => {
   return lines;
 };
 
+const INT32_MIN = -2147483648;
+const INT32_MAX = 2147483647;
+
+// The database columns are 32-bit integers
+const int32 = () => z.int32({
+  error: () => i18n.t("filters:details.numberOutOfRange", { min: INT32_MIN, max: INT32_MAX })
+});
+
 const actionSchema = z.object({
   enabled: z.boolean(),
   name: z.string().min(1, { message: "Required" }),
@@ -186,14 +194,14 @@ const actionSchema = z.object({
   download_path: z.string().optional(),
   paused: z.boolean().optional(),
   ignore_rules: z.boolean().optional(),
-  limit_upload_speed: z.number().optional(),
-  limit_download_speed: z.number().optional(),
+  limit_upload_speed: int32().optional(),
+  limit_download_speed: int32().optional(),
   limit_ratio: z.number().optional(),
-  limit_seed_time: z.number().optional(),
+  limit_seed_time: int32().optional(),
   reannounce_skip: z.boolean().optional(),
   reannounce_delete: z.boolean().optional(),
-  reannounce_interval: z.number().optional(),
-  reannounce_max_attempts: z.number().optional(),
+  reannounce_interval: int32().optional(),
+  reannounce_max_attempts: int32().optional(),
   webhook_host: z.string().optional(),
   webhook_type: z.string().optional(),
   webhook_method: z.string().optional(),
@@ -218,15 +226,15 @@ const externalFilterSchema = z.object({
   on_error: z.enum([...ExternalFilterOnErrorValues]),
   exec_cmd: z.string().optional(),
   exec_args: z.string().optional(),
-  exec_expect_status: z.number().optional(),
+  exec_expect_status: int32().optional(),
   webhook_host: z.string().optional(),
   webhook_type: z.string().optional(),
   webhook_method: z.string().optional(),
   webhook_data: z.string().optional(),
-  webhook_expect_status: z.number().optional(),
+  webhook_expect_status: int32().optional(),
   webhook_retry_status: z.string().optional(),
-  webhook_retry_attempts: z.number().optional(),
-  webhook_retry_delay_seconds: z.number().optional(),
+  webhook_retry_attempts: int32().optional(),
+  webhook_retry_delay_seconds: int32().optional(),
 }).superRefine((value, ctx) => {
   if (!value.name) {
     ctx.addIssue({
@@ -278,10 +286,17 @@ const indexerSchema = z.object({
 
 const schema = z.object({
   name: z.string().min(1, { message: "Required" }),
-  max_downloads: z.number().optional(),
+  delay: int32().optional(),
+  priority: int32().optional(),
+  max_downloads: int32().optional(),
   max_downloads_unit: z.string().optional(),
-  max_downloads_period: z.number().min(1).optional(),
+  max_downloads_period: int32().min(1).optional(),
   max_downloads_window_type: z.string().optional(),
+  log_score: int32().optional(),
+  min_seeders: int32().optional(),
+  max_seeders: int32().optional(),
+  min_leechers: int32().optional(),
+  max_leechers: int32().optional(),
   indexers: z.array(indexerSchema).min(1, { message: "Must select at least one indexer" }),
   actions: z.array(actionSchema),
   external: z.array(externalFilterSchema)

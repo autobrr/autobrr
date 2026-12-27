@@ -277,6 +277,40 @@ func TestFilterRepo_UpdatePartial(t *testing.T) {
 	}
 }
 
+// Filters saved before the range validation existed must stay readable so they can be corrected.
+func TestFilterRepo_ReadsOversizedValues(t *testing.T) {
+	ctx := t.Context()
+
+	const oversized = 1000000000000
+
+	for dbType, testDb := range testDBs {
+		if dbType != "sqlite" {
+			continue
+		}
+
+		repo := NewFilterRepo(setupLoggerForTest(), testDb.db)
+
+		mockData := getMockFilter()
+		mockData.Delay = oversized
+		mockData.MaxDownloads = oversized
+		mockData.MaxDownloadsPeriod = oversized
+		mockData.LogScore = oversized
+		require.NoError(t, repo.Store(ctx, mockData))
+		t.Cleanup(func() { _ = repo.Delete(context.Background(), mockData.ID) })
+
+		filters, err := repo.Find(ctx, domain.FilterQueryParams{})
+		require.NoError(t, err)
+		require.NotEmpty(t, filters)
+
+		filter, err := repo.FindByID(ctx, mockData.ID)
+		require.NoError(t, err)
+		assert.Equal(t, oversized, filter.Delay)
+		assert.Equal(t, oversized, filter.MaxDownloads)
+		assert.Equal(t, oversized, filter.MaxDownloadsPeriod)
+		assert.Equal(t, oversized, filter.LogScore)
+	}
+}
+
 func TestFilterRepo_ToggleEnabled(t *testing.T) {
 	ctx := t.Context()
 

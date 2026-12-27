@@ -4,6 +4,7 @@
 package domain
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -2448,6 +2449,53 @@ func TestFilter_ValidateMaxDownloads(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestFilter_ValidateNumbers(t *testing.T) {
+	t.Parallel()
+
+	const tooLarge = 1000000000000
+
+	tests := []struct {
+		name    string
+		filter  Filter
+		wantErr string
+	}{
+		{name: "max_int32", filter: Filter{MaxDownloads: math.MaxInt32, Delay: math.MinInt32}},
+		{name: "delay", filter: Filter{Delay: tooLarge}, wantErr: "delay"},
+		{name: "max_downloads", filter: Filter{MaxDownloads: math.MaxInt32 + 1}, wantErr: "max_downloads"},
+		{name: "max_downloads_negative", filter: Filter{MaxDownloads: math.MinInt32 - 1}, wantErr: "max_downloads"},
+		{name: "max_downloads_period", filter: Filter{MaxDownloadsPeriod: tooLarge}, wantErr: "max_downloads_period"},
+		{name: "log_score", filter: Filter{LogScore: tooLarge}, wantErr: "log_score"},
+		{name: "min_seeders", filter: Filter{MinSeeders: tooLarge}, wantErr: "min_seeders"},
+		{name: "max_leechers", filter: Filter{MaxLeechers: tooLarge}, wantErr: "max_leechers"},
+		{name: "external", filter: Filter{External: []FilterExternal{{}, {WebhookRetryAttempts: tooLarge}}}, wantErr: "external[1].webhook_retry_attempts"},
+		{name: "action", filter: Filter{Actions: []*Action{{LimitUploadSpeed: tooLarge}}}, wantErr: "actions[0].limit_upload_speed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.filter.Name = "test"
+
+			err := tt.filter.Validate()
+			if tt.wantErr == "" {
+				assert.NoError(t, err)
+				return
+			}
+
+			assert.ErrorIs(t, err, ErrFilterValueOutOfRange)
+			assert.ErrorContains(t, err, tt.wantErr+" must be between")
+		})
+	}
+}
+
+func TestFilterUpdate_Validate(t *testing.T) {
+	t.Parallel()
+
+	assert.NoError(t, (&FilterUpdate{}).Validate())
+	assert.NoError(t, (&FilterUpdate{MaxDownloads: new(10)}).Validate())
+	assert.ErrorIs(t, (&FilterUpdate{MaxDownloads: new(1000000000000)}).Validate(), ErrFilterValueOutOfRange)
+	assert.ErrorIs(t, (&FilterUpdate{MaxSeeders: new(1000000000000)}).Validate(), ErrFilterValueOutOfRange)
+	assert.ErrorIs(t, (&FilterUpdate{External: []FilterExternal{{ExecExpectStatus: 1000000000000}}}).Validate(), ErrFilterValueOutOfRange)
 }
 
 func Test_containsMatch(t *testing.T) {

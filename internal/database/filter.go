@@ -166,7 +166,8 @@ func (r *FilterRepo) find(ctx context.Context, params domain.FilterQueryParams) 
 		var f domain.Filter
 
 		var maxDownloadsUnit, maxDownloadsWindowType sql.Null[string]
-		var maxDownloads, maxDownloadsPeriod sql.Null[int32]
+		// SQLite can hold values beyond int32, and failing the scan makes every filter unreachable
+		var maxDownloads, maxDownloadsPeriod sql.Null[int64]
 
 		if err := rows.Scan(&f.ID, &f.Enabled, &f.Name, &f.Priority, &maxDownloads, &maxDownloadsUnit, &maxDownloadsPeriod, &maxDownloadsWindowType, &f.CreatedAt, &f.UpdatedAt, &f.ActionsCount, &f.ActionsEnabledCount, &f.IsAutoUpdated); err != nil {
 			return nil, errors.Wrap(err, "error scanning row")
@@ -345,7 +346,7 @@ func (r *FilterRepo) FindByID(ctx context.Context, filterID int) (*domain.Filter
 	// filter
 	var minSize, maxSize, maxDownloadsUnit, maxDownloadsWindowType, matchReleases, exceptReleases, matchReleaseGroups, exceptReleaseGroups, matchReleaseTags, exceptReleaseTags, matchDescription, exceptDescription, freeleechPercent, shows, seasons, episodes, years, months, days, artists, albums, matchCategories, exceptCategories, matchUploaders, exceptUploaders, matchRecordLabels, exceptRecordLabels, tags, exceptTags, tagsMatchLogic, exceptTagsMatchLogic sql.NullString
 	var useRegex, scene, freeleech, hasLog, hasCue, perfectFlac sql.NullBool
-	var delay, maxDownloads, maxDownloadsPeriod, logScore sql.NullInt32
+	var delay, maxDownloads, maxDownloadsPeriod, logScore sql.NullInt64
 	var releaseProfileDuplicateId sql.NullInt64
 
 	err = row.Scan(
@@ -432,10 +433,10 @@ func (r *FilterRepo) FindByID(ctx context.Context, filterID int) (*domain.Filter
 
 	f.MinSize = minSize.String
 	f.MaxSize = maxSize.String
-	f.Delay = int(delay.Int32)
-	f.MaxDownloads = int(maxDownloads.Int32)
+	f.Delay = int(delay.Int64)
+	f.MaxDownloads = int(maxDownloads.Int64)
 	f.MaxDownloadsUnit = domain.FilterMaxDownloadsUnit(maxDownloadsUnit.String)
-	f.MaxDownloadsPeriod = int(maxDownloadsPeriod.Int32)
+	f.MaxDownloadsPeriod = int(maxDownloadsPeriod.Int64)
 	f.MaxDownloadsWindowType = domain.FilterMaxDownloadsWindowType(maxDownloadsWindowType.String)
 	f.MatchReleases = matchReleases.String
 	f.ExceptReleases = exceptReleases.String
@@ -454,7 +455,7 @@ func (r *FilterRepo) FindByID(ctx context.Context, filterID int) (*domain.Filter
 	f.Days = days.String
 	f.Artists = artists.String
 	f.Albums = albums.String
-	f.LogScore = int(logScore.Int32)
+	f.LogScore = int(logScore.Int64)
 	f.Log = hasLog.Bool
 	f.Cue = hasCue.Bool
 	f.PerfectFlac = perfectFlac.Bool
@@ -609,7 +610,7 @@ func (r *FilterRepo) findByIndexerIdentifier(ctx context.Context, indexer string
 
 		var minSize, maxSize, maxDownloadsUnit, maxDownloadsWindowType, matchReleases, exceptReleases, matchReleaseGroups, exceptReleaseGroups, matchReleaseTags, exceptReleaseTags, matchDescription, exceptDescription, freeleechPercent, shows, seasons, episodes, years, months, days, artists, albums, matchCategories, exceptCategories, matchUploaders, exceptUploaders, matchRecordLabels, exceptRecordLabels, tags, exceptTags, tagsMatchLogic, exceptTagsMatchLogic sql.NullString
 		var useRegex, scene, freeleech, hasLog, hasCue, perfectFlac sql.NullBool
-		var delay, maxDownloads, maxDownloadsPeriod, logScore sql.NullInt32
+		var delay, maxDownloads, maxDownloadsPeriod, logScore sql.NullInt64
 		var releaseProfileDuplicateID, rdpId sql.NullInt64
 
 		var rdpName sql.NullString
@@ -718,10 +719,10 @@ func (r *FilterRepo) findByIndexerIdentifier(ctx context.Context, indexer string
 
 		f.MinSize = minSize.String
 		f.MaxSize = maxSize.String
-		f.Delay = int(delay.Int32)
-		f.MaxDownloads = int(maxDownloads.Int32)
+		f.Delay = int(delay.Int64)
+		f.MaxDownloads = int(maxDownloads.Int64)
 		f.MaxDownloadsUnit = domain.FilterMaxDownloadsUnit(maxDownloadsUnit.String)
-		f.MaxDownloadsPeriod = int(maxDownloadsPeriod.Int32)
+		f.MaxDownloadsPeriod = int(maxDownloadsPeriod.Int64)
 		f.MaxDownloadsWindowType = domain.FilterMaxDownloadsWindowType(maxDownloadsWindowType.String)
 		f.MatchReleases = matchReleases.String
 		f.ExceptReleases = exceptReleases.String
@@ -740,7 +741,7 @@ func (r *FilterRepo) findByIndexerIdentifier(ctx context.Context, indexer string
 		f.Days = days.String
 		f.Artists = artists.String
 		f.Albums = albums.String
-		f.LogScore = int(logScore.Int32)
+		f.LogScore = int(logScore.Int64)
 		f.Log = hasLog.Bool
 		f.Cue = hasCue.Bool
 		f.PerfectFlac = perfectFlac.Bool
@@ -860,7 +861,7 @@ func (r *FilterRepo) findExternalFilters(ctx context.Context, filterIDs []int) (
 
 		// filter external
 		var extExecCmd, extExecArgs, extWebhookHost, extWebhookMethod, extWebhookHeaders, extWebhookData, extWebhookRetryStatus sql.NullString
-		var extWebhookStatus, extWebhookRetryAttempts, extWebhookDelaySeconds, extExecStatus sql.NullInt32
+		var extWebhookStatus, extWebhookRetryAttempts, extWebhookDelaySeconds, extExecStatus sql.NullInt64
 
 		if err := rows.Scan(
 			&filterID,
@@ -887,16 +888,16 @@ func (r *FilterRepo) findExternalFilters(ctx context.Context, filterIDs []int) (
 
 		external.ExecCmd = extExecCmd.String
 		external.ExecArgs = extExecArgs.String
-		external.ExecExpectStatus = int(extExecStatus.Int32)
+		external.ExecExpectStatus = int(extExecStatus.Int64)
 
 		external.WebhookHost = extWebhookHost.String
 		external.WebhookMethod = extWebhookMethod.String
 		external.WebhookData = extWebhookData.String
 		external.WebhookHeaders = extWebhookHeaders.String
-		external.WebhookExpectStatus = int(extWebhookStatus.Int32)
+		external.WebhookExpectStatus = int(extWebhookStatus.Int64)
 		external.WebhookRetryStatus = extWebhookRetryStatus.String
-		external.WebhookRetryAttempts = int(extWebhookRetryAttempts.Int32)
-		external.WebhookRetryDelaySeconds = int(extWebhookDelaySeconds.Int32)
+		external.WebhookRetryAttempts = int(extWebhookRetryAttempts.Int64)
+		external.WebhookRetryDelaySeconds = int(extWebhookDelaySeconds.Int64)
 
 		externalFilters[filterID] = append(externalFilters[filterID], external)
 	}
@@ -1814,15 +1815,15 @@ func (r *FilterRepo) StoreFilterExternal(ctx context.Context, filterID int, exte
 			external.Enabled,
 			toNullString(external.ExecCmd),
 			toNullString(external.ExecArgs),
-			toNullInt32(int32(external.ExecExpectStatus)),
+			toNullInt64(int64(external.ExecExpectStatus)),
 			toNullString(external.WebhookHost),
 			toNullString(external.WebhookMethod),
 			toNullString(external.WebhookData),
 			toNullString(external.WebhookHeaders),
-			toNullInt32(int32(external.WebhookExpectStatus)),
+			toNullInt64(int64(external.WebhookExpectStatus)),
 			toNullString(external.WebhookRetryStatus),
-			toNullInt32(int32(external.WebhookRetryAttempts)),
-			toNullInt32(int32(external.WebhookRetryDelaySeconds)),
+			toNullInt64(int64(external.WebhookRetryAttempts)),
+			toNullInt64(int64(external.WebhookRetryDelaySeconds)),
 			external.OnError,
 			filterID,
 		)

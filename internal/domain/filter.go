@@ -5,6 +5,7 @@ package domain
 
 import (
 	"fmt"
+	"math"
 	"os/exec"
 	"slices"
 	"strconv"
@@ -355,9 +356,84 @@ type FilterUpdate struct {
 	Notifications             []FilterNotification          `json:"notifications,omitempty"`
 }
 
+// Validate checks the numeric fields set on the partial update.
+func (f *FilterUpdate) Validate() error {
+	filter := Filter{Actions: f.Actions, External: f.External}
+
+	for _, field := range []struct{ dst, src *int }{
+		{&filter.Delay, f.Delay},
+		{&filter.MaxDownloads, f.MaxDownloads},
+		{&filter.MaxDownloadsPeriod, f.MaxDownloadsPeriod},
+		{&filter.LogScore, f.LogScore},
+		{&filter.MinSeeders, f.MinSeeders},
+		{&filter.MaxSeeders, f.MaxSeeders},
+		{&filter.MinLeechers, f.MinLeechers},
+		{&filter.MaxLeechers, f.MaxLeechers},
+	} {
+		if field.src != nil {
+			*field.dst = *field.src
+		}
+	}
+
+	return filter.validateNumbers()
+}
+
+type numericField struct {
+	name  string
+	value int64
+}
+
+// validateNumbers rejects values that do not fit the INTEGER columns. SQLite
+// stores them anyway, while Postgres errors halfway through saving the filter.
+func (f *Filter) validateNumbers() error {
+	fields := []numericField{
+		{"delay", int64(f.Delay)},
+		{"max_downloads", int64(f.MaxDownloads)},
+		{"max_downloads_period", int64(f.MaxDownloadsPeriod)},
+		{"log_score", int64(f.LogScore)},
+		{"min_seeders", int64(f.MinSeeders)},
+		{"max_seeders", int64(f.MaxSeeders)},
+		{"min_leechers", int64(f.MinLeechers)},
+		{"max_leechers", int64(f.MaxLeechers)},
+	}
+
+	for i, external := range f.External {
+		prefix := fmt.Sprintf("external[%d].", i)
+		fields = append(fields,
+			numericField{prefix + "exec_expect_status", int64(external.ExecExpectStatus)},
+			numericField{prefix + "webhook_expect_status", int64(external.WebhookExpectStatus)},
+			numericField{prefix + "webhook_retry_attempts", int64(external.WebhookRetryAttempts)},
+			numericField{prefix + "webhook_retry_delay_seconds", int64(external.WebhookRetryDelaySeconds)},
+		)
+	}
+
+	for i, action := range f.Actions {
+		prefix := fmt.Sprintf("actions[%d].", i)
+		fields = append(fields,
+			numericField{prefix + "limit_upload_speed", action.LimitUploadSpeed},
+			numericField{prefix + "limit_download_speed", action.LimitDownloadSpeed},
+			numericField{prefix + "limit_seed_time", action.LimitSeedTime},
+			numericField{prefix + "reannounce_interval", action.ReAnnounceInterval},
+			numericField{prefix + "reannounce_max_attempts", action.ReAnnounceMaxAttempts},
+		)
+	}
+
+	for _, field := range fields {
+		if field.value < math.MinInt32 || field.value > math.MaxInt32 {
+			return errors.Wrap(ErrFilterValueOutOfRange, "validation: %s must be between %d and %d, got %d", field.name, math.MinInt32, math.MaxInt32, field.value)
+		}
+	}
+
+	return nil
+}
+
 func (f *Filter) Validate() error {
 	if f.Name == "" {
 		return errors.New("validation: name can't be empty")
+	}
+
+	if err := f.validateNumbers(); err != nil {
+		return err
 	}
 
 	if _, _, err := f.parsedSizeLimits(); err != nil {

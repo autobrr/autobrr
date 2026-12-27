@@ -79,7 +79,8 @@
     "save": "Lagre",
     "validationError": "Valideringsfeil",
     "validationErrors": "Valideringsfeil",
-    "mustSelectClient": "Må velge klient"
+    "mustSelectClient": "Må velge klient",
+    "numberOutOfRange": "Må være et heltall mellom {{min}} og {{max}}"
   },
   "importer": {
     "title": "Importer filter (i JSON eller autodl-irssi-format)",
