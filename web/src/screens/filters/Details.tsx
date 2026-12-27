@@ -175,9 +175,11 @@ const INT32_MIN = -2147483648;
 const INT32_MAX = 2147483647;
 
 // The database columns are 32-bit integers
-const int32 = () => z.int32({
-  error: () => i18n.t("filters:details.numberOutOfRange", { min: INT32_MIN, max: INT32_MAX })
-});
+const int32 = (min = 0) => {
+  const error = () => i18n.t("filters:details.numberOutOfRange", { min, max: INT32_MAX });
+
+  return z.number({ error }).refine((value) => Number.isInteger(value) && value >= min && value <= INT32_MAX, { error });
+};
 
 const actionSchema = z.object({
   enabled: z.boolean(),
@@ -226,7 +228,7 @@ const externalFilterSchema = z.object({
   on_error: z.enum([...ExternalFilterOnErrorValues]),
   exec_cmd: z.string().optional(),
   exec_args: z.string().optional(),
-  exec_expect_status: int32().optional(),
+  exec_expect_status: int32(INT32_MIN).optional(),
   webhook_host: z.string().optional(),
   webhook_type: z.string().optional(),
   webhook_method: z.string().optional(),
@@ -287,10 +289,10 @@ const indexerSchema = z.object({
 const schema = z.object({
   name: z.string().min(1, { message: "Required" }),
   delay: int32().optional(),
-  priority: int32().optional(),
+  priority: int32(INT32_MIN).optional(),
   max_downloads: int32().optional(),
   max_downloads_unit: z.string().optional(),
-  max_downloads_period: int32().min(1).optional(),
+  max_downloads_period: int32(1).optional(),
   max_downloads_window_type: z.string().optional(),
   log_score: int32().optional(),
   min_seeders: int32().optional(),

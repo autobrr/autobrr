@@ -381,46 +381,48 @@ func (f *FilterUpdate) Validate() error {
 type numericField struct {
 	name  string
 	value int64
+	min   int64
 }
 
 // validateNumbers rejects values that do not fit the INTEGER columns. SQLite
 // stores them anyway, while Postgres errors halfway through saving the filter.
+// The fields stay signed in Go so stored negative values can still be read.
 func (f *Filter) validateNumbers() error {
 	fields := []numericField{
-		{"delay", int64(f.Delay)},
-		{"max_downloads", int64(f.MaxDownloads)},
-		{"max_downloads_period", int64(f.MaxDownloadsPeriod)},
-		{"log_score", int64(f.LogScore)},
-		{"min_seeders", int64(f.MinSeeders)},
-		{"max_seeders", int64(f.MaxSeeders)},
-		{"min_leechers", int64(f.MinLeechers)},
-		{"max_leechers", int64(f.MaxLeechers)},
+		{name: "delay", value: int64(f.Delay)},
+		{name: "max_downloads", value: int64(f.MaxDownloads)},
+		{name: "max_downloads_period", value: int64(f.MaxDownloadsPeriod)},
+		{name: "log_score", value: int64(f.LogScore)},
+		{name: "min_seeders", value: int64(f.MinSeeders)},
+		{name: "max_seeders", value: int64(f.MaxSeeders)},
+		{name: "min_leechers", value: int64(f.MinLeechers)},
+		{name: "max_leechers", value: int64(f.MaxLeechers)},
 	}
 
 	for i, external := range f.External {
 		prefix := fmt.Sprintf("external[%d].", i)
 		fields = append(fields,
-			numericField{prefix + "exec_expect_status", int64(external.ExecExpectStatus)},
-			numericField{prefix + "webhook_expect_status", int64(external.WebhookExpectStatus)},
-			numericField{prefix + "webhook_retry_attempts", int64(external.WebhookRetryAttempts)},
-			numericField{prefix + "webhook_retry_delay_seconds", int64(external.WebhookRetryDelaySeconds)},
+			numericField{name: prefix + "exec_expect_status", value: int64(external.ExecExpectStatus), min: math.MinInt32},
+			numericField{name: prefix + "webhook_expect_status", value: int64(external.WebhookExpectStatus)},
+			numericField{name: prefix + "webhook_retry_attempts", value: int64(external.WebhookRetryAttempts)},
+			numericField{name: prefix + "webhook_retry_delay_seconds", value: int64(external.WebhookRetryDelaySeconds)},
 		)
 	}
 
 	for i, action := range f.Actions {
 		prefix := fmt.Sprintf("actions[%d].", i)
 		fields = append(fields,
-			numericField{prefix + "limit_upload_speed", action.LimitUploadSpeed},
-			numericField{prefix + "limit_download_speed", action.LimitDownloadSpeed},
-			numericField{prefix + "limit_seed_time", action.LimitSeedTime},
-			numericField{prefix + "reannounce_interval", action.ReAnnounceInterval},
-			numericField{prefix + "reannounce_max_attempts", action.ReAnnounceMaxAttempts},
+			numericField{name: prefix + "limit_upload_speed", value: action.LimitUploadSpeed},
+			numericField{name: prefix + "limit_download_speed", value: action.LimitDownloadSpeed},
+			numericField{name: prefix + "limit_seed_time", value: action.LimitSeedTime},
+			numericField{name: prefix + "reannounce_interval", value: action.ReAnnounceInterval},
+			numericField{name: prefix + "reannounce_max_attempts", value: action.ReAnnounceMaxAttempts},
 		)
 	}
 
 	for _, field := range fields {
-		if field.value < math.MinInt32 || field.value > math.MaxInt32 {
-			return errors.Wrap(ErrFilterValueOutOfRange, "validation: %s must be between %d and %d, got %d", field.name, math.MinInt32, math.MaxInt32, field.value)
+		if field.value < field.min || field.value > math.MaxInt32 {
+			return errors.Wrap(ErrFilterValueOutOfRange, "validation: %s must be between %d and %d, got %d", field.name, field.min, math.MaxInt32, field.value)
 		}
 	}
 

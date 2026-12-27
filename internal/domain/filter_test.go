@@ -2461,11 +2461,15 @@ func TestFilter_ValidateNumbers(t *testing.T) {
 		filter  Filter
 		wantErr string
 	}{
-		{name: "max_int32", filter: Filter{MaxDownloads: math.MaxInt32, Delay: math.MinInt32}},
+		{name: "max_int32", filter: Filter{MaxDownloads: math.MaxInt32}},
 		{name: "delay", filter: Filter{Delay: tooLarge}, wantErr: "delay"},
 		{name: "max_downloads", filter: Filter{MaxDownloads: math.MaxInt32 + 1}, wantErr: "max_downloads"},
-		{name: "max_downloads_negative", filter: Filter{MaxDownloads: math.MinInt32 - 1}, wantErr: "max_downloads"},
+		{name: "max_downloads_negative", filter: Filter{MaxDownloads: -1}, wantErr: "max_downloads"},
 		{name: "max_downloads_period", filter: Filter{MaxDownloadsPeriod: tooLarge}, wantErr: "max_downloads_period"},
+		{name: "negative_priority", filter: Filter{Priority: -1}},
+		{name: "negative_exit_status", filter: Filter{External: []FilterExternal{{ExecExpectStatus: -1}}}},
+		{name: "negative_webhook_status", filter: Filter{External: []FilterExternal{{WebhookExpectStatus: -1}}}, wantErr: "external[0].webhook_expect_status"},
+		{name: "negative_reannounce", filter: Filter{Actions: []*Action{{ReAnnounceInterval: -1}}}, wantErr: "actions[0].reannounce_interval"},
 		{name: "log_score", filter: Filter{LogScore: tooLarge}, wantErr: "log_score"},
 		{name: "min_seeders", filter: Filter{MinSeeders: tooLarge}, wantErr: "min_seeders"},
 		{name: "max_leechers", filter: Filter{MaxLeechers: tooLarge}, wantErr: "max_leechers"},
@@ -2494,6 +2498,7 @@ func TestFilterUpdate_Validate(t *testing.T) {
 	assert.NoError(t, (&FilterUpdate{}).Validate())
 	assert.NoError(t, (&FilterUpdate{MaxDownloads: new(10)}).Validate())
 	assert.ErrorIs(t, (&FilterUpdate{MaxDownloads: new(1000000000000)}).Validate(), ErrFilterValueOutOfRange)
+	assert.ErrorIs(t, (&FilterUpdate{Delay: new(-1)}).Validate(), ErrFilterValueOutOfRange)
 	assert.ErrorIs(t, (&FilterUpdate{MaxSeeders: new(1000000000000)}).Validate(), ErrFilterValueOutOfRange)
 	assert.ErrorIs(t, (&FilterUpdate{External: []FilterExternal{{ExecExpectStatus: 1000000000000}}}).Validate(), ErrFilterValueOutOfRange)
 }

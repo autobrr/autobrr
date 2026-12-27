@@ -54,7 +54,7 @@ const save = () => act(async () => {
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 });
 
-test.each(["delay", "priority", "max_downloads"])("%s outside the int32 range blocks saving until corrected", async (field) => {
+async function renderField(field: string) {
   const filter = {
     id: 1,
     name: "Test filter",
@@ -79,12 +79,32 @@ test.each(["delay", "priority", "max_downloads"])("%s outside the int32 range bl
     return element as HTMLInputElement;
   });
 
-  fireEvent.change(input, { target: { value: "1000000000000" } });
+  return { update, input };
+}
+
+test.each([
+  { field: "delay", value: "1000000000000", min: 0 },
+  { field: "delay", value: "-1", min: 0 },
+  { field: "max_downloads", value: "1000000000000", min: 0 },
+  { field: "max_downloads", value: "-1", min: 0 },
+  { field: "priority", value: "1000000000000", min: -2147483648 }
+])("$field set to $value blocks saving until corrected", async ({ field, value, min }) => {
+  const { update, input } = await renderField(field);
+
+  fireEvent.change(input, { target: { value } });
   await save();
   expect(update).not.toHaveBeenCalled();
-  expect(screen.getByText("Must be a whole number between -2147483648 and 2147483647")).toBeTruthy();
+  expect(screen.getByText(`Must be a whole number between ${min} and 2147483647`)).toBeTruthy();
 
   fireEvent.change(input, { target: { value: "2147483647" } });
   await save();
   await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ [field]: 2147483647 })));
+});
+
+test("priority accepts negative values", async () => {
+  const { update, input } = await renderField("priority");
+
+  fireEvent.change(input, { target: { value: "-1" } });
+  await save();
+  await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ priority: -1 })));
 });
