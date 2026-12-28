@@ -79,7 +79,8 @@
       "save": "Uložit",
       "validationError": "Validace selhaly",
       "validationErrors": "Validace selhaly",
-      "mustSelectClient": "Musíte vybrat klienta"
+      "mustSelectClient": "Musíte vybrat klienta",
+      "numberOutOfRange": "Musí být celé číslo mezi {{min}} a {{max}}"
     },
     "importer": {
       "title": "Importovat filtr (v JSON nebo autodl-irssi formátu)",

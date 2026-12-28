@@ -79,7 +79,8 @@
     "save": "Spara",
     "validationError": "Valideringsfel",
     "validationErrors": "Valideringsfel",
-    "mustSelectClient": "Välj en klient"
+    "mustSelectClient": "Välj en klient",
+    "numberOutOfRange": "Måste vara ett heltal mellan {{min}} och {{max}}"
   },
   "importer": {
     "title": "Importera filter (JSON- eller autodl-irssi-format)",

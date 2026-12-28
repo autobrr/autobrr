@@ -79,7 +79,8 @@
     "save": "保存",
     "validationError": "校验错误",
     "validationErrors": "校验错误",
-    "mustSelectClient": "必须选择客户端"
+    "mustSelectClient": "必须选择客户端",
+    "numberOutOfRange": "必须是介于 {{min}} 和 {{max}} 之间的整数"
   },
   "importer": {
     "title": "导入过滤器（JSON 或 autodl-irssi 格式）",

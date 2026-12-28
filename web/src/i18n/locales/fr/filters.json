@@ -79,7 +79,8 @@
     "save": "Enregistrer",
     "validationError": "Erreur de validation",
     "validationErrors": "Erreurs de validation",
-    "mustSelectClient": "Un client doit être sélectionné"
+    "mustSelectClient": "Un client doit être sélectionné",
+    "numberOutOfRange": "Doit être un nombre entier entre {{min}} et {{max}}"
   },
   "importer": {
     "title": "Importer un filtre (en format JSON ou autodl-irssi)",
