@@ -776,13 +776,15 @@ const NotificationTypeSelector = () => {
             value={field.state.value && notificationTypeOptions.find(o => o.value == field.state.value)}
             onChange={(option: unknown) => {
               // Reset clears the provider-specific fields; the shared ones carry over to the new type.
-              const { name, enabled, events, type } = form.state.values as ServiceNotification;
+              const { name, enabled, events } = form.state.values as ServiceNotification;
               form.reset();
+              // Reset restores the saved token even after several changes of provider.
+              const { type: savedType } = form.state.values as ServiceNotification;
               form.setFieldValue("name", name, { dontUpdateMeta: true });
               form.setFieldValue("enabled", enabled, { dontUpdateMeta: true });
               form.setFieldValue("events", events, { dontUpdateMeta: true });
               const opt = option as OptionBasicTyped<NotificationType> | null;
-              if (type !== opt?.value && (type === "WXPUSHER" || opt?.value === "WXPUSHER"))
+              if (savedType !== opt?.value && (savedType === "WXPUSHER" || opt?.value === "WXPUSHER"))
                 form.setFieldValue("token", "", { dontUpdateMeta: true });
               field.handleChange(opt?.value ?? "");
             }}

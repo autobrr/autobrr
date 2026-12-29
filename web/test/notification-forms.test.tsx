@@ -268,3 +268,28 @@ test("switching to WxPusher requires its own token", async () => {
   expect(update).not.toHaveBeenCalled();
   expect(screen.getByText("Enter one personal token starting with SPT_.")).toBeTruthy();
 });
+
+test.each([["Bark"], ["Discord", "Bark"]])("a saved WxPusher token stays out of Bark when switching via %s", async (...providers) => {
+  const update = vi.spyOn(APIClient.notifications, "update").mockResolvedValue(undefined as never);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NotificationUpdateForm isOpen={true} toggle={() => {}} data={wxPusher} />
+    </QueryClientProvider>
+  );
+
+  for (const provider of providers) {
+    const picker = document.querySelector("input[id^='react-select'][id$='-input']") as HTMLInputElement;
+    fireEvent.keyDown(picker, { key: "ArrowDown", keyCode: 40 });
+    await act(async () => {
+      fireEvent.click(await screen.findByText(provider));
+    });
+  }
+
+  expect((screen.getByLabelText(/^Device Key/) as HTMLInputElement).value).toBe("");
+  fireEvent.change(screen.getByLabelText(/^Server URL/), { target: { value: "https://api.day.app" } });
+  await act(async () => {
+    fireEvent.click(screen.getByText("Save"));
+  });
+  expect(update).not.toHaveBeenCalled();
+  expect(await screen.findByText("Required")).toBeTruthy();
+});
