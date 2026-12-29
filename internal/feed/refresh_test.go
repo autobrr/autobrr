@@ -5,6 +5,8 @@ package feed
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -747,6 +749,59 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 
 		assert.Equal(t, []int{0, 2}, src.offsets)
 	})
+}
+
+func TestSource_fetch_badPubDateKeepsItems(t *testing.T) {
+	const response = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+<item>
+<title>Named.Zone</title>
+<guid>1</guid>
+<pubDate>Tue, 29 Dec 2026 16:34:42 GMT</pubDate>
+</item>
+<item>
+<title>Bad.Date</title>
+<guid>2</guid>
+<pubDate>29/12/2026 16:34</pubDate>
+</item>
+<item>
+<title>Numeric.Offset</title>
+<guid>3</guid>
+<pubDate>Tue, 29 Dec 2026 16:34:42 +0000</pubDate>
+</item>
+</channel>
+</rss>`
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xml")
+
+		if r.URL.Query().Get("t") == "caps" {
+			_, _ = w.Write([]byte(`<caps/>`))
+			return
+		}
+
+		_, _ = w.Write([]byte(response))
+	}))
+	defer srv.Close()
+
+	for _, feedType := range []domain.FeedType{domain.FeedTypeNewznab, domain.FeedTypeTorznab} {
+		t.Run(string(feedType), func(t *testing.T) {
+			f := &domain.Feed{Type: string(feedType), URL: srv.URL}
+
+			src, err := (&Service{}).newSource(t.Context(), f, zerolog.Nop())
+			require.NoError(t, err)
+
+			res, err := src.fetch(t.Context(), 0)
+			require.NoError(t, err)
+			require.Len(t, res.entries, 3)
+
+			want := time.Date(2026, time.December, 29, 16, 34, 42, 0, time.UTC)
+			assert.Equal(t, want, res.entries[0].pubDate.UTC())
+			assert.True(t, res.entries[1].pubDate.IsZero(), "a bad date is unknown")
+			assert.Equal(t, want, res.entries[2].pubDate.UTC())
+		})
+	}
 }
 
 func TestNewHTTPClientTimeout(t *testing.T) {

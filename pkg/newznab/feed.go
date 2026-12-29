@@ -224,6 +224,9 @@ func (f *FeedItem) parseAttributes() {
 	}
 }
 
+// dateLayouts are the RSS date formats, with a numeric offset or a named zone like GMT.
+var dateLayouts = []string{time.RFC1123Z, time.RFC1123}
+
 // Time credits: https://github.com/mrobinsn/go-newznab/blob/cd89d9c56447859fa1298dc9a0053c92c45ac7ef/newznab/structs.go#L150
 type Time struct {
 	time.Time
@@ -245,16 +248,19 @@ func (t *Time) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 func (t *Time) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 	var raw string
 
-	err := d.DecodeElement(&raw, &start)
-	if err != nil {
+	if err := d.DecodeElement(&raw, &start); err != nil {
 		return errors.Wrap(err, "could not decode element")
 	}
 
-	date, err := time.Parse(time.RFC1123Z, raw)
-	if err != nil {
-		return errors.Wrap(err, "could not parse date")
+	for _, layout := range dateLayouts {
+		if date, err := time.Parse(layout, raw); err == nil {
+			t.Time = date
+			return nil
+		}
 	}
 
-	*t = Time{date}
+	// one bad date must not fail the whole feed, a zero time means unknown
+	t.Time = time.Time{}
+
 	return nil
 }
