@@ -77,7 +77,7 @@ func (c *Client) SendMessage(ctx context.Context, content string) error {
 	req.Header.Set("User-Agent", meta.GetUserAgent())
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return errors.Wrap(sharedhttp.RedactError(err), "could not send WxPusher request")
+		return errors.Wrap(sharedhttp.RedactError(err, c.token), "could not send WxPusher request")
 	}
 	defer resp.Body.Close()
 	c.log.Trace().Int("status_code", resp.StatusCode).Msg("response status")
@@ -88,7 +88,7 @@ func (c *Client) SendMessage(ctx context.Context, content string) error {
 	const maxReply = 16 << 10
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxReply+1))
 	if err != nil {
-		return errors.Wrap(err, "could not read WxPusher response")
+		return errors.Wrap(sharedhttp.RedactError(err, c.token), "could not read WxPusher response")
 	}
 	if len(body) > maxReply {
 		return errors.New("WxPusher response is larger than %d bytes", maxReply)

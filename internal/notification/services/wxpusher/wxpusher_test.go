@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
@@ -70,7 +71,7 @@ func TestSendMessage(t *testing.T) {
 
 func TestSendMessageTransportFailure(t *testing.T) {
 	t.Parallel()
-	errDial := errors.New("connection refused")
+	errDial := errors.New("connection refused for SPT_example")
 	client := NewSender(zerolog.Nop(), "SPT_example")
 	client.httpClient.Transport = transportFunc(func(req *http.Request) (*http.Response, error) {
 		if err := req.Context().Err(); err != nil {
@@ -84,6 +85,18 @@ func TestSendMessageTransportFailure(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	require.ErrorIs(t, client.SendMessage(ctx, "test"), context.Canceled)
+}
+
+func TestSendMessageReadFailure(t *testing.T) {
+	t.Parallel()
+	errRead := errors.New("read failed for SPT_example")
+	client := NewSender(zerolog.Nop(), "SPT_example")
+	client.httpClient.Transport = transportFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(iotest.ErrReader(errRead))}, nil
+	})
+	err := client.SendMessage(t.Context(), "test")
+	require.ErrorIs(t, err, errRead)
+	require.NotContains(t, err.Error(), "SPT_example")
 }
 
 func TestSendMessageMalformedRedirect(t *testing.T) {
