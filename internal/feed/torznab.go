@@ -132,6 +132,8 @@ func (s *torznabSource) toRelease(item *torznab.FeedItem) *domain.Release {
 		}
 	}
 
+	rls.Category = item.Categories.MainName()
+
 	// map torznab categories ID and Name into rls.Categories
 	// so we can filter on both ID and Name
 	for _, category := range item.Categories {

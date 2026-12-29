@@ -83,9 +83,7 @@ func (s *newznabSource) toRelease(item *newznab.FeedItem) *domain.Release {
 		}
 	}
 
-	if len(item.Categories) == 1 {
-		rls.Category = item.Categories[0].Name
-	}
+	rls.Category = item.Categories.MainName()
 
 	// map newznab categories ID and Name into rls.Categories
 	// so we can filter on both ID and Name
