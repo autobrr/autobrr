@@ -80,11 +80,25 @@ irc:
           infourl: "https://curupira.cc/releases/{{ .releaseId }}"
         mappings:
           categoryEnum:
-            # Newznab IDs
+            # IDs from the Curupira caps
+            "1000":
+              category: "Console"
+            "1050":
+              category: "Console/XBox 360"
+            "1090":
+              category: "Console/Other"
+            "1110":
+              category: "Console/3DS"
+            "1130":
+              category: "Console/WiiU"
+            "1180":
+              category: "Console/PS4"
             "2000":
               category: "Movies"
             "2010":
               category: "Movies/Foreign"
+            "2020":
+              category: "Movies/Other"
             "2030":
               category: "Movies/SD"
             "2040":
@@ -93,16 +107,30 @@ irc:
               category: "Movies/UHD"
             "2050":
               category: "Movies/BluRay"
+            "2060":
+              category: "Movies/3D"
             "3000":
               category: "Audio"
             "3010":
               category: "Audio/MP3"
+            "3020":
+              category: "Audio/Video"
             "3030":
               category: "Audio/Audiobook"
             "3040":
               category: "Audio/Lossless"
+            "4000":
+              category: "PC"
+            "4030":
+              category: "PC/Mac"
+            "4040":
+              category: "PC/Mobile-Other"
+            "4050":
+              category: "PC/Games"
             "5000":
               category: "TV"
+            "5010":
+              category: "TV/WEB-DL"
             "5020":
               category: "TV/Foreign"
             "5030":
@@ -111,8 +139,8 @@ irc:
               category: "TV/HD"
             "5045":
               category: "TV/UHD"
-            "5060":
-              category: "TV/Sport"
+            "5050":
+              category: "TV/Other"
             "5070":
               category: "TV/Anime"
             "5080":
@@ -130,10 +158,24 @@ irc:
             "8010":
               category: "Other/Misc"
             # Nomes de categorias padrão Newznab
+            "Console":
+              category: "Console"
+            "Console/XBox 360":
+              category: "Console/XBox 360"
+            "Console/Other":
+              category: "Console/Other"
+            "Console/3DS":
+              category: "Console/3DS"
+            "Console/WiiU":
+              category: "Console/WiiU"
+            "Console/PS4":
+              category: "Console/PS4"
             "Movies":
               category: "Movies"
             "Movies/Foreign":
               category: "Movies/Foreign"
+            "Movies/Other":
+              category: "Movies/Other"
             "Movies/SD":
               category: "Movies/SD"
             "Movies/HD":
@@ -142,16 +184,30 @@ irc:
               category: "Movies/UHD"
             "Movies/BluRay":
               category: "Movies/BluRay"
+            "Movies/3D":
+              category: "Movies/3D"
             "Audio":
               category: "Audio"
             "Audio/MP3":
               category: "Audio/MP3"
+            "Audio/Video":
+              category: "Audio/Video"
             "Audio/Audiobook":
               category: "Audio/Audiobook"
             "Audio/Lossless":
               category: "Audio/Lossless"
+            "PC":
+              category: "PC"
+            "PC/Mac":
+              category: "PC/Mac"
+            "PC/Mobile-Other":
+              category: "PC/Mobile-Other"
+            "PC/Games":
+              category: "PC/Games"
             "TV":
               category: "TV"
+            "TV/WEB-DL":
+              category: "TV/WEB-DL"
             "TV/Foreign":
               category: "TV/Foreign"
             "TV/SD":
@@ -160,8 +216,8 @@ irc:
               category: "TV/HD"
             "TV/UHD":
               category: "TV/UHD"
-            "TV/Sport":
-              category: "TV/Sport"
+            "TV/Other":
+              category: "TV/Other"
             "TV/Anime":
               category: "TV/Anime"
             "TV/Documentary":
