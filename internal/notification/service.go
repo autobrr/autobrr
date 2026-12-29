@@ -508,6 +508,14 @@ func (s *Service) Store(ctx context.Context, notification *domain.Notification) 
 	return nil
 }
 
+func savedNotificationToken(target domain.NotificationType, existing *domain.Notification) string {
+	// A redacted SPT must never be replayed against a different provider's URL.
+	if target != existing.Type && (target == domain.NotificationTypeWxPusher || existing.Type == domain.NotificationTypeWxPusher) {
+		return ""
+	}
+	return existing.Token
+}
+
 func (s *Service) Update(ctx context.Context, notification *domain.Notification) error {
 	s.stateMu.Lock()
 	defer s.stateMu.Unlock()
@@ -529,7 +537,7 @@ func (s *Service) Update(ctx context.Context, notification *domain.Notification)
 		notification.Password = existing.Password
 	}
 	if domain.IsRedactedString(notification.Token) {
-		notification.Token = existing.Token
+		notification.Token = savedNotificationToken(notification.Type, existing)
 	}
 	if domain.IsRedactedString(notification.APIKey) {
 		notification.APIKey = existing.APIKey
@@ -680,6 +688,8 @@ func (s *Service) newSender(notification *domain.Notification) Sender {
 		return NewTelegramSender(s.log, notification)
 	case domain.NotificationTypeWebhook:
 		return NewWebhookSender(s.log, notification)
+	case domain.NotificationTypeWxPusher:
+		return NewWxPusherSender(s.log, notification)
 	case domain.NotificationTypeBuiltin:
 		return NewBuiltinSender(notification, s)
 	default:
@@ -731,7 +741,7 @@ func (s *Service) Test(ctx context.Context, notification *domain.Notification) e
 			notification.Password = existing.Password
 		}
 		if domain.IsRedactedString(notification.Token) {
-			notification.Token = existing.Token
+			notification.Token = savedNotificationToken(notification.Type, existing)
 		}
 		if domain.IsRedactedString(notification.APIKey) {
 			notification.APIKey = existing.APIKey

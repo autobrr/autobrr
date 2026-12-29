@@ -16,6 +16,8 @@ import (
 // Notifiarr API keys are lowercase UUIDs; anything else is rejected by notifiarr.com.
 var rxpNotifiarrAPIKey = regexp.MustCompile(`^[a-z0-9-]{36}$`)
 
+var rxpWxPusherSPT = regexp.MustCompile(`^SPT_[A-Za-z0-9_-]+$`)
+
 type Notification struct {
 	ID            int                  `json:"id"`
 	Name          string               `json:"name"`
@@ -91,6 +93,8 @@ func (n *Notification) IsEnabled() bool {
 		if n.Token != "" && n.Channel != "" {
 			return true
 		}
+	case NotificationTypeWxPusher:
+		return rxpWxPusherSPT.MatchString(n.Token)
 	case NotificationTypeWebhook:
 		if n.Webhook != "" {
 			return true
@@ -149,6 +153,10 @@ func (n *Notification) Validate() error {
 		}
 		if strings.TrimSpace(n.Channel) == "" {
 			return errors.Wrap(ErrNotificationInvalid, "missing telegram chat id")
+		}
+	case NotificationTypeWxPusher:
+		if !rxpWxPusherSPT.MatchString(n.Token) {
+			return errors.Wrap(ErrNotificationInvalid, "invalid WxPusher Simple Push token")
 		}
 	case NotificationTypeBuiltin:
 	default:
@@ -225,6 +233,7 @@ const (
 	NotificationTypeShoutrrr  NotificationType = "SHOUTRRR"
 	NotificationTypeWebhook   NotificationType = "WEBHOOK"
 	NotificationTypeBark      NotificationType = "BARK"
+	NotificationTypeWxPusher  NotificationType = "WXPUSHER"
 	NotificationTypeBuiltin   NotificationType = "BUILTIN"
 )
 

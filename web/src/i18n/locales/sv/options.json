@@ -181,6 +181,7 @@
     "SHOUTRRR": "Shoutrrr",
     "TELEGRAM": "Telegram",
     "WEBHOOK": "Webhook",
+    "WXPUSHER": "WxPusher",
     "BUILTIN": "Inbyggd"
   },
   "event": {

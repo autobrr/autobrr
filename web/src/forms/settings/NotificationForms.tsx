@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { APIClient } from "@api/APIClient";
 import { NotificationKeys } from "@api/query_keys";
 import { PushoverSoundsQueryOptions } from "@api/queries";
-import { ExternalFilterWebhookMethodOptions, getEventOptions, getNotificationTypeOptions, OptionBasicTyped, PushoverSoundOptions, SelectOption } from "@domain/constants";
+import { ExternalFilterWebhookMethodOptions, getEventOptions, getNotificationTypeOptions, OptionBasicTyped, PushoverSoundOptions } from "@domain/constants";
 import { useAppForm, useFormContext, useFormValue, fieldErrors } from "@hooks/form";
 import { useTestAction } from "@hooks/useTestAction";
 import type { FormFieldErrors } from "@hooks/form";
@@ -329,6 +329,26 @@ function FormFieldsNtfy() {
   );
 }
 
+function FormFieldsWxPusher() {
+  const { t } = useTranslation("settings");
+  return (
+    <div className="border-t border-gray-200 dark:border-gray-700 py-4">
+      <div className="px-4">
+        <h2 className="text-lg font-medium text-gray-900 dark:text-white">
+          {t("forms.notification.settings")}
+        </h2>
+      </div>
+
+      <PasswordFieldWide
+        name="token"
+        label={t("forms.notification.wxPusherToken")}
+        help={t("forms.notification.wxPusherTokenHelp")}
+        required={true}
+      />
+    </div>
+  );
+}
+
 function FormFieldsBark() {
   const { t } = useTranslation("settings");
   const levelOptions: OptionBasicTyped<number>[] = [
@@ -502,6 +522,7 @@ const componentMap: componentMapType = {
   GOTIFY: <FormFieldsGotify />,
   NTFY: <FormFieldsNtfy />,
   BARK: <FormFieldsBark />,
+  WXPUSHER: <FormFieldsWxPusher />,
   SHOUTRRR: <FormFieldsShoutrrr />,
   LUNASEA: <FormFieldsLunaSea />,
   WEBHOOK: <FormFieldsGenericWebhook />,
@@ -518,6 +539,7 @@ const NOTIFICATION_REQUIRED_FIELDS: Partial<Record<NotificationType, Notificatio
   GOTIFY: ["host", "token"],
   NTFY: ["host"],
   BARK: ["host", "token"],
+  WXPUSHER: ["token"],
   SHOUTRRR: ["host"],
   LUNASEA: ["webhook"],
   WEBHOOK: ["webhook"]
@@ -544,7 +566,7 @@ interface NotificationFormValues extends Partial<Record<NotificationRequiredFiel
   type: NotificationType | "";
 }
 
-const validateNotification = (values: NotificationFormValues, required: string, invalidApiKey: string, invalidUrl: string) => {
+const validateNotification = (values: NotificationFormValues, required: string, invalidApiKey: string, invalidUrl: string, invalidSpt: string) => {
   const errors: FormFieldErrors = {};
   if (!values.name)
     errors.name = required;
@@ -558,6 +580,9 @@ const validateNotification = (values: NotificationFormValues, required: string, 
 
   if (values.type === "NOTIFIARR" && values.api_key && values.api_key !== "<redacted>" && !NOTIFIARR_API_KEY.test(values.api_key))
     errors.api_key = invalidApiKey;
+
+  if (values.type === "WXPUSHER" && values.token?.trim() && values.token !== "<redacted>" && !/^SPT_[a-zA-Z0-9_-]+$/.test(values.token))
+    errors.token = invalidSpt;
 
   if (values.type === "BARK" && values.host && !isBarkServerUrl(values.host))
     errors.host = invalidUrl;
@@ -605,7 +630,8 @@ function NotificationAddFormPanel({ toggle }: NotificationAddFormPanelProps) {
     values,
     t("settings:forms.notification.required"),
     t("settings:forms.notification.notifiarrApiKeyInvalid"),
-    t("settings:forms.notification.barkServerUrlInvalid")
+    t("settings:forms.notification.barkServerUrlInvalid"),
+    t("settings:forms.notification.wxPusherTokenInvalid")
   );
 
   const initialValues = {
@@ -750,12 +776,14 @@ const NotificationTypeSelector = () => {
             value={field.state.value && notificationTypeOptions.find(o => o.value == field.state.value)}
             onChange={(option: unknown) => {
               // Reset clears the provider-specific fields; the shared ones carry over to the new type.
-              const { name, enabled, events } = form.state.values as ServiceNotification;
+              const { name, enabled, events, type } = form.state.values as ServiceNotification;
               form.reset();
               form.setFieldValue("name", name, { dontUpdateMeta: true });
               form.setFieldValue("enabled", enabled, { dontUpdateMeta: true });
               form.setFieldValue("events", events, { dontUpdateMeta: true });
-              const opt = option as SelectOption | null;
+              const opt = option as OptionBasicTyped<NotificationType> | null;
+              if (type !== opt?.value && (type === "WXPUSHER" || opt?.value === "WXPUSHER"))
+                form.setFieldValue("token", "", { dontUpdateMeta: true });
               field.handleChange(opt?.value ?? "");
             }}
             options={notificationTypeOptions}
@@ -995,7 +1023,8 @@ export function NotificationUpdateForm({ isOpen, toggle, data: notification }: U
         values,
         t("settings:forms.notification.required"),
         t("settings:forms.notification.notifiarrApiKeyInvalid"),
-        t("settings:forms.notification.barkServerUrlInvalid")
+        t("settings:forms.notification.barkServerUrlInvalid"),
+        t("settings:forms.notification.wxPusherTokenInvalid")
       )}
       test={{ fn: (values) => APIClient.notifications.test(values as ServiceNotification), successMessage: t("settings:panel.testPassed") }}
     >

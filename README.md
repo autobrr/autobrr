@@ -73,7 +73,7 @@ qBittorrent, Deluge, r(u)Torrent, and Transmission. You don't need to use the *a
 - Great container support (Docker, k8s/Kubernetes)
 - Database engine supporting both PostgreSQL and SQLite
 - Authentication support including built-in auth and OpenID Connect (OIDC)
-- Notifications (Discord, Telegram, Notifiarr, Pushover, Gotify, Shoutrrr, ntfy)
+- Notifications (Discord, Telegram, Notifiarr, Pushover, Gotify, Shoutrrr, ntfy, WxPusher)
 - One autobrr instance can communicate with multiple clients (torrent, Usenet, and \*arr) on remote servers
 - Base path / Subfolder (and subdomain) support for convenient reverse-proxy support
 

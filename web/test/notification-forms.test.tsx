@@ -214,3 +214,57 @@ test.each([
   expect(update).not.toHaveBeenCalled();
   expect(await screen.findByText(message)).toBeTruthy();
 });
+
+const wxPusher: ServiceNotification = {
+  id: 12,
+  name: "Phone",
+  enabled: true,
+  type: "WXPUSHER",
+  events: ["FEED_REFRESH_ERROR"],
+  token: "<redacted>"
+};
+
+test.each(["<redacted>", "SPT_example"])("saving WxPusher with token %s preserves the selected events", async (token) => {
+  const update = vi.spyOn(APIClient.notifications, "update").mockResolvedValue(undefined as never);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NotificationUpdateForm isOpen={true} toggle={() => {}} data={wxPusher} />
+    </QueryClientProvider>
+  );
+
+  const input = screen.getByLabelText(/^Simple Push token/) as HTMLInputElement;
+  expect(input.type).toBe("password");
+  if (token !== "<redacted>")
+    fireEvent.change(input, { target: { value: token } });
+
+  await act(async () => {
+    fireEvent.click(screen.getByText("Save"));
+  });
+
+  expect(update).toHaveBeenCalledTimes(1);
+  expect(update.mock.calls[0][0]).toMatchObject({ type: "WXPUSHER", token, events: wxPusher.events });
+});
+
+test("switching to WxPusher requires its own token", async () => {
+  const update = vi.spyOn(APIClient.notifications, "update").mockResolvedValue(undefined as never);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NotificationUpdateForm isOpen={true} toggle={() => {}} data={bark} />
+    </QueryClientProvider>
+  );
+
+  const picker = document.querySelector("input[id^='react-select'][id$='-input']") as HTMLInputElement;
+  fireEvent.keyDown(picker, { key: "ArrowDown", keyCode: 40 });
+  await act(async () => {
+    fireEvent.click(await screen.findByText("WxPusher"));
+  });
+
+  const input = screen.getByLabelText(/^Simple Push token/) as HTMLInputElement;
+  expect(input.value).toBe("");
+  fireEvent.change(input, { target: { value: "SPT_one,SPT_two" } });
+  await act(async () => {
+    fireEvent.click(screen.getByText("Save"));
+  });
+  expect(update).not.toHaveBeenCalled();
+  expect(screen.getByText("Enter one personal token starting with SPT_.")).toBeTruthy();
+});

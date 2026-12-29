@@ -36,7 +36,8 @@ const NOTIFICATION_TYPE_MAP: Record<string, string> = {
   "GOTIFY": "Gotify",
   "NTFY": "Ntfy",
   "SHOUTRRR": "Shoutrrr",
-  "WEBHOOK": "Webhook"
+  "WEBHOOK": "Webhook",
+  "WXPUSHER": "WxPusher"
 };
 
 export function Notifications() {

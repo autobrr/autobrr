@@ -112,6 +112,7 @@ const iconComponentMap: componentMapType = {
   SHOUTRRR: <span className={iconStyle}><NtfyIcon /> Shoutrrr</span>,
   LUNASEA: <span className={iconStyle}><LunaSeaIcon /> LunaSea</span>,
   WEBHOOK: <span className={iconStyle}><WebhookIcon /> Webhook</span>,
+  WXPUSHER: <span className={iconStyle}><BellIcon className="mr-2 h-5 w-5" /> WxPusher</span>,
   BUILTIN: <BuiltinTypeBadge />
 };
 
