@@ -1,3 +1,6 @@
+// Copyright (c) 2021 - 2025, Ludvig Lundgren and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 package wxpusher
 
 import (
@@ -6,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/autobrr/autobrr/internal/meta"
@@ -45,11 +49,18 @@ type pushRequest struct {
 
 type result struct {
 	Code    int             `json:"code"`
+	Msg     string          `json:"msg"`
+	Status  string          `json:"status"`
 	Success json.RawMessage `json:"success"`
 }
 
 func (r result) accepted() bool {
 	return r.Code == 1000 && (r.Success == nil || string(r.Success) == "true")
+}
+
+// WxPusher can echo the token back in its error messages.
+func (c *Client) redact(message string) string {
+	return strings.ReplaceAll(message, c.token, "<redacted>")
 }
 
 // SendMessage checks both the request and the individual recipient result.
@@ -66,10 +77,7 @@ func (c *Client) SendMessage(ctx context.Context, content string) error {
 	req.Header.Set("User-Agent", meta.GetUserAgent())
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		if ctx.Err() != nil {
-			return errors.Wrap(ctx.Err(), "WxPusher request interrupted")
-		}
-		return errors.New("WxPusher request failed")
+		return errors.Wrap(err, "could not send WxPusher request")
 	}
 	defer resp.Body.Close()
 	c.log.Trace().Int("status_code", resp.StatusCode).Msg("response status")
@@ -77,24 +85,30 @@ func (c *Client) SendMessage(ctx context.Context, content string) error {
 		return errors.New("WxPusher returned HTTP %d", resp.StatusCode)
 	}
 
-	// Error details may contain the token or recipient identifiers.
 	const maxReply = 16 << 10
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxReply+1))
-	if err != nil || len(body) > maxReply {
-		return errors.New("could not read WxPusher response")
+	if err != nil {
+		return errors.Wrap(err, "could not read WxPusher response")
+	}
+	if len(body) > maxReply {
+		return errors.New("WxPusher response is larger than %d bytes", maxReply)
 	}
 	var reply struct {
 		result
 		Data []result `json:"data"`
 	}
-	if json.Unmarshal(body, &reply) != nil {
-		return errors.New("invalid WxPusher response")
+	if err := json.Unmarshal(body, &reply); err != nil {
+		return errors.Wrap(err, "could not decode WxPusher response")
 	}
 	if !reply.accepted() {
-		return errors.New("WxPusher rejected the notification (code %d)", reply.Code)
+		return errors.New("WxPusher rejected the notification: %s code: %d", c.redact(reply.Msg), reply.Code)
 	}
-	if len(reply.Data) != 1 || !reply.Data[0].accepted() {
-		return errors.New("WxPusher did not confirm acceptance for the recipient")
+	if len(reply.Data) != 1 {
+		return errors.New("WxPusher returned %d recipient results, expected 1", len(reply.Data))
 	}
+	if recipient := reply.Data[0]; !recipient.accepted() {
+		return errors.New("WxPusher rejected the recipient: %s code: %d", c.redact(recipient.Status), recipient.Code)
+	}
+
 	return nil
 }

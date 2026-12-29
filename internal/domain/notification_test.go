@@ -285,3 +285,24 @@ func TestNotification_MarshalJSON_RedactsSecrets(t *testing.T) {
 	require.NoError(t, json.Unmarshal(data, &got))
 	assert.Equal(t, "", got["webhook"])
 }
+
+func TestNotification_RestoreSecrets(t *testing.T) {
+	t.Parallel()
+
+	saved := Notification{Type: NotificationTypeNtfy, Webhook: "webhook", Token: "token", APIKey: "api-key", Password: "password"}
+	redacted := Notification{Webhook: RedactedStr, Token: RedactedStr, APIKey: RedactedStr, Password: RedactedStr}
+
+	sameType := redacted
+	sameType.Type = NotificationTypeNtfy
+	sameType.RestoreSecrets(&saved)
+	assert.Equal(t, saved, sameType)
+
+	otherType := redacted
+	otherType.Type = NotificationTypeGotify
+	otherType.RestoreSecrets(&saved)
+	assert.Equal(t, Notification{Type: NotificationTypeGotify}, otherType)
+
+	entered := Notification{Type: NotificationTypeGotify, Token: "new-token"}
+	entered.RestoreSecrets(&saved)
+	assert.Equal(t, "new-token", entered.Token)
+}

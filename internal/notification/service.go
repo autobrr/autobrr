@@ -508,14 +508,6 @@ func (s *Service) Store(ctx context.Context, notification *domain.Notification) 
 	return nil
 }
 
-func savedNotificationToken(target domain.NotificationType, existing *domain.Notification) string {
-	// A redacted SPT must never be replayed against a different provider's URL.
-	if target != existing.Type && (target == domain.NotificationTypeWxPusher || existing.Type == domain.NotificationTypeWxPusher) {
-		return ""
-	}
-	return existing.Token
-}
-
 func (s *Service) Update(ctx context.Context, notification *domain.Notification) error {
 	s.stateMu.Lock()
 	defer s.stateMu.Unlock()
@@ -530,18 +522,7 @@ func (s *Service) Update(ctx context.Context, notification *domain.Notification)
 		return domain.ErrNotificationBuiltin
 	}
 
-	if domain.IsRedactedString(notification.Webhook) {
-		notification.Webhook = existing.Webhook
-	}
-	if domain.IsRedactedString(notification.Password) {
-		notification.Password = existing.Password
-	}
-	if domain.IsRedactedString(notification.Token) {
-		notification.Token = savedNotificationToken(notification.Type, existing)
-	}
-	if domain.IsRedactedString(notification.APIKey) {
-		notification.APIKey = existing.APIKey
-	}
+	notification.RestoreSecrets(existing)
 
 	// Disabling must stay possible for rows saved before validation existed.
 	if notification.Enabled {
@@ -734,18 +715,7 @@ func (s *Service) Test(ctx context.Context, notification *domain.Notification) e
 			return err
 		}
 
-		if domain.IsRedactedString(notification.Webhook) {
-			notification.Webhook = existing.Webhook
-		}
-		if domain.IsRedactedString(notification.Password) {
-			notification.Password = existing.Password
-		}
-		if domain.IsRedactedString(notification.Token) {
-			notification.Token = savedNotificationToken(notification.Type, existing)
-		}
-		if domain.IsRedactedString(notification.APIKey) {
-			notification.APIKey = existing.APIKey
-		}
+		notification.RestoreSecrets(existing)
 	}
 
 	if err := notification.Validate(); err != nil {

@@ -166,6 +166,27 @@ func (n *Notification) Validate() error {
 	return nil
 }
 
+// RestoreSecrets replaces redacted secrets with the saved ones, or clears them when the type has changed.
+func (n *Notification) RestoreSecrets(saved *Notification) {
+	// Providers share these columns, so a secret saved for one type must not be sent to another.
+	if n.Type != saved.Type {
+		saved = &Notification{}
+	}
+
+	if IsRedactedString(n.Webhook) {
+		n.Webhook = saved.Webhook
+	}
+	if IsRedactedString(n.Token) {
+		n.Token = saved.Token
+	}
+	if IsRedactedString(n.APIKey) {
+		n.APIKey = saved.APIKey
+	}
+	if IsRedactedString(n.Password) {
+		n.Password = saved.Password
+	}
+}
+
 func (n Notification) MarshalJSON() ([]byte, error) {
 	type Alias Notification
 	return json.Marshal(&struct {

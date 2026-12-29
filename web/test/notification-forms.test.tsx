@@ -69,6 +69,8 @@ test("changing the type keeps the name, enabled flag and selected events", async
 
   expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe("Renamed");
 
+  fireEvent.change(document.querySelector("input[name='webhook']") as HTMLInputElement, { target: { value: "https://discord.com/api/webhooks/1/new" } });
+
   await act(async () => {
     fireEvent.click(screen.getByText("Save"));
   });
@@ -77,6 +79,7 @@ test("changing the type keeps the name, enabled flag and selected events", async
   expect(update.mock.calls[0][0]).toMatchObject({
     id: 7,
     type: "DISCORD",
+    webhook: "https://discord.com/api/webhooks/1/new",
     name: "Renamed",
     enabled: true,
     events: ["PUSH_APPROVED"]
@@ -245,7 +248,7 @@ test.each(["<redacted>", "SPT_example"])("saving WxPusher with token %s preserve
   expect(update.mock.calls[0][0]).toMatchObject({ type: "WXPUSHER", token, events: wxPusher.events });
 });
 
-test("a new WxPusher notification rejects the saved placeholder and accepts a valid token", async () => {
+test("a new WxPusher notification rejects an invalid token and accepts a valid token", async () => {
   const create = vi.spyOn(APIClient.notifications, "create").mockResolvedValue(undefined as never);
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -261,7 +264,7 @@ test("a new WxPusher notification rejects the saved placeholder and accepts a va
   });
 
   const input = screen.getByLabelText(/^Simple Push token/);
-  fireEvent.change(input, { target: { value: "<redacted>" } });
+  fireEvent.change(input, { target: { value: "AT_example" } });
   await act(async () => {
     fireEvent.click(screen.getByText("Save"));
   });
@@ -276,23 +279,7 @@ test("a new WxPusher notification rejects the saved placeholder and accepts a va
   expect(create.mock.calls[0][0]).toMatchObject({ type: "WXPUSHER", token: "SPT_example" });
 });
 
-test("editing WxPusher without a stored token rejects the saved placeholder", async () => {
-  const update = vi.spyOn(APIClient.notifications, "update").mockResolvedValue(undefined as never);
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <NotificationUpdateForm isOpen={true} toggle={() => {}} data={{ ...wxPusher, token: "" }} />
-    </QueryClientProvider>
-  );
-
-  fireEvent.change(screen.getByLabelText(/^Simple Push token/), { target: { value: "<redacted>" } });
-  await act(async () => {
-    fireEvent.click(screen.getByText("Save"));
-  });
-  expect(update).not.toHaveBeenCalled();
-  expect(screen.getByText("Enter one personal token starting with SPT_.")).toBeTruthy();
-});
-
-test.each(["SPT_one,SPT_two", "<redacted>"])("switching to WxPusher rejects %s", async (token) => {
+test("switching to WxPusher clears the saved token and rejects multiple tokens", async () => {
   const update = vi.spyOn(APIClient.notifications, "update").mockResolvedValue(undefined as never);
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -308,7 +295,7 @@ test.each(["SPT_one,SPT_two", "<redacted>"])("switching to WxPusher rejects %s",
 
   const input = screen.getByLabelText(/^Simple Push token/) as HTMLInputElement;
   expect(input.value).toBe("");
-  fireEvent.change(input, { target: { value: token } });
+  fireEvent.change(input, { target: { value: "SPT_one,SPT_two" } });
   await act(async () => {
     fireEvent.click(screen.getByText("Save"));
   });
@@ -339,4 +326,63 @@ test.each([["Bark"], ["Discord", "Bark"]])("a saved WxPusher token stays out of 
   });
   expect(update).not.toHaveBeenCalled();
   expect(await screen.findByText("Required")).toBeTruthy();
+});
+
+const telegram: ServiceNotification = {
+  id: 13,
+  name: "Bot",
+  enabled: true,
+  type: "TELEGRAM",
+  events: ["PUSH_APPROVED"],
+  token: "<redacted>",
+  channel: "123",
+  topic: "9"
+};
+
+const selectType = async (label: string) => {
+  const picker = document.querySelector("input[id^='react-select'][id$='-input']") as HTMLInputElement;
+  fireEvent.keyDown(picker, { key: "ArrowDown", keyCode: 40 });
+  await act(async () => {
+    fireEvent.click(await screen.findByRole("option", { name: label }));
+  });
+};
+
+const inputValue = (name: string) => (document.querySelector(`input[name='${name}']`) as HTMLInputElement).value;
+
+test("changing the type drops the saved provider's fields", async () => {
+  const update = vi.spyOn(APIClient.notifications, "update").mockResolvedValue(undefined as never);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NotificationUpdateForm isOpen={true} toggle={() => {}} data={telegram} />
+    </QueryClientProvider>
+  );
+
+  await selectType("Gotify");
+  expect(inputValue("token")).toBe("");
+
+  fireEvent.change(document.querySelector("input[name='host']") as HTMLInputElement, { target: { value: "https://gotify.example.com" } });
+  fireEvent.change(document.querySelector("input[name='token']") as HTMLInputElement, { target: { value: "app-token" } });
+  await act(async () => {
+    fireEvent.click(screen.getByText("Save"));
+  });
+
+  expect(update).toHaveBeenCalledTimes(1);
+  const submitted = update.mock.calls[0][0];
+  expect(submitted).toMatchObject({ id: 13, type: "GOTIFY", host: "https://gotify.example.com", token: "app-token" });
+  expect(submitted.channel).toBeUndefined();
+  expect(submitted.topic).toBeUndefined();
+});
+
+test("changing back to the saved type restores its fields", async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NotificationUpdateForm isOpen={true} toggle={() => {}} data={telegram} />
+    </QueryClientProvider>
+  );
+
+  await selectType("Gotify");
+  await selectType("Telegram");
+
+  expect(inputValue("token")).toBe("<redacted>");
+  expect(inputValue("channel")).toBe("123");
 });

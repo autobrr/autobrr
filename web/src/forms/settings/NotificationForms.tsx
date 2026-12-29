@@ -548,6 +548,8 @@ const NOTIFICATION_REQUIRED_FIELDS: Partial<Record<NotificationType, Notificatio
 // Notifiarr API keys are lowercase UUIDs; notifiarr.com rejects anything else.
 const NOTIFIARR_API_KEY = /^[a-z0-9-]{36}$/;
 
+const WXPUSHER_SPT = /^SPT_[A-Za-z0-9_-]+$/;
+
 // URL() alone is laxer than the backend's url.Parse: it trims whitespace and accepts "http:host"
 const isBarkServerUrl = (value: string) => {
   if (!/^https?:\/\/\S+$/i.test(value))
@@ -571,8 +573,7 @@ const validateNotification = (
   required: string,
   invalidApiKey: string,
   invalidUrl: string,
-  invalidSpt: string,
-  saved?: ServiceNotification
+  invalidSpt: string
 ) => {
   const errors: FormFieldErrors = {};
   if (!values.name)
@@ -588,11 +589,8 @@ const validateNotification = (
   if (values.type === "NOTIFIARR" && values.api_key && values.api_key !== "<redacted>" && !NOTIFIARR_API_KEY.test(values.api_key))
     errors.api_key = invalidApiKey;
 
-  if (values.type === "WXPUSHER" && values.token?.trim()) {
-    const keepSavedToken = saved?.type === "WXPUSHER" && saved.token === "<redacted>" && values.token === saved.token;
-    if (!keepSavedToken && !/^SPT_[a-zA-Z0-9_-]+$/.test(values.token))
-      errors.token = invalidSpt;
-  }
+  if (values.type === "WXPUSHER" && values.token && values.token !== "<redacted>" && !WXPUSHER_SPT.test(values.token))
+    errors.token = invalidSpt;
 
   if (values.type === "BARK" && values.host && !isBarkServerUrl(values.host))
     errors.host = invalidUrl;
@@ -785,17 +783,15 @@ const NotificationTypeSelector = () => {
             theme={selectTheme}
             value={field.state.value && notificationTypeOptions.find(o => o.value == field.state.value)}
             onChange={(option: unknown) => {
-              // Reset clears the provider-specific fields; the shared ones carry over to the new type.
-              const { name, enabled, events } = form.state.values as ServiceNotification;
+              const { id, name, enabled, events, used_by_filters } = form.state.values as ServiceNotification;
+              const opt = option as OptionBasicTyped<NotificationType> | null;
               form.reset();
-              // Reset restores the saved token even after several changes of provider.
-              const { type: savedType } = form.state.values as ServiceNotification;
+              // Reset brings back the saved provider's fields, which must not carry over to another type.
+              if (opt?.value !== form.state.values.type)
+                form.reset({ id, used_by_filters, event_sounds: {} }, { keepDefaultValues: true });
               form.setFieldValue("name", name, { dontUpdateMeta: true });
               form.setFieldValue("enabled", enabled, { dontUpdateMeta: true });
               form.setFieldValue("events", events, { dontUpdateMeta: true });
-              const opt = option as OptionBasicTyped<NotificationType> | null;
-              if (savedType !== opt?.value && (savedType === "WXPUSHER" || opt?.value === "WXPUSHER"))
-                form.setFieldValue("token", "", { dontUpdateMeta: true });
               field.handleChange(opt?.value ?? "");
             }}
             options={notificationTypeOptions}
@@ -1036,8 +1032,7 @@ export function NotificationUpdateForm({ isOpen, toggle, data: notification }: U
         t("settings:forms.notification.required"),
         t("settings:forms.notification.notifiarrApiKeyInvalid"),
         t("settings:forms.notification.barkServerUrlInvalid"),
-        t("settings:forms.notification.wxPusherTokenInvalid"),
-        notification
+        t("settings:forms.notification.wxPusherTokenInvalid")
       )}
       test={{ fn: (values) => APIClient.notifications.test(values as ServiceNotification), successMessage: t("settings:panel.testPassed") }}
     >

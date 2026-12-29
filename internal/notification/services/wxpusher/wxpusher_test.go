@@ -1,3 +1,6 @@
+// Copyright (c) 2021 - 2025, Ludvig Lundgren and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 package wxpusher
 
 import (
@@ -29,14 +32,14 @@ func TestSendMessage(t *testing.T) {
 		{"accepted", 200, accepted, ""},
 		{"redirect", 307, accepted, "HTTP 307"},
 		{"rate limit", 429, "SPT_example", "HTTP 429"},
-		{"invalid response", 200, "SPT_example", "invalid WxPusher response"},
-		{"oversized", 200, accepted + strings.Repeat(" ", 16<<10), "could not read"},
-		{"request rejected", 200, `{"code":1001,"msg":"SPT_example"}`, "rejected"},
+		{"invalid response", 200, "SPT_example", "could not decode WxPusher response"},
+		{"oversized", 200, accepted + strings.Repeat(" ", 16<<10), "larger than 16384 bytes"},
+		{"request rejected", 200, `{"code":1001,"msg":"unknown SPT_example"}`, "rejected the notification: unknown <redacted> code: 1001"},
 		{"unsuccessful", 200, `{"code":1000,"success":false,"data":[{"code":1000}]}`, "rejected"},
-		{"missing recipient", 200, `{"code":1000,"data":[]}`, "recipient"},
-		{"multiple recipients", 200, `{"code":1000,"data":[{"code":1000},{"code":1000}]}`, "recipient"},
-		{"recipient failed", 200, `{"code":1000,"data":[{"code":1001,"msg":"SPT_example"}]}`, "recipient"},
-		{"recipient unsuccessful", 200, `{"code":1000,"data":[{"code":1000,"success":false}]}`, "recipient"},
+		{"missing recipient", 200, `{"code":1000,"data":[]}`, "0 recipient results"},
+		{"multiple recipients", 200, `{"code":1000,"data":[{"code":1000},{"code":1000}]}`, "2 recipient results"},
+		{"recipient failed", 200, `{"code":1000,"data":[{"code":1001,"status":"blocked SPT_example"}]}`, "rejected the recipient: blocked <redacted> code: 1001"},
+		{"recipient unsuccessful", 200, `{"code":1000,"data":[{"code":1000,"success":false}]}`, "rejected the recipient"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var logs bytes.Buffer
@@ -67,14 +70,17 @@ func TestSendMessage(t *testing.T) {
 
 func TestSendMessageTransportFailure(t *testing.T) {
 	t.Parallel()
+	errDial := errors.New("connection refused")
 	client := NewSender(zerolog.Nop(), "SPT_example")
 	client.httpClient.Transport = transportFunc(func(req *http.Request) (*http.Response, error) {
 		if err := req.Context().Err(); err != nil {
 			return nil, err
 		}
-		return nil, errors.New("SPT_example")
+		return nil, errDial
 	})
-	require.EqualError(t, client.SendMessage(t.Context(), "test"), "WxPusher request failed")
+	err := client.SendMessage(t.Context(), "test")
+	require.ErrorIs(t, err, errDial)
+	require.NotContains(t, err.Error(), "SPT_example")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	require.ErrorIs(t, client.SendMessage(ctx, "test"), context.Canceled)
