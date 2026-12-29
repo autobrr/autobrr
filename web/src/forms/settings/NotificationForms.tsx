@@ -566,7 +566,14 @@ interface NotificationFormValues extends Partial<Record<NotificationRequiredFiel
   type: NotificationType | "";
 }
 
-const validateNotification = (values: NotificationFormValues, required: string, invalidApiKey: string, invalidUrl: string, invalidSpt: string) => {
+const validateNotification = (
+  values: NotificationFormValues,
+  required: string,
+  invalidApiKey: string,
+  invalidUrl: string,
+  invalidSpt: string,
+  saved?: ServiceNotification
+) => {
   const errors: FormFieldErrors = {};
   if (!values.name)
     errors.name = required;
@@ -581,8 +588,11 @@ const validateNotification = (values: NotificationFormValues, required: string, 
   if (values.type === "NOTIFIARR" && values.api_key && values.api_key !== "<redacted>" && !NOTIFIARR_API_KEY.test(values.api_key))
     errors.api_key = invalidApiKey;
 
-  if (values.type === "WXPUSHER" && values.token?.trim() && values.token !== "<redacted>" && !/^SPT_[a-zA-Z0-9_-]+$/.test(values.token))
-    errors.token = invalidSpt;
+  if (values.type === "WXPUSHER" && values.token?.trim()) {
+    const keepSavedToken = saved?.type === "WXPUSHER" && saved.token === "<redacted>" && values.token === saved.token;
+    if (!keepSavedToken && !/^SPT_[a-zA-Z0-9_-]+$/.test(values.token))
+      errors.token = invalidSpt;
+  }
 
   if (values.type === "BARK" && values.host && !isBarkServerUrl(values.host))
     errors.host = invalidUrl;
@@ -1026,7 +1036,8 @@ export function NotificationUpdateForm({ isOpen, toggle, data: notification }: U
         t("settings:forms.notification.required"),
         t("settings:forms.notification.notifiarrApiKeyInvalid"),
         t("settings:forms.notification.barkServerUrlInvalid"),
-        t("settings:forms.notification.wxPusherTokenInvalid")
+        t("settings:forms.notification.wxPusherTokenInvalid"),
+        notification
       )}
       test={{ fn: (values) => APIClient.notifications.test(values as ServiceNotification), successMessage: t("settings:panel.testPassed") }}
     >
