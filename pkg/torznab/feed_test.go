@@ -121,9 +121,18 @@ func TestTime_UnmarshalXML(t *testing.T) {
 			want: time.Date(2026, time.December, 29, 16, 34, 42, 0, time.UTC),
 		},
 		{
-			name: "named zone",
+			name: "GMT",
 			raw:  "Tue, 29 Dec 2026 16:34:42 GMT",
 			want: time.Date(2026, time.December, 29, 16, 34, 42, 0, time.UTC),
+		},
+		{
+			name: "UTC",
+			raw:  "Tue, 29 Dec 2026 16:34:42 UTC",
+			want: time.Date(2026, time.December, 29, 16, 34, 42, 0, time.UTC),
+		},
+		{
+			name: "other named zone is unknown",
+			raw:  "Tue, 29 Dec 2026 16:34:42 EST",
 		},
 		{
 			name: "unsupported format is unknown",

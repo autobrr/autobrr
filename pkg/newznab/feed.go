@@ -224,8 +224,13 @@ func (f *FeedItem) parseAttributes() {
 	}
 }
 
-// dateLayouts are the RSS date formats, with a numeric offset or a named zone like GMT.
-var dateLayouts = []string{time.RFC1123Z, time.RFC1123}
+// dateLayouts are the RSS date formats. GMT and UTC are literals instead of time.RFC1123, which
+// accepts any zone name and gives the ones it does not know, like EST, a zero offset.
+var dateLayouts = []string{
+	time.RFC1123Z,
+	"Mon, 02 Jan 2006 15:04:05 GMT",
+	"Mon, 02 Jan 2006 15:04:05 UTC",
+}
 
 // Time credits: https://github.com/mrobinsn/go-newznab/blob/cd89d9c56447859fa1298dc9a0053c92c45ac7ef/newznab/structs.go#L150
 type Time struct {
