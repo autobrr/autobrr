@@ -783,8 +783,12 @@ const NotificationTypeSelector = () => {
             theme={selectTheme}
             value={field.state.value && notificationTypeOptions.find(o => o.value == field.state.value)}
             onChange={(option: unknown) => {
-              const { id, name, enabled, events, used_by_filters } = form.state.values as ServiceNotification;
+              const { id, type, name, enabled, events, used_by_filters } = form.state.values as ServiceNotification;
               const opt = option as OptionBasicTyped<NotificationType> | null;
+              // react-select also fires for the option that is already selected.
+              if (opt?.value === type)
+                return;
+
               form.reset();
               // Reset brings back the saved provider's fields, which must not carry over to another type.
               if (opt?.value !== form.state.values.type)

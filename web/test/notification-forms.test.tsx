@@ -386,3 +386,17 @@ test("changing back to the saved type restores its fields", async () => {
   expect(inputValue("token")).toBe("<redacted>");
   expect(inputValue("channel")).toBe("123");
 });
+
+test("picking the selected type again keeps the entered values", async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NotificationUpdateForm isOpen={true} toggle={() => {}} data={telegram} />
+    </QueryClientProvider>
+  );
+
+  await selectType("Gotify");
+  fireEvent.change(document.querySelector("input[name='token']") as HTMLInputElement, { target: { value: "app-token" } });
+  await selectType("Gotify");
+
+  expect(inputValue("token")).toBe("app-token");
+});

@@ -77,7 +77,7 @@ func (c *Client) SendMessage(ctx context.Context, content string) error {
 	req.Header.Set("User-Agent", meta.GetUserAgent())
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return errors.Wrap(err, "could not send WxPusher request")
+		return errors.Wrap(sharedhttp.RedactError(err), "could not send WxPusher request")
 	}
 	defer resp.Body.Close()
 	c.log.Trace().Int("status_code", resp.StatusCode).Msg("response status")

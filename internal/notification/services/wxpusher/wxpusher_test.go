@@ -85,3 +85,18 @@ func TestSendMessageTransportFailure(t *testing.T) {
 	cancel()
 	require.ErrorIs(t, client.SendMessage(ctx, "test"), context.Canceled)
 }
+
+func TestSendMessageMalformedRedirect(t *testing.T) {
+	t.Parallel()
+	client := NewSender(zerolog.Nop(), "SPT_example")
+	client.httpClient.Transport = transportFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusTemporaryRedirect,
+			Header:     http.Header{"Location": []string{"https://example.invalid/%zz?spt=SPT_example"}},
+			Body:       http.NoBody,
+		}, nil
+	})
+	err := client.SendMessage(t.Context(), "test")
+	require.ErrorContains(t, err, "invalid redirect location")
+	require.NotContains(t, err.Error(), "SPT_example")
+}
