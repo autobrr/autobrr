@@ -16,6 +16,8 @@ import (
 // Notifiarr API keys are lowercase UUIDs; anything else is rejected by notifiarr.com.
 var rxpNotifiarrAPIKey = regexp.MustCompile(`^[a-z0-9-]{36}$`)
 
+var rxpWxPusherSPT = regexp.MustCompile(`^SPT_[A-Za-z0-9_-]+$`)
+
 type Notification struct {
 	ID            int                  `json:"id"`
 	Name          string               `json:"name"`
@@ -91,6 +93,8 @@ func (n *Notification) IsEnabled() bool {
 		if n.Token != "" && n.Channel != "" {
 			return true
 		}
+	case NotificationTypeWxPusher:
+		return rxpWxPusherSPT.MatchString(n.Token)
 	case NotificationTypeWebhook:
 		if n.Webhook != "" {
 			return true
@@ -150,12 +154,37 @@ func (n *Notification) Validate() error {
 		if strings.TrimSpace(n.Channel) == "" {
 			return errors.Wrap(ErrNotificationInvalid, "missing telegram chat id")
 		}
+	case NotificationTypeWxPusher:
+		if !rxpWxPusherSPT.MatchString(n.Token) {
+			return errors.Wrap(ErrNotificationInvalid, "invalid WxPusher Simple Push token")
+		}
 	case NotificationTypeBuiltin:
 	default:
 		return errors.Wrap(ErrNotificationInvalid, "unsupported notification type: '%s'", n.Type)
 	}
 
 	return nil
+}
+
+// RestoreSecrets replaces redacted secrets with the saved ones, or clears them when the type has changed.
+func (n *Notification) RestoreSecrets(saved *Notification) {
+	// Providers share these columns, so a secret saved for one type must not be sent to another.
+	if n.Type != saved.Type {
+		saved = &Notification{}
+	}
+
+	if IsRedactedString(n.Webhook) {
+		n.Webhook = saved.Webhook
+	}
+	if IsRedactedString(n.Token) {
+		n.Token = saved.Token
+	}
+	if IsRedactedString(n.APIKey) {
+		n.APIKey = saved.APIKey
+	}
+	if IsRedactedString(n.Password) {
+		n.Password = saved.Password
+	}
 }
 
 func (n Notification) MarshalJSON() ([]byte, error) {
@@ -225,6 +254,7 @@ const (
 	NotificationTypeShoutrrr  NotificationType = "SHOUTRRR"
 	NotificationTypeWebhook   NotificationType = "WEBHOOK"
 	NotificationTypeBark      NotificationType = "BARK"
+	NotificationTypeWxPusher  NotificationType = "WXPUSHER"
 	NotificationTypeBuiltin   NotificationType = "BUILTIN"
 )
 

@@ -750,6 +750,10 @@ export const NotificationTypeOptions: OptionBasicTyped<NotificationType>[] = [
     label: "Webhook",
     value: "WEBHOOK"
   },
+  {
+    label: "WxPusher",
+    value: "WXPUSHER"
+  },
 ];
 
 export const getNotificationTypeOptions = (t: TFunction): OptionBasicTyped<NotificationType>[] => [
@@ -762,7 +766,8 @@ export const getNotificationTypeOptions = (t: TFunction): OptionBasicTyped<Notif
   { label: t("options:notificationType.PUSHOVER"), value: "PUSHOVER" },
   { label: t("options:notificationType.SHOUTRRR"), value: "SHOUTRRR" },
   { label: t("options:notificationType.TELEGRAM"), value: "TELEGRAM" },
-  { label: t("options:notificationType.WEBHOOK"), value: "WEBHOOK" }
+  { label: t("options:notificationType.WEBHOOK"), value: "WEBHOOK" },
+  { label: t("options:notificationType.WXPUSHER"), value: "WXPUSHER" }
 ];
 
 export const IrcAuthMechanismTypeOptions: OptionBasicTyped<IrcAuthMechanism>[] = [

@@ -137,29 +137,19 @@ type Enclosure struct {
 	Type   string `xml:"type,attr"`
 }
 
+// MapCustomCategoriesFromAttr fills Categories from the category attributes, using the indexer's caps categories.
 func (f *FeedItem) MapCustomCategoriesFromAttr(categories []Category) {
 	for _, attr := range f.Attributes {
-		if attr.Name == "category" {
-			catId, err := strconv.Atoi(attr.Value)
-			if err != nil {
-				continue
-			}
-
-			if catId > 0 && catId < 10000 {
-				f.Categories = append(f.Categories, ParentCategory(Category{ID: catId}))
-			} else if catId > 10000 {
-				// categories 10000+ are custom indexer specific
-				for _, capCat := range categories {
-					if capCat.ID == catId {
-						f.Categories = append(f.Categories, Category{
-							ID:   capCat.ID,
-							Name: capCat.Name,
-						})
-						break
-					}
-				}
-			}
+		if attr.Name != "category" {
+			continue
 		}
+
+		id, err := strconv.Atoi(attr.Value)
+		if err != nil || id <= 0 {
+			continue
+		}
+
+		f.Categories = f.Categories.appendUnique(resolveCategory(id, categories)...)
 	}
 }
 

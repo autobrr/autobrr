@@ -136,24 +136,10 @@ type ItemAttr struct {
 	Value string `xml:"value,attr"`
 }
 
+// MapCategories fills Categories from the item's category ids, using the indexer's caps categories.
 func (f *FeedItem) MapCategories(categories []Category) {
-	for _, category := range f.Category {
-		// less than 10000 it's default categories
-		if category < 10000 {
-			f.Categories = append(f.Categories, ParentCategory(Category{ID: category}))
-			continue
-		}
-
-		// categories 10000+ are custom tracker specific
-		for _, capCat := range categories {
-			if capCat.ID == category {
-				f.Categories = append(f.Categories, Category{
-					ID:   capCat.ID,
-					Name: capCat.Name,
-				})
-				break
-			}
-		}
+	for _, id := range f.Category {
+		f.Categories = f.Categories.appendUnique(resolveCategory(id, categories)...)
 	}
 }
 

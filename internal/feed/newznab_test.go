@@ -56,9 +56,21 @@ func TestNewznabSource_toRelease(t *testing.T) {
 			wantCategories: []string{"TV/HD", "5040"},
 		},
 		{
-			name:           "several categories only fill the list",
-			item:           newznab.FeedItem{Categories: newznab.Categories{{ID: 5000, Name: "TV"}, {ID: 5040, Name: "TV/HD"}}},
-			wantCategories: []string{"TV", "5000", "TV/HD", "5040"},
+			name:           "parent and subcategories are named after the parent",
+			item:           newznab.FeedItem{Categories: newznab.Categories{{ID: 5000, Name: "TV"}, {ID: 5040, Name: "TV/HD"}, {ID: 5070, Name: "TV/Anime"}}},
+			wantCategory:   "TV",
+			wantCategories: []string{"TV", "5000", "TV/HD", "5040", "TV/Anime", "5070"},
+		},
+		{
+			name:           "different parents only fill the list",
+			item:           newznab.FeedItem{Categories: newznab.Categories{{ID: 2000, Name: "Movies"}, {ID: 2040, Name: "Movies/HD"}, {ID: 5000, Name: "TV"}}},
+			wantCategories: []string{"Movies", "2000", "Movies/HD", "2040", "TV", "5000"},
+		},
+		{
+			name:           "custom category next to a standard one is ignored",
+			item:           newznab.FeedItem{Categories: newznab.Categories{{ID: 8000, Name: "Other"}, {ID: 100001, Name: "Packs"}}},
+			wantCategory:   "Other",
+			wantCategories: []string{"Other", "8000", "Packs", "100001"},
 		},
 		{
 			name:         "tmdb id is parsed",
