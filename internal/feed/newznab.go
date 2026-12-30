@@ -43,6 +43,8 @@ func (s *newznabSource) fetch(ctx context.Context, offset int) (*fetchResult, er
 			key:     item.GUID,
 			title:   item.Title,
 			pubDate: item.PubDate.Time,
+			// indexers that carry both can list the torrent first and add the NZB later
+			pending: item.IsTorrentOnly(),
 			release: func() *domain.Release { return s.toRelease(item) },
 		})
 	}
@@ -76,10 +78,10 @@ func (s *newznabSource) toRelease(item *newznab.FeedItem) *domain.Release {
 
 	rls.Size = item.Size
 
-	if item.Enclosure != nil && item.Enclosure.Type == "application/x-nzb" {
-		rls.DownloadURL = item.Enclosure.Url
-		if rls.Size == 0 && item.Enclosure.Length > item.Size {
-			rls.Size = item.Enclosure.Length
+	if enclosure := item.NZBEnclosure(); enclosure != nil {
+		rls.DownloadURL = enclosure.Url
+		if rls.Size == 0 && enclosure.Length > item.Size {
+			rls.Size = enclosure.Length
 		}
 	}
 

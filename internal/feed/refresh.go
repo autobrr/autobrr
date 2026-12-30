@@ -150,6 +150,7 @@ func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
 		}
 
 		boundary := false
+		pending := 0
 		pageFresh := make([]entry, 0, len(unseen))
 		toCache := make([]domain.FeedCacheItem, 0, len(unseen))
 
@@ -165,6 +166,12 @@ func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
 			if existing[e.key] {
 				boundary = true
 				j.log.Trace().Str("item", e.title).Msg("cache item exists, skipping release")
+				continue
+			}
+
+			if e.pending {
+				pending++
+				j.log.Trace().Str("item", e.title).Msg("item has no download for this feed type yet, skipping")
 				continue
 			}
 
@@ -190,7 +197,8 @@ func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
 			}
 		}
 
-		if page == 1 {
+		// a first page with only pending items leaves nothing in the cache to stop the next run at
+		if page == 1 && (boundary || len(toCache) > 0 || pending == 0) {
 			j.hasFetched = true
 		}
 
@@ -211,8 +219,9 @@ func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
 
 		// a page that added nothing new didn't advance: it repeated items already seen this run
 		// (an indexer that ignores the offset) or had no usable keys, and the next page would
-		// return the same items
-		if len(toCache) == 0 {
+		// return the same items. Pending items are new to this run, and the boundary can be on
+		// the page after them.
+		if len(toCache) == 0 && pending == 0 {
 			j.log.Debug().Int("page", page).Msg("page produced no new items, stopping pagination")
 			break
 		}

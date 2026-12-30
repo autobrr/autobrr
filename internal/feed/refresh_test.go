@@ -676,6 +676,84 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 		assert.Equal(t, []int{0, 3, 6}, src.offsets)
 	})
 
+	pending := func(key string) entry {
+		e := item(key)
+		e.pending = true
+		return e
+	}
+
+	t.Run("pending items do not move the cached boundary", func(t *testing.T) {
+		src := &pagedSource{
+			limit: 3,
+			pages: map[int][]entry{
+				0: {pending("wait-1"), item("new-1"), item("old-1")},
+				3: {pending("wait-2"), item("older-1")},
+			},
+		}
+		cache := newStatefulCacheRepo("old-1")
+		j := newJob(src, cache, domain.MaxFeedPages)
+
+		got, err := j.fetchNew(t.Context())
+		require.NoError(t, err)
+
+		assert.Equal(t, []string{"new-1"}, keys(got))
+		assert.Equal(t, []int{0}, src.offsets)
+		assert.False(t, cache.existing["wait-1"])
+
+		got, err = j.fetchNew(t.Context())
+		require.NoError(t, err)
+
+		assert.Empty(t, got)
+		assert.Equal(t, []int{0, 0}, src.offsets)
+	})
+
+	t.Run("page of pending items continues to the boundary", func(t *testing.T) {
+		src := &pagedSource{
+			limit: 2,
+			pages: map[int][]entry{
+				0: {pending("wait-1"), pending("wait-2")},
+				2: {item("new-1"), item("old-1")},
+				4: {item("older-1"), item("older-2")},
+			},
+		}
+
+		got, err := newJob(src, newStatefulCacheRepo("old-1"), domain.MaxFeedPages).fetchNew(t.Context())
+		require.NoError(t, err)
+
+		assert.Equal(t, []string{"new-1"}, keys(got))
+		assert.Equal(t, []int{0, 2}, src.offsets)
+	})
+
+	t.Run("repeated page of pending items stops", func(t *testing.T) {
+		src := &pagedSource{limit: 2, fallback: []entry{pending("wait-1"), pending("wait-2")}}
+
+		got, err := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages).fetchNew(t.Context())
+		require.NoError(t, err)
+
+		assert.Empty(t, got)
+		assert.Equal(t, []int{0, 2}, src.offsets)
+	})
+
+	t.Run("first run with only pending items keeps the one-page limit", func(t *testing.T) {
+		src := &pagedSource{
+			limit: 2,
+			pages: map[int][]entry{
+				0: {pending("wait-1"), pending("wait-2")},
+				2: {item("older-1"), item("older-2")},
+			},
+		}
+		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
+		j.feed.LastRun = time.Time{}
+
+		for range 2 {
+			got, err := j.fetchNew(t.Context())
+			require.NoError(t, err)
+			assert.Empty(t, got)
+		}
+
+		assert.Equal(t, []int{0, 0}, src.offsets)
+	})
+
 	t.Run("max age stops after a page reaching older items", func(t *testing.T) {
 		now := time.Now()
 		src := &pagedSource{

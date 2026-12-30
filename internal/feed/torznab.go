@@ -83,8 +83,8 @@ func (s *torznabSource) toRelease(item *torznab.FeedItem) *domain.Release {
 		}
 	}
 
-	if item.Enclosure != nil && item.Enclosure.Type == "application/x-bittorrent" {
-		rls.DownloadURL = item.Enclosure.URL
+	if enclosure := item.TorrentEnclosure(); enclosure != nil {
+		rls.DownloadURL = enclosure.URL
 	}
 
 	if s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeMagnet {

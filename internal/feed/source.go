@@ -50,6 +50,9 @@ type entry struct {
 	key     string
 	title   string
 	pubDate time.Time
+	// pending marks an item whose download is not listed yet. It is skipped without being
+	// cached, so a later run picks it up under the same key.
+	pending bool
 	release func() *domain.Release
 }
 

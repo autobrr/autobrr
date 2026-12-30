@@ -5,6 +5,7 @@ package torznab
 
 import (
 	"encoding/xml"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -78,7 +79,7 @@ type FeedItem struct {
 	Size            uint64           `xml:"size"`
 	Link            string           `xml:"link"`
 	MagnetURI       string           `xml:"magneturl,omitempty"`
-	Enclosure       *Enclosure       `xml:"enclosure,omitempty"`
+	Enclosures      []Enclosure      `xml:"enclosure,omitempty"`
 	Category        []int            `xml:"category,omitempty"`
 	Categories      Categories
 	Files           int
@@ -117,6 +118,8 @@ func (f *FeedItem) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 	// Create an auxiliary struct that embeds the alias
 	aux := &struct {
 		*Alias
+		// some indexers put a name here instead of an id
+		Category []string `xml:"category"`
 	}{
 		Alias: (*Alias)(f),
 	}
@@ -126,7 +129,32 @@ func (f *FeedItem) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 		return err
 	}
 
+	for _, category := range aux.Category {
+		f.addCategory(category)
+	}
+
 	f.parseAttributes()
+
+	return nil
+}
+
+// addCategory adds a category id to Category, ignoring names and ids it already has.
+func (f *FeedItem) addCategory(value string) {
+	id, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || slices.Contains(f.Category, id) {
+		return
+	}
+
+	f.Category = append(f.Category, id)
+}
+
+// TorrentEnclosure returns the item's last torrent enclosure, or nil when it has none.
+func (f *FeedItem) TorrentEnclosure() *Enclosure {
+	for i, e := range slices.Backward(f.Enclosures) {
+		if e.Type == "application/x-bittorrent" {
+			return &f.Enclosures[i]
+		}
+	}
 
 	return nil
 }
@@ -152,6 +180,8 @@ func (f *FeedItem) parseAttributes() {
 
 	for _, attr := range f.Attributes {
 		switch attr.Name {
+		case "category":
+			f.addCategory(attr.Value)
 		case "author":
 			f.Author = attr.Value
 			break
