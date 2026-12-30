@@ -275,12 +275,17 @@ func resolveCategory(id int, caps []Category) Categories {
 // subCategoryName prefixes name with its parent. Most indexers send the bare "HD",
 // while Jackett and Prowlarr send the full "Movies/HD".
 func subCategoryName(parent, name string) string {
-	prefix := parent + "/"
-	if len(name) > len(prefix) && strings.EqualFold(name[:len(prefix)], prefix) {
+	if isSubCategoryName(parent, name) {
 		return name
 	}
 
-	return prefix + name
+	return parent + "/" + name
+}
+
+func isSubCategoryName(parent, name string) bool {
+	prefix := parent + "/"
+
+	return len(name) > len(prefix) && strings.EqualFold(name[:len(prefix)], prefix)
 }
 
 type Categories []Category
@@ -301,7 +306,7 @@ func (slice Categories) appendUnique(categories ...Category) Categories {
 
 // MainName returns the name of the parent the standard categories share, or nothing when they
 // span several. Jackett and Prowlarr send the tracker's own category next to the standard ones,
-// so indexer specific categories only count when one is all there is.
+// so indexer specific categories only count when there is nothing else.
 func (slice Categories) MainName() string {
 	if len(slice) == 1 {
 		return slice[0].Name
@@ -313,21 +318,36 @@ func (slice Categories) MainName() string {
 			continue
 		}
 
+		parent := ParentCategory(category)
 		if main == nil {
-			main = &category
+			main = &parent
 			continue
 		}
 
-		if category.ID != main.ID && ParentCategory(category).ID != main.ID {
+		if parent.ID != main.ID {
 			return ""
 		}
 	}
 
 	if main == nil {
-		return ""
+		return slice.customParentName()
 	}
 
 	return main.Name
+}
+
+// customParentName returns the name of the category all the others are subcategories of.
+func (slice Categories) customParentName() string {
+	for _, parent := range slice {
+		isParent := !slices.ContainsFunc(slice, func(c Category) bool {
+			return c.ID != parent.ID && !isSubCategoryName(parent.Name, c.Name)
+		})
+		if isParent {
+			return parent.Name
+		}
+	}
+
+	return ""
 }
 
 func (slice Categories) Subset(ids ...int) Categories {

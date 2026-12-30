@@ -174,6 +174,12 @@ func TestCategories_MainName(t *testing.T) {
 		{name: "standard and custom", categories: Categories{movies, moviesHD, custom}, want: "Movies"},
 		{name: "custom before standard", categories: Categories{custom, movies, moviesHD}, want: "Movies"},
 		{name: "single custom", categories: Categories{custom}, want: "Movie Packs"},
+		{name: "subcategory before parent", categories: Categories{moviesHD, movies}, want: "Movies"},
+		{name: "subcategories without parent", categories: Categories{moviesHD, {ID: 2050, Name: "Movies/BluRay"}}, want: "Movies"},
+		{name: "custom subcategory of a standard one first", categories: Categories{{ID: 5040, Name: "TV HD"}, {ID: 10010, Name: "TV HD/Packs"}, tv}, want: "TV"},
+		{name: "custom parent and subcategory", categories: Categories{{ID: 10000, Name: "Anime"}, {ID: 10010, Name: "Anime/Dub"}}, want: "Anime"},
+		{name: "custom subcategory before parent", categories: Categories{{ID: 10010, Name: "Anime/Dub"}, {ID: 10000, Name: "Anime"}}, want: "Anime"},
+		{name: "custom subcategories of different parents", categories: Categories{{ID: 10000, Name: "Anime"}, {ID: 10010, Name: "Anime/Dub"}, {ID: 11000, Name: "Packs"}, {ID: 11010, Name: "Packs/Old"}}},
 		{name: "several custom", categories: Categories{custom, {ID: 100002, Name: "Packs"}}},
 	}
 
