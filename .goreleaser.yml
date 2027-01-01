@@ -117,6 +117,9 @@ msi:
 
 release:
   prerelease: auto
+  draft: true
+  # a re-run of a failed release replaces the draft it left behind
+  replace_existing_draft: true
   extra_files:
     - glob: web-dist.tar.gz
   footer: |
@@ -137,6 +140,7 @@ checksum:
 changelog:
   sort: asc
   use: github
+  format: "{{ .Message }}{{ if .Logins }} ({{ .Logins | englishJoin }}){{ end }}"
   filters:
     exclude:
       - Merge pull request

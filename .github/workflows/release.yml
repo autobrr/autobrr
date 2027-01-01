@@ -356,8 +356,8 @@ jobs:
     name: Merge and publish distribution binaries
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository || github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
-    # docker gates the publish so a release never ships without its images
-    needs: [ prepare, docker, test, test-irc, testother, web-test ]
+    # the draft appears only once its image is tagged, docker_release_tags.yml needs that image when the draft is published
+    needs: [ docker-merge ]
     env:
       flags: ""
     steps:
@@ -581,8 +581,7 @@ jobs:
     name: Publish Docker multi-arch manifest
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository || github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
-    # tags go out only after the binaries are published, so a failed release leaves no tagged images behind
-    needs: [ docker, release ]
+    needs: [ prepare, docker, test, test-irc, testother, web-test ]
     steps:
       - name: Download image digests
         uses: actions/download-artifact@v8
@@ -601,6 +600,7 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # the release is not published yet, docker_release_tags.yml moves vX.Y and latest once it is published
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@v6
@@ -608,11 +608,10 @@ jobs:
           images: ${{ env.REGISTRY_IMAGE }}
           tags: |
             type=semver,pattern={{version}},prefix=v
-            type=semver,pattern={{major}}.{{minor}},prefix=v
             type=ref,event=branch
             type=ref,event=pr
           flavor: |
-            latest=auto
+            latest=false
 
       - name: Create manifest list and push
         working-directory: /tmp/digests
