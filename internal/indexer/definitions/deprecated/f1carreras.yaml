@@ -1,0 +1,5 @@
+identifier: f1carreras
+name: F1Carreras
+reason: Tracker shut down
+issue_url: https://github.com/autobrr/autobrr/pull/2949
+deprecated_at: 2027-01-01T00:00:00Z
