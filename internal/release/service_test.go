@@ -298,3 +298,92 @@ func TestCleanupJobKey_ToString(t *testing.T) {
 		})
 	}
 }
+
+type retryRepoStub struct {
+	releaseRepo
+
+	release domain.Release
+	status  *domain.ReleaseActionStatus
+	stored  []domain.ReleaseActionStatus
+}
+
+func (s *retryRepoStub) Get(_ context.Context, _ *domain.GetReleaseRequest) (*domain.Release, error) {
+	return new(s.release), nil
+}
+
+func (s *retryRepoStub) GetActionStatus(_ context.Context, _ *domain.GetReleaseActionStatusRequest) (*domain.ReleaseActionStatus, error) {
+	return s.status, nil
+}
+
+func (s *retryRepoStub) StoreReleaseActionStatus(_ context.Context, status *domain.ReleaseActionStatus) error {
+	s.stored = append(s.stored, *status)
+	return nil
+}
+
+type retryActionServiceStub struct {
+	actionService
+
+	pushed *domain.Release
+}
+
+func (s *retryActionServiceStub) Get(_ context.Context, _ *domain.GetActionRequest) (*domain.Action, error) {
+	return &domain.Action{ID: 1, Name: "radarr", Type: domain.ActionTypeRadarr}, nil
+}
+
+func (s *retryActionServiceStub) RunAction(_ context.Context, _ *domain.Action, release *domain.Release) ([]string, error) {
+	s.pushed = release
+	return nil, nil
+}
+
+type retryIndexerServiceStub struct {
+	indexerService
+}
+
+func (s *retryIndexerServiceStub) GetBy(_ context.Context, _ domain.GetIndexerRequest) (*domain.Indexer, error) {
+	return &domain.Indexer{ID: 1, Name: "TorrentLeech", Identifier: "torrentleech"}, nil
+}
+
+func TestService_Retry(t *testing.T) {
+	tests := []struct {
+		name         string
+		status       *domain.ReleaseActionStatus
+		wantFilter   string
+		wantFilterID int
+		wantErr      error
+	}{
+		{name: "same_filter", status: &domain.ReleaseActionStatus{ID: 1, ActionID: 1, ReleaseID: 1, Filter: "first", FilterID: 1}, wantFilter: "first", wantFilterID: 1},
+		{name: "later_filter", status: &domain.ReleaseActionStatus{ID: 1, ActionID: 1, ReleaseID: 1, Filter: "second", FilterID: 2}, wantFilter: "second", wantFilterID: 2},
+		{name: "status_without_filter", status: &domain.ReleaseActionStatus{ID: 1, ActionID: 1, ReleaseID: 1}, wantFilter: "first", wantFilterID: 1},
+		{name: "status_of_other_release", status: &domain.ReleaseActionStatus{ID: 1, ActionID: 1, ReleaseID: 2, Filter: "second", FilterID: 2}, wantErr: domain.ErrRecordNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			log := logger.Mock()
+
+			repo := &retryRepoStub{
+				release: domain.Release{ID: 1, TorrentName: "Troy.2004.1080p.BluRay.x264-GRP", FilterName: "first", FilterID: 1},
+				status:  tt.status,
+			}
+			actionSvc := &retryActionServiceStub{}
+
+			s := &Service{log: log, eventBus: events.NewEventBus(log), repo: repo, actionSvc: actionSvc, indexerSvc: &retryIndexerServiceStub{}}
+
+			err := s.Retry(t.Context(), &domain.ReleaseActionRetryReq{ReleaseId: 1, ActionStatusId: 1})
+			assert.ErrorIs(t, err, tt.wantErr)
+
+			if tt.wantErr != nil {
+				assert.Nil(t, actionSvc.pushed)
+				assert.Empty(t, repo.stored)
+				return
+			}
+
+			assert.Equal(t, tt.wantFilter, actionSvc.pushed.FilterName)
+			assert.Equal(t, tt.wantFilterID, actionSvc.pushed.FilterID)
+
+			for _, status := range repo.stored {
+				assert.Equal(t, tt.wantFilter, status.Filter)
+				assert.Equal(t, int64(tt.wantFilterID), status.FilterID)
+			}
+		})
+	}
+}

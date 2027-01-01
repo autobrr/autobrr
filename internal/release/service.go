@@ -789,6 +789,16 @@ func (s *Service) Retry(ctx context.Context, req *domain.ReleaseActionRetryReq) 
 		return errors.Wrap(err, "retry error: could not get release action")
 	}
 
+	if status.ReleaseID != release.ID {
+		return errors.Wrap(domain.ErrRecordNotFound, "retry error: action status %d does not belong to release %d", req.ActionStatusId, req.ReleaseId)
+	}
+
+	// the release is stored with the first filter that matched, the action can belong to a later one
+	if status.Filter != "" {
+		release.FilterName = status.Filter
+		release.FilterID = int(status.FilterID)
+	}
+
 	// get filter action with action id from status
 	filterAction, err := s.actionSvc.Get(ctx, &domain.GetActionRequest{Id: int(status.ActionID)})
 	if err != nil {

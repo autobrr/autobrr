@@ -43,10 +43,15 @@ func (repo *ReleaseRepo) Store(ctx context.Context, r *domain.Release) error {
 		languageStr = strings.Join(r.Language, ",")
 	)
 
+	extra, err := marshalReleaseExtra(r)
+	if err != nil {
+		return err
+	}
+
 	queryBuilder := repo.db.squirrel.
 		Insert("release").
-		Columns("filter_status", "rejections", "indexer", "filter", "protocol", "implementation", "timestamp", "announce_type", "group_id", "torrent_id", "info_url", "download_url", "torrent_name", "normalized_hash", "size", "title", "sub_title", "category", "season", "episode", "year", "month", "day", "resolution", "source", "codec", "container", "hdr", "audio", "audio_channels", "release_group", "proper", "repack", "region", "language", "cut", "edition", "hybrid", "media_processing", "website", "type", "origin", "tags", "uploader", "pre_time", "other", "filter_id").
-		Values(r.FilterStatus, pq.Array(r.Rejections), r.Indexer.Identifier, r.FilterName, r.Protocol, r.Implementation, r.Timestamp.Format(time.RFC3339), r.AnnounceType, r.GroupID, r.TorrentID, r.InfoURL, r.DownloadURL, r.TorrentName, r.NormalizedHash, r.Size, r.Title, r.SubTitle, r.Category, r.Season, r.Episode, r.Year, r.Month, r.Day, r.Resolution, r.Source, codecStr, r.Container, hdrStr, audioStr, r.AudioChannels, r.Group, r.Proper, r.Repack, r.Region, languageStr, cutStr, editionStr, r.Hybrid, r.MediaProcessing, r.Website, r.Type.String(), r.Origin, pq.Array(r.Tags), r.Uploader, r.PreTime, pq.Array(r.Other), r.FilterID).
+		Columns("filter_status", "rejections", "indexer", "filter", "protocol", "implementation", "timestamp", "announce_type", "group_id", "torrent_id", "info_url", "download_url", "torrent_name", "normalized_hash", "size", "title", "sub_title", "category", "season", "episode", "year", "month", "day", "resolution", "source", "codec", "container", "hdr", "audio", "audio_channels", "release_group", "proper", "repack", "region", "language", "cut", "edition", "hybrid", "media_processing", "website", "type", "origin", "tags", "uploader", "pre_time", "other", "filter_id", "extra").
+		Values(r.FilterStatus, pq.Array(r.Rejections), r.Indexer.Identifier, r.FilterName, r.Protocol, r.Implementation, r.Timestamp.Format(time.RFC3339), r.AnnounceType, r.GroupID, r.TorrentID, r.InfoURL, r.DownloadURL, r.TorrentName, r.NormalizedHash, r.Size, r.Title, r.SubTitle, r.Category, r.Season, r.Episode, r.Year, r.Month, r.Day, r.Resolution, r.Source, codecStr, r.Container, hdrStr, audioStr, r.AudioChannels, r.Group, r.Proper, r.Repack, r.Region, languageStr, cutStr, editionStr, r.Hybrid, r.MediaProcessing, r.Website, r.Type.String(), r.Origin, pq.Array(r.Tags), r.Uploader, r.PreTime, pq.Array(r.Other), r.FilterID, extra).
 		Suffix("RETURNING id")
 
 	query, args, err := queryBuilder.ToSql()
@@ -66,9 +71,16 @@ func (repo *ReleaseRepo) Store(ctx context.Context, r *domain.Release) error {
 }
 
 func (repo *ReleaseRepo) Update(ctx context.Context, r *domain.Release) error {
+	extra, err := marshalReleaseExtra(r)
+	if err != nil {
+		return err
+	}
+
 	queryBuilder := repo.db.squirrel.
 		Update("release").
 		Set("size", r.Size).
+		Set("uploader", r.Uploader).
+		Set("extra", extra).
 		Where(sq.Eq{"id": r.ID})
 
 	query, args, err := queryBuilder.ToSql()
@@ -696,6 +708,7 @@ func (repo *ReleaseRepo) Get(ctx context.Context, req *domain.GetReleaseRequest)
 			"r.pre_time",
 			"r.other",
 			"r.timestamp",
+			"r.extra",
 		).
 		From("release r").
 		OrderBy("r.id DESC").
@@ -719,6 +732,7 @@ func (repo *ReleaseRepo) Get(ctx context.Context, req *domain.GetReleaseRequest)
 	var filterId sql.NullInt64
 	var season, episode, year, month, day sql.NullInt64
 	var proper, repack, hybrid sql.NullBool
+	var extra sql.Null[string]
 
 	if err := row.Scan(
 		&rls.ID,
@@ -769,6 +783,7 @@ func (repo *ReleaseRepo) Get(ctx context.Context, req *domain.GetReleaseRequest)
 		&preTime,
 		pq.Array(&rls.Other),
 		&rls.Timestamp,
+		&extra,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.ErrRecordNotFound
@@ -829,6 +844,10 @@ func (repo *ReleaseRepo) Get(ctx context.Context, req *domain.GetReleaseRequest)
 	rls.Origin = origin.String
 	rls.Uploader = uploader.String
 	rls.PreTime = preTime.String
+
+	if err := unmarshalReleaseExtra(extra, &rls); err != nil {
+		return nil, err
+	}
 
 	return &rls, nil
 }
