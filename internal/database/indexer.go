@@ -306,17 +306,36 @@ func (r *IndexerRepo) FindByFilterID(ctx context.Context, id int) ([]domain.Inde
 
 }
 
+// Delete removes the indexer and its filter links. SQLite runs without foreign key
+// enforcement, so the links are not removed by the cascade there.
 func (r *IndexerRepo) Delete(ctx context.Context, id int) error {
-	queryBuilder := r.db.squirrel.
-		Delete("indexer").
-		Where(sq.Eq{"id": id})
+	tx, err := r.db.Handler.BeginTx(ctx, nil)
+	if err != nil {
+		return errors.Wrap(err, "error beginning indexer delete")
+	}
+	defer tx.Rollback()
 
-	query, args, err := queryBuilder.ToSql()
+	query, args, err := r.db.squirrel.
+		Delete("filter_indexer").
+		Where(sq.Eq{"indexer_id": id}).
+		ToSql()
 	if err != nil {
 		return errors.Wrap(err, "error building query")
 	}
 
-	result, err := r.db.Handler.ExecContext(ctx, query, args...)
+	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+		return errors.Wrap(err, "error deleting indexer filter links")
+	}
+
+	query, args, err = r.db.squirrel.
+		Delete("indexer").
+		Where(sq.Eq{"id": id}).
+		ToSql()
+	if err != nil {
+		return errors.Wrap(err, "error building query")
+	}
+
+	result, err := tx.ExecContext(ctx, query, args...)
 	if err != nil {
 		return errors.Wrap(err, "error executing query")
 	}
@@ -328,6 +347,10 @@ func (r *IndexerRepo) Delete(ctx context.Context, id int) error {
 
 	if rowsAffected == 0 {
 		return domain.ErrRecordNotFound
+	}
+
+	if err := tx.Commit(); err != nil {
+		return errors.Wrap(err, "error committing indexer delete")
 	}
 
 	r.log.Debug().Str("method", "delete").Int("indexer_id", id).Msg("successfully deleted indexer")
