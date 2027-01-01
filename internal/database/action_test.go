@@ -34,6 +34,7 @@ func getMockAction() *domain.Action {
 		IgnoreRules:              false,
 		SkipHashCheck:            false,
 		FirstLastPiecePrio:       false,
+		SequentialDownload:       true,
 		ContentLayout:            domain.ActionContentLayoutOriginal,
 		PriorityLayout:           domain.PriorityLayoutHigh,
 		RatioGroup:               "rat_1",
@@ -240,6 +241,7 @@ func TestActionRepo_FindByFilterID(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, actions, 1)
 			assert.Equal(t, "rat_1", actions[0].RatioGroup)
+			assert.True(t, actions[0].SequentialDownload)
 
 			// Cleanup
 			_ = repo.Delete(ctx, &domain.DeleteActionRequest{ActionId: createdActions[0].ID})
@@ -373,6 +375,7 @@ func TestActionRepo_Get(t *testing.T) {
 			assert.Equal(t, createdActions[0].ID, action.ID)
 			assert.Equal(t, domain.PriorityLayoutHigh, action.PriorityLayout)
 			assert.Equal(t, "rat_1", action.RatioGroup)
+			assert.True(t, action.SequentialDownload)
 
 			// Cleanup
 			_ = repo.Delete(ctx, &domain.DeleteActionRequest{ActionId: createdActions[0].ID})

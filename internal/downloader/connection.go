@@ -18,11 +18,11 @@ import (
 	"github.com/autobrr/autobrr/pkg/nzbget"
 	"github.com/autobrr/autobrr/pkg/porla"
 	"github.com/autobrr/autobrr/pkg/sabnzbd"
+	"github.com/autobrr/autobrr/pkg/transmission"
 
 	"github.com/autobrr/go-deluge"
 	"github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/go-rtorrent"
-	"github.com/hekmon/transmissionrpc/v3"
 )
 
 func (s *Service) testConnection(ctx context.Context, cfg *domain.Downloader) error {
@@ -170,7 +170,7 @@ func (s *Service) testConnectionRTorrent(ctx context.Context, instance *Instance
 func (s *Service) testConnectionTransmission(ctx context.Context, instance *Instance) error {
 	cfg := instance.Config()
 
-	client, err := instance.ClientAs[*transmissionrpc.Client]()
+	client, err := instance.ClientAs[*transmission.Client]()
 	if err != nil {
 		return err
 	}

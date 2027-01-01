@@ -509,6 +509,8 @@
       "addPausedDescription": "Lägg till torrenten i pausat läge",
       "skipHashCheck": "Hoppa över hashkontroll",
       "skipHashCheckDescription": "Lägg till torrenten utan att kontrollera dess hashvärde",
+      "sequentialDownload": "Hämta i ordningsföljd",
+      "sequentialDownloadDescription": "Lägg till torrenten och hämta delarna i ordning",
       "announceTitle": "Annonsering",
       "announceSubtitle": "Ange hur många gånger annonseringen ska upprepas vid behov, om torrenten ska tas bort efter Y misslyckade försök med mera.",
       "disableReannounce": "Inaktivera omannonsering",
@@ -576,11 +578,13 @@
     "deluge": {
       "label": "Etikett",
       "labelPlaceholder": "T.ex. label1 (etiketten måste redan finnas i Deluge)",
-      "skipHashCheckTooltip": "Hashkontrollen kan bara hoppas över i Deluge v2."
+      "skipHashCheckTooltip": "Hashkontrollen kan bara hoppas över i Deluge v2.",
+      "sequentialDownloadTooltip": "Sekventiell hämtning fungerar bara i Deluge v2."
     },
     "transmission": {
       "label": "Torrentetiketter",
-      "labelPlaceholder": "T.ex. label1,label2"
+      "labelPlaceholder": "T.ex. label1,label2",
+      "sequentialDownloadTooltip": "Sekventiell hämtning fungerar bara i Transmission 4.1 och senare."
     },
     "rtorrent": {
       "label": "Etikett",
@@ -598,7 +602,8 @@
       "preset": "Förinställning",
       "presetPlaceholder": "T.ex. default",
       "presetTooltip": "Ange namnet på en förinställning i Porla. Stora och små bokstäver måste stämma.",
-      "savePathPlaceholder": "T.ex. /full/path/to/torrent/data"
+      "savePathPlaceholder": "T.ex. /full/path/to/torrent/data",
+      "sequentialDownloadTooltip": "Sekventiell hämtning fungerar bara i Porla 0.42 och senare."
     }
   },
   "addForm": {

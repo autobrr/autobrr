@@ -77,8 +77,18 @@ func (s *Service) runPorla(ctx context.Context, action *domain.Action, release *
 		opts.Ti = base64.StdEncoding.EncodeToString(release.TorrentDataRawBytes)
 	}
 
-	if err := client.TorrentsAdd(ctx, opts); err != nil {
+	torrent, err := client.TorrentsAdd(ctx, opts)
+	if err != nil {
 		return nil, errors.Wrap(err, "could not add torrent %s to client: %s", release.TorrentName, cfg.Name)
+	}
+
+	// torrents.add replaces every flag, including those from the preset, so set only this one afterwards
+	if action.SequentialDownload {
+		flags := []string{"sequential_download"}
+
+		if err := client.TorrentsPropertiesSet(ctx, &porla.TorrentsPropertiesSetReq{InfoHash: torrent.InfoHash, Flags: flags, FlagsMask: flags}); err != nil {
+			return nil, errors.Wrap(err, "could not set sequential download for torrent %s on client: %s", release.TorrentName, cfg.Name)
+		}
 	}
 
 	l.Info().Str("hash", release.TorrentHash).Str("client", cfg.Name).Msg("release successfully added to client")

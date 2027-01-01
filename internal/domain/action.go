@@ -25,6 +25,7 @@ type Action struct {
 	Paused                   bool                `json:"paused,omitempty"`
 	IgnoreRules              bool                `json:"ignore_rules,omitempty"`
 	FirstLastPiecePrio       bool                `json:"first_last_piece_prio,omitempty"`
+	SequentialDownload       bool                `json:"sequential_download,omitempty"`
 	SkipHashCheck            bool                `json:"skip_hash_check,omitempty"`
 	ContentLayout            ActionContentLayout `json:"content_layout,omitempty"`
 	LimitUploadSpeed         int64               `json:"limit_upload_speed,omitempty"`

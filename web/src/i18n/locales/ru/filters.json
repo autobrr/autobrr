@@ -509,6 +509,8 @@
       "addPausedDescription": "Добавить торрент в состоянии паузы",
       "skipHashCheck": "Пропустить hash-check",
       "skipHashCheckDescription": "Добавить торрент и пропустить hash-check",
+      "sequentialDownload": "Скачивать последовательно",
+      "sequentialDownloadDescription": "Добавить торрент и скачивать части по порядку",
       "announceTitle": "Анонс",
       "announceSubtitle": "Укажите число reannounce (если нужно), удаление после Y неудачных анонсов и т.д.",
       "disableReannounce": "Отключить reannounce",
@@ -576,11 +578,13 @@
     "deluge": {
       "label": "Метка",
       "labelPlaceholder": "например, label1 (должна существовать в Deluge)",
-      "skipHashCheckTooltip": "Это работает только в Deluge v2."
+      "skipHashCheckTooltip": "Это работает только в Deluge v2.",
+      "sequentialDownloadTooltip": "Это работает только в Deluge v2."
     },
     "transmission": {
       "label": "Метки торрента",
-      "labelPlaceholder": "например, label1,label2"
+      "labelPlaceholder": "например, label1,label2",
+      "sequentialDownloadTooltip": "Это работает только в Transmission 4.1 и новее."
     },
     "rtorrent": {
       "label": "Метка",
@@ -598,7 +602,8 @@
       "preset": "Пресет",
       "presetPlaceholder": "например, default",
       "presetTooltip": "Имя пресета с учётом регистра, настроенное в Porla.",
-      "savePathPlaceholder": "например, /full/path/to/torrent/data"
+      "savePathPlaceholder": "например, /full/path/to/torrent/data",
+      "sequentialDownloadTooltip": "Это работает только в Porla 0.42 и новее."
     }
   },
   "addForm": {

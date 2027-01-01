@@ -509,6 +509,8 @@
       "addPausedDescription": "Add torrent as paused",
       "skipHashCheck": "Skip hash check",
       "skipHashCheckDescription": "Add torrent and skip hash check",
+      "sequentialDownload": "Download in sequential order",
+      "sequentialDownloadDescription": "Add torrent and download pieces in order",
       "announceTitle": "Announce",
       "announceSubtitle": "Set number of reannounces (if needed), delete after Y announce failures, etc.",
       "disableReannounce": "Disable reannounce",
@@ -576,11 +578,13 @@
     "deluge": {
       "label": "Label",
       "labelPlaceholder": "eg. label1 (must exist in Deluge to work)",
-      "skipHashCheckTooltip": "This will only work on Deluge v2."
+      "skipHashCheckTooltip": "This will only work on Deluge v2.",
+      "sequentialDownloadTooltip": "This will only work on Deluge v2."
     },
     "transmission": {
       "label": "Torrent Label(s)",
-      "labelPlaceholder": "eg. label1,label2"
+      "labelPlaceholder": "eg. label1,label2",
+      "sequentialDownloadTooltip": "This will only work on Transmission 4.1 and newer."
     },
     "rtorrent": {
       "label": "Label",
@@ -598,7 +602,8 @@
       "preset": "Preset",
       "presetPlaceholder": "eg. default",
       "presetTooltip": "A case-sensitive preset name as configured in Porla.",
-      "savePathPlaceholder": "eg. /full/path/to/torrent/data"
+      "savePathPlaceholder": "eg. /full/path/to/torrent/data",
+      "sequentialDownloadTooltip": "This will only work on Porla 0.42 and newer."
     }
   },
   "addForm": {

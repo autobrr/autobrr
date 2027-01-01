@@ -118,6 +118,7 @@ func PostgresMigrations(db *sql.DB, logger zerolog.Logger) *migrator.Migrator {
 	migrate.AddFileMigration("95_irc_add_bouncer_replay.sql")
 	migrate.AddFileMigration("96_irc_update_retromoviesclub_network.sql")
 	migrate.AddFileMigration("97_indexers_update_retroflix_domain.sql")
+	migrate.AddFileMigration("98_add_action_sequential_download.sql")
 
 	return migrate
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/pkg/errors"
+	"github.com/autobrr/autobrr/pkg/transmission"
 
 	"github.com/hekmon/transmissionrpc/v3"
 	"github.com/rs/zerolog"
@@ -44,7 +45,7 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 		return nil, errors.New("client %s %s not enabled", cfg.Type, cfg.Name)
 	}
 
-	client, err := instance.ClientAs[*transmissionrpc.Client]()
+	client, err := instance.ClientAs[*transmission.Client]()
 	if err != nil {
 		return nil, err
 	}
@@ -127,6 +128,12 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 		l.Debug().Str("hash", *torrent.HashString).Str("client", cfg.Name).Msg("set label for torrent successful to client")
 	}
 
+	if action.SequentialDownload {
+		if err := client.SetSequentialDownload(ctx, *torrent.ID); err != nil {
+			return nil, errors.Wrap(err, "could not set sequential download for hash %s on client: %s", *torrent.HashString, cfg.Name)
+		}
+	}
+
 	if !action.Paused && !action.ReAnnounceSkip {
 		if err := s.transmissionReannounce(ctx, action, client, *torrent.ID); err != nil {
 			if errors.Is(err, ErrReannounceTookTooLong) {
@@ -144,7 +151,7 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 	return rejections, nil
 }
 
-func (s *Service) transmissionReannounce(ctx context.Context, action *domain.Action, tbt *transmissionrpc.Client, torrentId int64) error {
+func (s *Service) transmissionReannounce(ctx context.Context, action *domain.Action, tbt *transmission.Client, torrentId int64) error {
 	l := zerolog.Ctx(ctx)
 
 	interval := ReannounceInterval
@@ -219,7 +226,7 @@ func (s *Service) transmissionReannounce(ctx context.Context, action *domain.Act
 	return nil
 }
 
-func (s *Service) transmissionCheckRulesCanDownload(ctx context.Context, action *domain.Action, cfg *domain.Downloader, client *transmissionrpc.Client) ([]string, error) {
+func (s *Service) transmissionCheckRulesCanDownload(ctx context.Context, action *domain.Action, cfg *domain.Downloader, client *transmission.Client) ([]string, error) {
 	l := zerolog.Ctx(ctx)
 
 	l.Trace().Msg("action transmission check rules")
