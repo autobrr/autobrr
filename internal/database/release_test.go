@@ -973,24 +973,13 @@ func TestReleaseRepo_StatsLegacyTimestamp(t *testing.T) {
 		_ = downloadClientRepo.Delete(ctx, mock.ID)
 	})
 
-	day := time.Now().UTC().AddDate(0, 0, -5)
-	date := day.Format("2006-01-02")
+	store := func(t *testing.T, timestamp string) int64 {
+		t.Helper()
 
-	// time.Time.String() output, with and without the monotonic clock reading
-	timestamps := []string{
-		date + " 13:00:00 +0200 CEST",
-		date + " 13:30:00.123456789 +0200 CEST m=+0.500000001",
-	}
-
-	var size int64
-
-	for _, timestamp := range timestamps {
 		release := getMockRelease()
 		release.FilterID = createdFilters[0].ID
-		err = repo.Store(ctx, release)
+		err := repo.Store(ctx, release)
 		require.NoError(t, err)
-
-		size += int64(release.Size)
 
 		ras := getMockReleaseActionStatus()
 		ras.Status = domain.ReleasePushStatusApproved
@@ -1005,21 +994,51 @@ func TestReleaseRepo_StatsLegacyTimestamp(t *testing.T) {
 
 		_, err = db.Handler.ExecContext(ctx, "UPDATE release_action_status SET timestamp = ? WHERE id = ?", timestamp, ras.ID)
 		require.NoError(t, err)
+
+		return int64(release.Size)
 	}
 
-	for _, days := range []int{0, 30} {
-		t.Run(fmt.Sprintf("StatsLegacyTimestamp_Days_%d [sqlite]", days), func(t *testing.T) {
-			activity, err := repo.StatsActivity(ctx, days)
-			require.NoError(t, err)
-			assert.Contains(t, activity.Daily, domain.ReleaseActivityDaily{Date: date, MatchedCount: 2, PushApprovedCount: 2})
+	cutoff := time.Now().UTC().AddDate(0, 0, -29).Truncate(24 * time.Hour)
+	date := cutoff.Format("2006-01-02")
+	before := cutoff.AddDate(0, 0, -1).Format("2006-01-02")
 
-			volume, err := repo.StatsVolume(ctx, days)
+	// time.Time.String() output whose UTC instant is in the first hour of the 30 day window
+	size := store(t, before+" 20:30:00 -0400 EDT m=+1.000000001")
+	size += store(t, date+" 02:30:00.123456789 +0200 CEST")
+	size += store(t, date+" 06:15:00 +0545 +0545")
+
+	// local day is inside the window, UTC instant is before it
+	store(t, date+" 01:00:00 +0200 CEST")
+
+	store(t, "0000-bad")
+	store(t, "")
+
+	for _, tt := range []struct {
+		days        int
+		beforeCount int64
+	}{
+		{days: 0, beforeCount: 1},
+		{days: 30, beforeCount: 0},
+	} {
+		t.Run(fmt.Sprintf("StatsLegacyTimestamp_Days_%d [sqlite]", tt.days), func(t *testing.T) {
+			activity, err := repo.StatsActivity(ctx, tt.days)
+			require.NoError(t, err)
+			assert.Contains(t, activity.Daily, domain.ReleaseActivityDaily{Date: date, MatchedCount: 3, PushApprovedCount: 3})
+
+			var total int64
+			for _, d := range activity.Daily {
+				total += d.MatchedCount
+			}
+			assert.Equal(t, 3+tt.beforeCount, total)
+
+			volume, err := repo.StatsVolume(ctx, tt.days)
 			require.NoError(t, err)
 			assert.Contains(t, volume.Daily, domain.ReleaseVolumeDaily{Date: date, DownloadedBytes: size})
 
-			heatmap, err := repo.StatsHeatmap(ctx, days)
+			heatmap, err := repo.StatsHeatmap(ctx, tt.days)
 			require.NoError(t, err)
-			assert.Equal(t, int64(2), heatmap.Heatmap[int(day.Weekday())*24+13])
+			assert.Equal(t, int64(3), heatmap.Heatmap[int(cutoff.Weekday())*24])
+			assert.Equal(t, tt.beforeCount, heatmap.Heatmap[int(cutoff.AddDate(0, 0, -1).Weekday())*24+23])
 		})
 	}
 }

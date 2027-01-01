@@ -1004,7 +1004,7 @@ func (w statsWindow) apply(qb sq.SelectBuilder, column string) sq.SelectBuilder 
 	if w.days > 0 {
 		qb = qb.Where(sq.GtOrEq{column: w.arg})
 		if w.sqlite {
-			qb = qb.Where(sq.Expr("COALESCE(strftime('%Y-%m-%d %H:%M:%S', "+column+"), substr("+column+", 1, 19)) >= ?", w.cutoff.Format("2006-01-02 15:04:05")))
+			qb = qb.Where(sq.Expr(sqliteStrftimeUTC("%Y-%m-%d %H:%M:%S", column)+" >= ?", w.cutoff.Format("2006-01-02 15:04:05")))
 		}
 		return qb
 	}
@@ -1043,20 +1043,27 @@ func minDateKey[T any](m map[string]*T) string {
 	return minKey
 }
 
+// sqliteStrftimeUTC formats a stored timestamp in UTC, or NULL when it is not a timestamp.
+// strftime cannot parse the time.Time.String() form in old databases
+// ("2022-07-01 20:30:00.123 -0400 EDT m=+0.1"), so its offset is rewritten to -04:00.
+func sqliteStrftimeUTC(format, column string) string {
+	rest := "substr(" + column + ", 20)"
+	offset := "substr(" + rest + ", instr(" + rest + ", ' ') + 1, 5)"
+	legacy := "substr(" + column + ", 1, 19) || substr(" + offset + ", 1, 3) || ':' || substr(" + offset + ", 4, 2)"
+
+	return "COALESCE(strftime('" + format + "', " + column + "), strftime('" + format + "', " + legacy + "))"
+}
+
 func (repo *ReleaseRepo) statsDayExpr() string {
 	if repo.db.Driver == "sqlite" {
-		// strftime normalizes the stored offset to UTC for both the RFC3339 and the
-		// legacy space-separated forms, so buckets match Postgres (timestamptz).
-		// It returns NULL for the time.Time.String() form in old databases, so those
-		// rows fall back to their local wall clock instead of being dropped.
-		return "COALESCE(strftime('%Y-%m-%d', timestamp), substr(timestamp, 1, 10))"
+		return sqliteStrftimeUTC("%Y-%m-%d", "timestamp")
 	}
 	return "to_char(timestamp AT TIME ZONE 'UTC', 'YYYY-MM-DD')"
 }
 
 func (repo *ReleaseRepo) statsHourExpr() string {
 	if repo.db.Driver == "sqlite" {
-		return "CAST(COALESCE(strftime('%H', timestamp), substr(timestamp, 12, 2)) AS INTEGER)"
+		return "CAST(" + sqliteStrftimeUTC("%H", "timestamp") + " AS INTEGER)"
 	}
 	return "EXTRACT(HOUR FROM timestamp AT TIME ZONE 'UTC')::int"
 }
