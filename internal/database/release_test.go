@@ -2239,7 +2239,7 @@ func TestReleaseCleanupJobRepo_UpdateLastRun(t *testing.T) {
 			require.NoError(t, err)
 
 			// Update last run data
-			newLastRun := time.Now().Add(-1 * time.Hour)
+			newLastRun := time.Now().Add(-1 * time.Hour).In(time.FixedZone("UTC-4", -4*3600))
 			mockData.LastRun = newLastRun
 			mockData.LastRunStatus = domain.ReleaseCleanupStatusError
 			mockData.LastRunData = `{"error": "test error"}`

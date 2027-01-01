@@ -2036,9 +2036,10 @@ func (r *ReleaseRepo) UpdateCleanupJobLastRun(ctx context.Context, job *domain.R
 		lastRunData = sql.NullString{String: job.LastRunData, Valid: true}
 	}
 
+	// the Postgres column has no time zone and drops the offset, so it has to be UTC
 	queryBuilder := r.db.squirrel.
 		Update("release_cleanup_job").
-		Set("last_run", job.LastRun).
+		Set("last_run", job.LastRun.UTC().Format(time.RFC3339)).
 		Set("last_run_status", lastRunStatus).
 		Set("last_run_data", lastRunData).
 		Where(sq.Eq{"id": job.ID})
