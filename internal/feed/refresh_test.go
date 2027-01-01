@@ -393,7 +393,6 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 			feed: &domain.Feed{
 				ID:       4,
 				Settings: &domain.FeedSettingsJSON{MaxPages: maxPages},
-				LastRun:  time.Now().Add(-time.Hour),
 			},
 			src:       src,
 			repo:      &recordingFeedRepo{},
@@ -607,12 +606,9 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 		src := &pagedSource{limit: 3, errOffsets: map[int]error{0: errors.New("503")}}
 
 		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
-		j.feed.LastRun = time.Time{}
 
 		_, err := j.fetchNew(t.Context())
 		require.Error(t, err)
-
-		assert.False(t, j.hasFetched, "a failed first fetch must retry the single page next run")
 	})
 
 	t.Run("cache write failure on the first run keeps the one-page limit", func(t *testing.T) {
@@ -621,12 +617,10 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 		cache.putErr = errors.New("disk full")
 
 		j := newJob(src, cache, domain.MaxFeedPages)
-		j.feed.LastRun = time.Time{}
 
 		got, err := j.fetchNew(t.Context())
 		require.NoError(t, err)
 		assert.Empty(t, got)
-		assert.False(t, j.hasFetched, "nothing was cached, so there is no boundary for the next run")
 
 		// with no cached boundary, a full page count would backfill old releases
 		cache.putErr = nil
@@ -636,13 +630,11 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 
 		assert.Equal(t, []string{"new-3", "new-2", "new-1"}, keys(got))
 		assert.Equal(t, []int{0, 0}, src.offsets)
-		assert.True(t, j.hasFetched)
 	})
 
 	t.Run("first run fetches only the first page", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages()}
 		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
-		j.feed.LastRun = time.Time{}
 
 		got, err := j.fetchNew(t.Context())
 		require.NoError(t, err)
@@ -663,26 +655,21 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 		assert.Equal(t, []int{0, 0, 3}, src.offsets)
 	})
 
-	t.Run("last run older than the cache ttl fetches only the first page", func(t *testing.T) {
+	t.Run("expired cache limits a reused job to the first page", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages()}
-		j := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages)
-		j.feed.LastRun = time.Now().AddDate(0, 0, -40)
+		cache := newStatefulCacheRepo("previous")
+		j := newJob(src, cache, domain.MaxFeedPages)
 
 		_, err := j.fetchNew(t.Context())
 		require.NoError(t, err)
-
-		assert.Equal(t, []int{0}, src.offsets)
-	})
-
-	t.Run("last run within the cache ttl paginates", func(t *testing.T) {
-		src := &pagedSource{limit: 3, pages: twoFullPages()}
-		j := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages)
-		j.feed.LastRun = time.Now().AddDate(0, 0, -3)
-
-		_, err := j.fetchNew(t.Context())
-		require.NoError(t, err)
-
 		assert.Equal(t, []int{0, 3, 6}, src.offsets)
+
+		src.offsets = nil
+		clear(cache.existing)
+
+		_, err = j.fetchNew(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, []int{0}, src.offsets)
 	})
 
 	pending := func(key string) entry {
@@ -752,7 +739,6 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 			},
 		}
 		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
-		j.feed.LastRun = time.Time{}
 
 		for range 2 {
 			got, err := j.fetchNew(t.Context())

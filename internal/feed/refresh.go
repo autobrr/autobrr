@@ -41,10 +41,6 @@ type refreshJob struct {
 	repo       jobFeedRepo
 	cacheRepo  jobFeedCacheRepo
 	releaseSvc jobReleaseSvc
-
-	// hasFetched is set once a run has cached its first page, whose items bound the next run's
-	// pagination even though feed.LastRun is still the snapshot from scheduling
-	hasFetched bool
 }
 
 func (j *refreshJob) Run(ctx context.Context) error {
@@ -85,36 +81,21 @@ func (j *refreshJob) Run(ctx context.Context) error {
 // new or long-paused feed doesn't backfill old releases into filters.
 func (j *refreshJob) maxPages(ctx context.Context) (int, error) {
 	pages := j.feed.PaginationMaxPages()
-	if pages == 1 || j.hasFetched {
+	if pages == 1 {
 		return pages, nil
-	}
-
-	hasBoundary, err := j.hasCacheBoundary(ctx)
-	if err != nil {
-		return 0, err
-	}
-
-	if !hasBoundary {
-		j.log.Debug().Time("last_run", j.feed.LastRun).Msg("no cache boundary from a previous run, fetching only the first page")
-		return 1, nil
-	}
-
-	return pages, nil
-}
-
-// hasCacheBoundary reports whether a previous run left items in the cache. A recent last run is
-// not enough, since it is saved even when the run cached nothing.
-func (j *refreshJob) hasCacheBoundary(ctx context.Context) (bool, error) {
-	if !j.feed.CacheCoversLastRun(time.Now()) {
-		return false, nil
 	}
 
 	count, err := j.cacheRepo.GetCountByFeed(ctx, j.feed.ID)
 	if err != nil {
-		return false, errors.Wrap(err, "could not count cached items")
+		return 0, errors.Wrap(err, "could not count cached items")
 	}
 
-	return count > 0, nil
+	if count == 0 {
+		j.log.Debug().Msg("no cache boundary from a previous run, fetching only the first page")
+		return 1, nil
+	}
+
+	return pages, nil
 }
 
 // fetchNew walks the feed page by page back to the first item cached by an earlier run, caching
@@ -225,11 +206,6 @@ func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
 				j.log.Error().Err(err).Int("page", page).Msg("could not store items in feed cache, stopping pagination")
 				break
 			}
-		}
-
-		// a first page with only pending items leaves nothing in the cache to stop the next run at
-		if page == 1 && (boundary || len(toCache) > 0 || pending == 0) {
-			j.hasFetched = true
 		}
 
 		fresh = append(fresh, pageFresh...)

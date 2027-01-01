@@ -5,7 +5,6 @@ package domain
 
 import (
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -112,31 +111,6 @@ func TestFeed_ProcessNewestFirst(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, Feed{Settings: tt.settings}.ProcessNewestFirst())
-		})
-	}
-}
-
-func TestFeed_CacheCoversLastRun(t *testing.T) {
-	now := time.Now()
-
-	tests := []struct {
-		name     string
-		lastRun  time.Time
-		settings *FeedSettingsJSON
-		want     bool
-	}{
-		{name: "never run", want: false},
-		{name: "1 day ago with the default ttl", lastRun: now.AddDate(0, 0, -1), want: true},
-		{name: "32 days ago with the default ttl", lastRun: now.AddDate(0, 0, -32), want: false},
-		{name: "5 days ago with a 3 day ttl", lastRun: now.AddDate(0, 0, -5), settings: &FeedSettingsJSON{CacheTTLDays: 3}, want: false},
-		{name: "2 days ago with a 3 day ttl", lastRun: now.AddDate(0, 0, -2), settings: &FeedSettingsJSON{CacheTTLDays: 3}, want: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			f := Feed{LastRun: tt.lastRun, Settings: tt.settings}
-
-			assert.Equal(t, tt.want, f.CacheCoversLastRun(now))
 		})
 	}
 }

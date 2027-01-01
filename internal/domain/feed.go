@@ -106,11 +106,6 @@ func (f Feed) CacheTTL() time.Time {
 	return time.Now().AddDate(0, 0, f.CacheTTLDays())
 }
 
-// CacheCoversLastRun reports whether items cached by the last run are still unexpired at now.
-func (f Feed) CacheCoversLastRun(now time.Time) bool {
-	return !f.LastRun.IsZero() && f.LastRun.After(now.AddDate(0, 0, -f.CacheTTLDays()))
-}
-
 // PaginationMaxPages returns the max pages fetched per feed run, clamped to MaxFeedPages.
 func (f Feed) PaginationMaxPages() int {
 	if f.Settings != nil && f.Settings.MaxPages > 0 {
