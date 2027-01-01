@@ -33,12 +33,12 @@ func (c *Client) TorrentsAdd(ctx context.Context, req *TorrentsAddReq) (*Torrent
 		return nil, response.Error
 	}
 
-	var res *TorrentsAddRes
+	var res TorrentsAddRes
 	if err = response.GetObject(&res); err != nil {
 		return nil, err
 	}
 
-	return res, nil
+	return &res, nil
 }
 
 func (c *Client) TorrentsPropertiesSet(ctx context.Context, req *TorrentsPropertiesSetReq) error {

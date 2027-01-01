@@ -28,20 +28,32 @@ func TestService_runPorla_sequentialDownload(t *testing.T) {
 
 	add := porlaCall{Method: "torrents.add", Params: map[string]any{"magnet_uri": magnet}}
 
+	set := func(infoHash ...any) porlaCall {
+		return porlaCall{Method: "torrents.properties.set", Params: map[string]any{
+			"info_hash":  infoHash,
+			"flags":      []any{"sequential_download"},
+			"flags_mask": []any{"sequential_download"},
+		}}
+	}
+
+	const (
+		added    = `"result":{"info_hash":["3f9aac158c7de8dfcab171ea58a17aabdf7fbc93",null],"session_id":1}`
+		empty    = `"result":null`
+		rpcError = `"error":{"code":-32602,"message":"invalid params"}`
+	)
+
 	tests := []struct {
 		name       string
 		sequential bool
+		addResult  string
+		setResult  string
 		want       []porlaCall
 	}{
-		{name: "disabled", sequential: false, want: []porlaCall{add}},
-		{name: "enabled", sequential: true, want: []porlaCall{add, {
-			Method: "torrents.properties.set",
-			Params: map[string]any{
-				"info_hash":  []any{"3f9aac158c7de8dfcab171ea58a17aabdf7fbc93", nil},
-				"flags":      []any{"sequential_download"},
-				"flags_mask": []any{"sequential_download"},
-			},
-		}}},
+		{name: "disabled", sequential: false, addResult: added, want: []porlaCall{add}},
+		{name: "enabled", sequential: true, addResult: added, setResult: empty, want: []porlaCall{add, set("3f9aac158c7de8dfcab171ea58a17aabdf7fbc93", nil)}},
+		// the torrent is already added, an error would send the release to the next filter as well
+		{name: "set_error", sequential: true, addResult: added, setResult: rpcError, want: []porlaCall{add, set("3f9aac158c7de8dfcab171ea58a17aabdf7fbc93", nil)}},
+		{name: "empty_add_result", sequential: true, addResult: empty, setResult: rpcError, want: []porlaCall{add, set(nil, nil)}},
 	}
 
 	for _, tt := range tests {
@@ -55,12 +67,12 @@ func TestService_runPorla_sequentialDownload(t *testing.T) {
 
 				w.Header().Set("Content-Type", "application/json")
 
-				switch call.Method {
-				case "torrents.add":
-					w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":{"info_hash":["3f9aac158c7de8dfcab171ea58a17aabdf7fbc93",null],"session_id":1}}`))
-				default:
-					w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":null}`))
+				result := tt.setResult
+				if call.Method == "torrents.add" {
+					result = tt.addResult
 				}
+
+				w.Write([]byte(`{"jsonrpc":"2.0","id":1,` + result + `}`))
 			}))
 			t.Cleanup(ts.Close)
 

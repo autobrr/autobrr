@@ -87,7 +87,8 @@ func (s *Service) runPorla(ctx context.Context, action *domain.Action, release *
 		flags := []string{"sequential_download"}
 
 		if err := client.TorrentsPropertiesSet(ctx, &porla.TorrentsPropertiesSetReq{InfoHash: torrent.InfoHash, Flags: flags, FlagsMask: flags}); err != nil {
-			return nil, errors.Wrap(err, "could not set sequential download for torrent %s on client: %s", release.TorrentName, cfg.Name)
+			// the torrent is already added, an error would make the next filter add the release again
+			l.Warn().Err(err).Str("client", cfg.Name).Msg("could not set sequential download, torrent was added without it")
 		}
 	}
 

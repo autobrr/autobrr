@@ -130,7 +130,8 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 
 	if action.SequentialDownload {
 		if err := client.SetSequentialDownload(ctx, *torrent.ID); err != nil {
-			return nil, errors.Wrap(err, "could not set sequential download for hash %s on client: %s", *torrent.HashString, cfg.Name)
+			// the torrent is already added, an error would make the next filter add the release again
+			l.Warn().Err(err).Str("hash", *torrent.HashString).Str("client", cfg.Name).Msg("could not set sequential download, torrent was added without it")
 		}
 	}
 

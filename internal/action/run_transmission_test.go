@@ -4,8 +4,10 @@
 package action
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -239,4 +241,33 @@ func TestService_runTransmission_sequentialDownload(t *testing.T) {
 			assert.Equal(t, tt.want, methods())
 		})
 	}
+}
+
+// The torrent is already added when the option is set, an error would send the release to the next filter as well.
+func TestService_runTransmission_sequentialDownloadError(t *testing.T) {
+	upstream, methods, _, _ := newTransmissionServer(t, []int64{5})
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+
+		if bytes.Contains(body, []byte("sequential_download")) {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		upstream.Config.Handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(ts.Close)
+
+	svc := newTransmissionTestService(t, ts.URL)
+
+	action := &domain.Action{ClientID: 1, SequentialDownload: true, ReAnnounceSkip: true}
+	release := &domain.Release{TorrentName: "test", MagnetURI: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"}
+
+	rejections, err := svc.runTransmission(t.Context(), action, release)
+	require.NoError(t, err)
+	assert.Empty(t, rejections)
+	assert.Equal(t, []string{"torrent-add"}, methods())
 }
