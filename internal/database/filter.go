@@ -53,7 +53,7 @@ var (
 		domain.FilterMaxDownloadsMinute: `strftime('%Y-%m-%d %H:%M:00', datetime('now', 'localtime'))`,
 		domain.FilterMaxDownloadsHour:   `strftime('%Y-%m-%d %H:00:00', datetime('now', 'localtime'))`,
 		domain.FilterMaxDownloadsDay:    `datetime('now', 'localtime', 'start of day')`,
-		domain.FilterMaxDownloadsWeek:   `datetime('now', 'localtime', 'weekday 0', '-7 days', 'start of day')`,
+		domain.FilterMaxDownloadsWeek:   `datetime('now', 'localtime', 'weekday 0', '-6 days', 'start of day')`,
 		domain.FilterMaxDownloadsMonth:  `datetime('now', 'localtime', 'start of month')`,
 	}
 
