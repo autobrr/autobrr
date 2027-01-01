@@ -20,6 +20,7 @@ type jobFeedRepo interface {
 }
 
 type jobFeedCacheRepo interface {
+	GetCountByFeed(ctx context.Context, feedId int) (int, error)
 	ExistingItems(ctx context.Context, feedId int, keys []string) (map[string]bool, error)
 	PutMany(ctx context.Context, items []domain.FeedCacheItem) error
 }
@@ -40,10 +41,6 @@ type refreshJob struct {
 	repo       jobFeedRepo
 	cacheRepo  jobFeedCacheRepo
 	releaseSvc jobReleaseSvc
-
-	// hasFetched is set once a run has cached its first page, whose items bound the next run's
-	// pagination even though feed.LastRun is still the snapshot from scheduling
-	hasFetched bool
 }
 
 func (j *refreshJob) Run(ctx context.Context) error {
@@ -82,14 +79,23 @@ func (j *refreshJob) Run(ctx context.Context) error {
 
 // maxPages fetches a single page when the cache holds no boundary from a previous run, so a
 // new or long-paused feed doesn't backfill old releases into filters.
-func (j *refreshJob) maxPages() int {
+func (j *refreshJob) maxPages(ctx context.Context) (int, error) {
 	pages := j.feed.PaginationMaxPages()
-	if pages > 1 && !j.hasFetched && !j.feed.CacheCoversLastRun(time.Now()) {
-		j.log.Debug().Time("last_run", j.feed.LastRun).Msg("no cache boundary from a previous run, fetching only the first page")
-		return 1
+	if pages == 1 {
+		return pages, nil
 	}
 
-	return pages
+	count, err := j.cacheRepo.GetCountByFeed(ctx, j.feed.ID)
+	if err != nil {
+		return 0, errors.Wrap(err, "could not count cached items")
+	}
+
+	if count == 0 {
+		j.log.Debug().Msg("no cache boundary from a previous run, fetching only the first page")
+		return 1, nil
+	}
+
+	return pages, nil
 }
 
 // fetchNew walks the feed page by page back to the first item cached by an earlier run, caching
@@ -97,7 +103,12 @@ func (j *refreshJob) maxPages() int {
 // key, the max age cutoff, the end of the feed, a page with no new items, max pages, or an error
 // after the first page.
 func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
-	maxPages := j.maxPages()
+	// caching the first page without knowing the boundary would hide the pages after it from
+	// every later run
+	maxPages, err := j.maxPages(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	var cutoff time.Time
 	if j.feed.MaxAge > 0 {
@@ -150,6 +161,7 @@ func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
 		}
 
 		boundary := false
+		pending := 0
 		pageFresh := make([]entry, 0, len(unseen))
 		toCache := make([]domain.FeedCacheItem, 0, len(unseen))
 
@@ -168,7 +180,17 @@ func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
 				continue
 			}
 
+			if e.pending {
+				pending++
+				j.log.Trace().Str("item", e.title).Msg("item has no download for this feed type yet, skipping")
+				continue
+			}
+
 			j.log.Debug().Str("item", e.title).Msg("found new release")
+
+			if e.pubDate.IsZero() {
+				j.log.Debug().Str("item", e.title).Msg("item has no valid publish date")
+			}
 
 			toCache = append(toCache, domain.FeedCacheItem{
 				FeedId: feedID,
@@ -190,10 +212,6 @@ func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
 			}
 		}
 
-		if page == 1 {
-			j.hasFetched = true
-		}
-
 		fresh = append(fresh, pageFresh...)
 
 		if boundary {
@@ -211,8 +229,9 @@ func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
 
 		// a page that added nothing new didn't advance: it repeated items already seen this run
 		// (an indexer that ignores the offset) or had no usable keys, and the next page would
-		// return the same items
-		if len(toCache) == 0 {
+		// return the same items. Pending items are new to this run, and the boundary can be on
+		// the page after them.
+		if len(toCache) == 0 && pending == 0 {
 			j.log.Debug().Int("page", page).Msg("page produced no new items, stopping pagination")
 			break
 		}

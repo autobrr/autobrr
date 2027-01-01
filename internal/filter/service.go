@@ -368,8 +368,19 @@ func (s *Service) validateNotifications(ctx context.Context, notifications []dom
 }
 
 func (s *Service) UpdatePartial(ctx context.Context, filter domain.FilterUpdate) error {
-	if _, err := s.repo.FindByID(ctx, filter.ID); err != nil {
+	if err := filter.Validate(); err != nil {
+		s.log.Error().Err(err).Int("filter_id", filter.ID).Msg("validation error")
+		return err
+	}
+
+	current, err := s.repo.FindByID(ctx, filter.ID)
+	if err != nil {
 		s.log.Error().Err(err).Int("filter_id", filter.ID).Msg("could not find filter")
+		return err
+	}
+
+	if err := filter.ValidateDownloadPeriod(current); err != nil {
+		s.log.Error().Err(err).Int("filter_id", filter.ID).Msg("validation error")
 		return err
 	}
 
@@ -1192,14 +1203,12 @@ func (s *Service) webhook(ctx context.Context, external domain.FilterExternal, r
 
 	if external.WebhookHeaders != "" {
 		for header := range strings.SplitSeq(external.WebhookHeaders, ";") {
-			h := strings.Split(header, "=")
-
-			if len(h) != 2 {
+			key, value, ok := strings.Cut(header, "=")
+			if !ok {
 				continue
 			}
 
-			// add header to req
-			req.Header.Add(h[0], h[1]) // go already canonicalizes the provided header key.
+			req.Header.Add(strings.TrimSpace(key), value)
 		}
 	}
 

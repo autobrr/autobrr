@@ -27,6 +27,12 @@ import { PlusIcon } from "@heroicons/react/24/solid";
 function APISettings() {
   const { t } = useTranslation("settings");
   const [addFormIsOpen, toggleAddForm] = useToggle(false);
+  // The drawer is non-modal, so its open button stays reachable by keyboard and must not close it.
+  const openAddForm = () => {
+    if (!addFormIsOpen) {
+      toggleAddForm();
+    }
+  };
 
   // Skip the fetch in modes without key management so the (403'd) endpoint isn't
   // hit and the notice below can render.
@@ -55,7 +61,7 @@ function APISettings() {
         <button
           type="button"
           className="relative inline-flex items-center px-4 py-2 border border-transparent shadow-xs text-sm font-medium rounded-md text-white bg-blue-600 dark:bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 cursor-pointer"
-          onClick={toggleAddForm}
+          onClick={openAddForm}
         >
           <PlusIcon className="h-5 w-5 mr-1" />
           {t("forms.apiKey.addNew")}
@@ -81,7 +87,7 @@ function APISettings() {
         <EmptySimple
           title={t("forms.apiKey.noItems")}
           subtitle=""
-          buttonAction={toggleAddForm}
+          buttonAction={openAddForm}
           buttonText={t("forms.apiKey.createCta")}
         />
       )}

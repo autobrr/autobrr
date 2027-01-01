@@ -4,6 +4,7 @@
 package domain
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -2374,6 +2375,32 @@ func TestFilter_CheckFilter1(t *testing.T) {
 	}
 }
 
+func TestFilter_Sanitize_Tags(t *testing.T) {
+	tests := []struct {
+		name  string
+		tags  string
+		want  string
+		match bool
+	}{
+		{name: "comma separated", tags: "action,comedy", want: "action,comedy", match: true},
+		{name: "comma and space separated", tags: "action, comedy", want: "action,comedy", match: true},
+		{name: "one per line", tags: "action\ncomedy", want: "action,comedy", match: true},
+		{name: "one per line with trailing comma", tags: "action,\r\ncomedy\r\n", want: "action,comedy", match: true},
+		{name: "wildcards", tags: "dra*\ncom?dy", want: "dra*,com?dy", match: true},
+		{name: "tag containing a space", tags: "science fiction\ndrama", want: "science fiction,drama", match: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := &Filter{Tags: tt.tags}
+			assert.NoError(t, f.Sanitize())
+			assert.Equal(t, tt.want, f.Tags)
+
+			_, match := f.CheckFilter(&Release{Tags: []string{"comedy"}})
+			assert.Equal(t, tt.match, match)
+		})
+	}
+}
+
 func TestFilter_DownloadPeriod(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -2422,6 +2449,78 @@ func TestFilter_ValidateMaxDownloads(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestFilter_ValidateNumbers(t *testing.T) {
+	t.Parallel()
+
+	// wraps to a negative value where int is 32-bit, which is also out of range
+	tooLarge := math.MaxInt32
+	tooLarge++
+
+	tests := []struct {
+		name    string
+		filter  Filter
+		wantErr string
+	}{
+		{name: "max_int32", filter: Filter{MaxDownloads: math.MaxInt32}},
+		{name: "delay", filter: Filter{Delay: tooLarge}, wantErr: "delay"},
+		{name: "max_downloads", filter: Filter{MaxDownloads: tooLarge}, wantErr: "max_downloads"},
+		{name: "max_downloads_negative", filter: Filter{MaxDownloads: -1}, wantErr: "max_downloads"},
+		{name: "max_downloads_period", filter: Filter{MaxDownloadsPeriod: tooLarge}, wantErr: "max_downloads_period"},
+		{name: "rolling_period_limit", filter: Filter{MaxDownloadsPeriod: 120, MaxDownloadsUnit: FilterMaxDownloadsMonth, MaxDownloadsWindowType: FilterMaxDownloadsWindowRolling}},
+		{name: "rolling_period_above_limit", filter: Filter{MaxDownloadsPeriod: 121, MaxDownloadsUnit: FilterMaxDownloadsMonth, MaxDownloadsWindowType: FilterMaxDownloadsWindowRolling}, wantErr: "max_downloads_period"},
+		{name: "fixed_period_is_unused", filter: Filter{MaxDownloadsPeriod: 121, MaxDownloadsUnit: FilterMaxDownloadsMonth, MaxDownloadsWindowType: FilterMaxDownloadsWindowFixed}},
+		{name: "negative_priority", filter: Filter{Priority: -1}},
+		{name: "negative_exit_status", filter: Filter{External: []FilterExternal{{ExecExpectStatus: -1}}}},
+		{name: "negative_webhook_status", filter: Filter{External: []FilterExternal{{WebhookExpectStatus: -1}}}, wantErr: "external[0].webhook_expect_status"},
+		{name: "negative_reannounce", filter: Filter{Actions: []*Action{{ReAnnounceInterval: -1}}}, wantErr: "actions[0].reannounce_interval"},
+		{name: "log_score", filter: Filter{LogScore: tooLarge}, wantErr: "log_score"},
+		{name: "min_seeders", filter: Filter{MinSeeders: tooLarge}, wantErr: "min_seeders"},
+		{name: "max_leechers", filter: Filter{MaxLeechers: tooLarge}, wantErr: "max_leechers"},
+		{name: "external", filter: Filter{External: []FilterExternal{{}, {WebhookRetryAttempts: tooLarge}}}, wantErr: "external[1].webhook_retry_attempts"},
+		{name: "action", filter: Filter{Actions: []*Action{{LimitUploadSpeed: math.MaxInt32 + 1}}}, wantErr: "actions[0].limit_upload_speed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.filter.Name = "test"
+
+			err := tt.filter.Validate()
+			if tt.wantErr == "" {
+				assert.NoError(t, err)
+				return
+			}
+
+			assert.ErrorIs(t, err, ErrFilterValueOutOfRange)
+			assert.ErrorContains(t, err, tt.wantErr+" must be between")
+		})
+	}
+}
+
+func TestFilterUpdate_Validate(t *testing.T) {
+	t.Parallel()
+
+	tooLarge := math.MaxInt32
+	tooLarge++
+
+	assert.NoError(t, (&FilterUpdate{}).Validate())
+	assert.NoError(t, (&FilterUpdate{MaxDownloads: new(10)}).Validate())
+	assert.ErrorIs(t, (&FilterUpdate{MaxDownloads: new(tooLarge)}).Validate(), ErrFilterValueOutOfRange)
+	assert.ErrorIs(t, (&FilterUpdate{Delay: new(-1)}).Validate(), ErrFilterValueOutOfRange)
+	assert.ErrorIs(t, (&FilterUpdate{MaxSeeders: new(tooLarge)}).Validate(), ErrFilterValueOutOfRange)
+	assert.ErrorIs(t, (&FilterUpdate{External: []FilterExternal{{WebhookExpectStatus: tooLarge}}}).Validate(), ErrFilterValueOutOfRange)
+}
+
+func TestFilterUpdate_ValidateDownloadPeriod(t *testing.T) {
+	t.Parallel()
+
+	rolling := &Filter{MaxDownloadsPeriod: 3650, MaxDownloadsUnit: FilterMaxDownloadsDay, MaxDownloadsWindowType: FilterMaxDownloadsWindowRolling}
+	stored := &Filter{MaxDownloadsPeriod: 100000, MaxDownloadsUnit: FilterMaxDownloadsMonth, MaxDownloadsWindowType: FilterMaxDownloadsWindowRolling}
+
+	assert.NoError(t, (&FilterUpdate{MaxDownloadsPeriod: new(30)}).ValidateDownloadPeriod(rolling))
+	assert.ErrorIs(t, (&FilterUpdate{MaxDownloadsPeriod: new(3651)}).ValidateDownloadPeriod(rolling), ErrFilterValueOutOfRange)
+	assert.ErrorIs(t, (&FilterUpdate{MaxDownloadsUnit: new(FilterMaxDownloadsMonth)}).ValidateDownloadPeriod(rolling), ErrFilterValueOutOfRange)
+	assert.NoError(t, (&FilterUpdate{Name: new("renamed")}).ValidateDownloadPeriod(stored))
 }
 
 func Test_containsMatch(t *testing.T) {

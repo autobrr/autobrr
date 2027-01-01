@@ -1,21 +1,14 @@
 name: Trigger Docs Update
 
 on:
-  workflow_run:
-    workflows: ["build"]
-    types:
-      - completed
+  # releases are created as drafts and the docs script reads releases/latest, which skips drafts
+  release:
+    types: [released]
   workflow_dispatch:
 
 jobs:
   trigger_docs_update:
     runs-on: ubuntu-latest
-    # only run if the 'build' workflow was successful and was triggered by a tag push
-    # (head_branch is the bare tag name for tag-triggered runs, e.g. "v1.83.0")
-    if: >
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      startsWith(github.event.workflow_run.head_branch, 'v')
     steps:
       - name: Trigger docs workflow
         run: |

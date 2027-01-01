@@ -14,11 +14,13 @@ import (
 	"strings"
 
 	"github.com/autobrr/autobrr/internal/domain"
+	"github.com/autobrr/autobrr/pkg/errors"
 	"github.com/autobrr/autobrr/pkg/sanitize"
 
 	"github.com/dustin/go-humanize"
 	"github.com/mmcdole/gofeed"
 	"github.com/rs/zerolog"
+	"golang.org/x/net/html"
 )
 
 var (
@@ -70,10 +72,12 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 
 	rls.ParseString(item.Title)
 
+	preferMagnet := s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeMagnet
+
 	// Only a real magnet goes into MagnetURI. ResolveMagnetURI fetches anything else
 	// over http before each action, which on a feed linking to .torrent files counts
 	// as a grab on the tracker for every release.
-	if s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeMagnet && strings.HasPrefix(item.Link, domain.MagnetURIPrefix) {
+	if preferMagnet && strings.HasPrefix(item.Link, domain.MagnetURIPrefix) {
 		rls.MagnetURI = item.Link
 	}
 
@@ -102,7 +106,7 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 				rls.ParseSizeBytesString(e.Length)
 			}
 
-			if s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeMagnet {
+			if preferMagnet {
 				if !strings.HasPrefix(rls.MagnetURI, domain.MagnetURIPrefix) && strings.HasPrefix(e.URL, domain.MagnetURIPrefix) {
 					rls.MagnetURI = e.URL
 					rls.DownloadURL = ""
@@ -304,6 +308,23 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 		//}
 	}
 
+	// RSS-Bridge and similar generators only publish the magnet as a link in the item
+	// body, which is content in Atom and description in RSS.
+	if preferMagnet && rls.MagnetURI == "" {
+		for _, body := range []string{item.Content, item.Description} {
+			magnetURI, err := findHTMLMagnetURI(body)
+			if err != nil {
+				s.log.Error().Err(err).Str("title", item.Title).Msg("could not find magnet in feed item body")
+				continue
+			}
+
+			if magnetURI != "" {
+				rls.MagnetURI = magnetURI
+				break
+			}
+		}
+	}
+
 	// basic freeleech parsing
 	if isFreeleech([]string{item.Title, item.Description}) {
 		rls.Freeleech = true
@@ -319,6 +340,28 @@ func (s *rssSource) toRelease(item *gofeed.Item) *domain.Release {
 	}
 
 	return rls
+}
+
+// findHTMLMagnetURI returns the first magnet linked from an anchor in content, or an empty string.
+func findHTMLMagnetURI(content string) (string, error) {
+	doc, err := html.Parse(strings.NewReader(content))
+	if err != nil {
+		return "", errors.Wrap(err, "could not parse html")
+	}
+
+	for node := range doc.Descendants() {
+		if node.Type != html.ElementNode || node.Data != "a" {
+			continue
+		}
+
+		for _, attr := range node.Attr {
+			if attr.Key == "href" && strings.HasPrefix(attr.Val, domain.MagnetURIPrefix) {
+				return attr.Val, nil
+			}
+		}
+	}
+
+	return "", nil
 }
 
 // isFreeleech basic freeleech parsing

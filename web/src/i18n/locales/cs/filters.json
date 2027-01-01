@@ -79,7 +79,8 @@
       "save": "Uložit",
       "validationError": "Validace selhaly",
       "validationErrors": "Validace selhaly",
-      "mustSelectClient": "Musíte vybrat klienta"
+      "mustSelectClient": "Musíte vybrat klienta",
+      "numberOutOfRange": "Musí být celé číslo mezi {{min}} a {{max}}"
     },
     "importer": {
       "title": "Importovat filtr (v JSON nebo autodl-irssi formátu)",
@@ -466,7 +467,7 @@
         "httpMethodDefault": "Vybrat HTTP metodu",
         "httpMethodTooltip": "Vyberte HTTP metodu pro tento webhook. Ve výchozím nastavení je metoda POST",
         "headers": "HTTP požadavkové hlavičky",
-        "headersPlaceholder": "HEADER=custom1,HEADER2=custom2",
+        "headersPlaceholder": "HEADER=custom1;HEADER2=custom2",
         "expectedStatus": "Očekávaný HTTP stavový kód"
       },
       "retry": {

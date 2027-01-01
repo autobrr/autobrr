@@ -5,6 +5,8 @@ package feed
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -26,6 +28,7 @@ func TestServiceRefreshEmitsOutcome(t *testing.T) {
 	}{
 		{name: "success", wantType: events.FeedRefreshSuccess},
 		{name: "error", err: errors.New("unexpected status code: 503"), wantType: events.FeedRefreshError, wantError: "could not fetch feed: unexpected status code: 503"},
+		{name: "error with api key", err: errors.New("get https://example.org/secret/api?apikey=secret: EOF"), wantType: events.FeedRefreshError, wantError: "could not fetch feed: get https://example.org: EOF"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -85,6 +88,10 @@ type recordingCacheRepo struct {
 	existing    map[string]bool
 	existingErr error
 	stored      []domain.FeedCacheItem
+}
+
+func (r *recordingCacheRepo) GetCountByFeed(context.Context, int) (int, error) {
+	return len(r.existing) + len(r.stored), nil
 }
 
 func (r *recordingCacheRepo) ExistingItems(context.Context, int, []string) (map[string]bool, error) {
@@ -311,6 +318,7 @@ func (s *pagedSource) fetch(_ context.Context, offset int) (*fetchResult, error)
 type statefulCacheRepo struct {
 	existing map[string]bool
 	putErr   error
+	countErr error
 	putCalls [][]string
 
 	// existingErrOnCall and putErrOnCall fail only the nth call (1-based), 0 never
@@ -326,6 +334,10 @@ func newStatefulCacheRepo(keys ...string) *statefulCacheRepo {
 		r.existing[k] = true
 	}
 	return r
+}
+
+func (r *statefulCacheRepo) GetCountByFeed(context.Context, int) (int, error) {
+	return len(r.existing), r.countErr
 }
 
 func (r *statefulCacheRepo) ExistingItems(_ context.Context, _ int, keys []string) (map[string]bool, error) {
@@ -383,7 +395,6 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 			feed: &domain.Feed{
 				ID:       4,
 				Settings: &domain.FeedSettingsJSON{MaxPages: maxPages},
-				LastRun:  time.Now().Add(-time.Hour),
 			},
 			src:       src,
 			repo:      &recordingFeedRepo{},
@@ -434,7 +445,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 	t.Run("short page is the end of the feed", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: map[int][]entry{0: {item("new-1"), item("new-2")}}}
 
-		got, err := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages).fetchNew(t.Context())
+		got, err := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages).fetchNew(t.Context())
 		require.NoError(t, err)
 
 		assert.Equal(t, []string{"new-2", "new-1"}, keys(got))
@@ -444,7 +455,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 	t.Run("source without pagination fetches one page", func(t *testing.T) {
 		src := &pagedSource{fallback: []entry{item("new-1"), item("new-2")}}
 
-		got, err := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages).fetchNew(t.Context())
+		got, err := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages).fetchNew(t.Context())
 		require.NoError(t, err)
 
 		assert.Equal(t, []string{"new-2", "new-1"}, keys(got))
@@ -454,7 +465,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 	t.Run("catch-up backfills until the short page", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages()}
 
-		got, err := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages).fetchNew(t.Context())
+		got, err := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages).fetchNew(t.Context())
 		require.NoError(t, err)
 
 		assert.Equal(t, []string{"new-7", "new-6", "new-5", "new-4", "new-3", "new-2", "new-1"}, keys(got))
@@ -464,7 +475,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 	t.Run("max pages caps the backfill", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages()}
 
-		got, err := newJob(src, newStatefulCacheRepo(), 2).fetchNew(t.Context())
+		got, err := newJob(src, newStatefulCacheRepo("previous"), 2).fetchNew(t.Context())
 		require.NoError(t, err)
 
 		assert.Len(t, got, 6)
@@ -474,7 +485,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 	t.Run("unset max pages fetches only the first page", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages()}
 
-		_, err := newJob(src, newStatefulCacheRepo(), 0).fetchNew(t.Context())
+		_, err := newJob(src, newStatefulCacheRepo("previous"), 0).fetchNew(t.Context())
 		require.NoError(t, err)
 
 		assert.Equal(t, []int{0}, src.offsets)
@@ -483,7 +494,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 	t.Run("indexer ignoring the offset stops after a repeated page", func(t *testing.T) {
 		src := &pagedSource{limit: 3, fallback: []entry{item("new-1"), item("new-2"), item("new-3")}}
 
-		got, err := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages).fetchNew(t.Context())
+		got, err := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages).fetchNew(t.Context())
 		require.NoError(t, err)
 
 		// the repeated items are deduped within the run, no release twice
@@ -500,7 +511,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 			},
 		}
 
-		got, err := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages).fetchNew(t.Context())
+		got, err := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages).fetchNew(t.Context())
 		require.NoError(t, err)
 
 		assert.Equal(t, []string{"new-3", "new-2", "new-1"}, keys(got))
@@ -519,7 +530,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 			},
 		}
 
-		got, err := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages).fetchNew(t.Context())
+		got, err := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages).fetchNew(t.Context())
 		require.NoError(t, err)
 
 		assert.Equal(t, []string{"new-7", "new-6", "new-5", "new-4", "new-3", "new-2", "new-1"}, keys(got))
@@ -535,7 +546,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 			},
 		}
 
-		got, err := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages).fetchNew(t.Context())
+		got, err := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages).fetchNew(t.Context())
 		require.NoError(t, err)
 
 		// new-3 shifted onto page 2 but must not be processed twice, and the overlap must not
@@ -546,7 +557,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 
 	t.Run("cache write failure drops the page and stops paginating", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages()}
-		cache := newStatefulCacheRepo()
+		cache := newStatefulCacheRepo("previous")
 		cache.putErr = errors.New("disk full")
 
 		got, err := newJob(src, cache, domain.MaxFeedPages).fetchNew(t.Context())
@@ -561,7 +572,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 	t.Run("fetch error on page 2 keeps the cached first page", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages(), errOffsets: map[int]error{3: errors.New("429 too many requests")}}
 
-		got, err := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages).fetchNew(t.Context())
+		got, err := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages).fetchNew(t.Context())
 		require.NoError(t, err)
 
 		assert.Equal(t, []string{"new-3", "new-2", "new-1"}, keys(got))
@@ -570,7 +581,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 
 	t.Run("cache lookup error on page 2 keeps the cached first page", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages()}
-		cache := newStatefulCacheRepo()
+		cache := newStatefulCacheRepo("previous")
 		cache.existingErrOnCall = 2
 
 		got, err := newJob(src, cache, domain.MaxFeedPages).fetchNew(t.Context())
@@ -582,7 +593,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 
 	t.Run("cache write error on page 2 keeps the cached first page", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages()}
-		cache := newStatefulCacheRepo()
+		cache := newStatefulCacheRepo("previous")
 		cache.putErrOnCall = 2
 
 		got, err := newJob(src, cache, domain.MaxFeedPages).fetchNew(t.Context())
@@ -597,12 +608,9 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 		src := &pagedSource{limit: 3, errOffsets: map[int]error{0: errors.New("503")}}
 
 		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
-		j.feed.LastRun = time.Time{}
 
 		_, err := j.fetchNew(t.Context())
 		require.Error(t, err)
-
-		assert.False(t, j.hasFetched, "a failed first fetch must retry the single page next run")
 	})
 
 	t.Run("cache write failure on the first run keeps the one-page limit", func(t *testing.T) {
@@ -611,12 +619,10 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 		cache.putErr = errors.New("disk full")
 
 		j := newJob(src, cache, domain.MaxFeedPages)
-		j.feed.LastRun = time.Time{}
 
 		got, err := j.fetchNew(t.Context())
 		require.NoError(t, err)
 		assert.Empty(t, got)
-		assert.False(t, j.hasFetched, "nothing was cached, so there is no boundary for the next run")
 
 		// with no cached boundary, a full page count would backfill old releases
 		cache.putErr = nil
@@ -626,13 +632,11 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 
 		assert.Equal(t, []string{"new-3", "new-2", "new-1"}, keys(got))
 		assert.Equal(t, []int{0, 0}, src.offsets)
-		assert.True(t, j.hasFetched)
 	})
 
 	t.Run("first run fetches only the first page", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages()}
 		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
-		j.feed.LastRun = time.Time{}
 
 		got, err := j.fetchNew(t.Context())
 		require.NoError(t, err)
@@ -653,25 +657,136 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 		assert.Equal(t, []int{0, 0, 3}, src.offsets)
 	})
 
-	t.Run("last run older than the cache ttl fetches only the first page", func(t *testing.T) {
+	t.Run("expired cache limits a reused job to the first page", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages()}
-		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
-		j.feed.LastRun = time.Now().AddDate(0, 0, -40)
+		cache := newStatefulCacheRepo("previous")
+		j := newJob(src, cache, domain.MaxFeedPages)
 
 		_, err := j.fetchNew(t.Context())
 		require.NoError(t, err)
+		assert.Equal(t, []int{0, 3, 6}, src.offsets)
 
+		src.offsets = nil
+		clear(cache.existing)
+
+		_, err = j.fetchNew(t.Context())
+		require.NoError(t, err)
 		assert.Equal(t, []int{0}, src.offsets)
 	})
 
-	t.Run("last run within the cache ttl paginates", func(t *testing.T) {
-		src := &pagedSource{limit: 3, pages: twoFullPages()}
-		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
-		j.feed.LastRun = time.Now().AddDate(0, 0, -3)
+	pending := func(key string) entry {
+		e := item(key)
+		e.pending = true
+		return e
+	}
 
-		_, err := j.fetchNew(t.Context())
+	t.Run("pending items do not move the cached boundary", func(t *testing.T) {
+		src := &pagedSource{
+			limit: 3,
+			pages: map[int][]entry{
+				0: {pending("wait-1"), item("new-1"), item("old-1")},
+				3: {pending("wait-2"), item("older-1")},
+			},
+		}
+		cache := newStatefulCacheRepo("old-1")
+		j := newJob(src, cache, domain.MaxFeedPages)
+
+		got, err := j.fetchNew(t.Context())
 		require.NoError(t, err)
 
+		assert.Equal(t, []string{"new-1"}, keys(got))
+		assert.Equal(t, []int{0}, src.offsets)
+		assert.False(t, cache.existing["wait-1"])
+
+		got, err = j.fetchNew(t.Context())
+		require.NoError(t, err)
+
+		assert.Empty(t, got)
+		assert.Equal(t, []int{0, 0}, src.offsets)
+	})
+
+	t.Run("page of pending items continues to the boundary", func(t *testing.T) {
+		src := &pagedSource{
+			limit: 2,
+			pages: map[int][]entry{
+				0: {pending("wait-1"), pending("wait-2")},
+				2: {item("new-1"), item("old-1")},
+				4: {item("older-1"), item("older-2")},
+			},
+		}
+
+		got, err := newJob(src, newStatefulCacheRepo("old-1"), domain.MaxFeedPages).fetchNew(t.Context())
+		require.NoError(t, err)
+
+		assert.Equal(t, []string{"new-1"}, keys(got))
+		assert.Equal(t, []int{0, 2}, src.offsets)
+	})
+
+	t.Run("repeated page of pending items stops", func(t *testing.T) {
+		src := &pagedSource{limit: 2, fallback: []entry{pending("wait-1"), pending("wait-2")}}
+
+		got, err := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages).fetchNew(t.Context())
+		require.NoError(t, err)
+
+		assert.Empty(t, got)
+		assert.Equal(t, []int{0, 2}, src.offsets)
+	})
+
+	t.Run("first run with only pending items keeps the one-page limit", func(t *testing.T) {
+		src := &pagedSource{
+			limit: 2,
+			pages: map[int][]entry{
+				0: {pending("wait-1"), pending("wait-2")},
+				2: {item("older-1"), item("older-2")},
+			},
+		}
+		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
+
+		for range 2 {
+			got, err := j.fetchNew(t.Context())
+			require.NoError(t, err)
+			assert.Empty(t, got)
+		}
+
+		assert.Equal(t, []int{0, 0}, src.offsets)
+	})
+
+	t.Run("recreated job without cached items keeps the one-page limit", func(t *testing.T) {
+		src := &pagedSource{
+			limit: 2,
+			pages: map[int][]entry{
+				0: {pending("wait-1"), pending("wait-2")},
+				2: {item("older-1"), item("older-2")},
+			},
+		}
+		cache := newStatefulCacheRepo()
+
+		for range 2 {
+			got, err := newJob(src, cache, domain.MaxFeedPages).fetchNew(t.Context())
+			require.NoError(t, err)
+			assert.Empty(t, got)
+		}
+
+		assert.Equal(t, []int{0, 0}, src.offsets)
+	})
+
+	t.Run("cache count error leaves the catch-up to the next run", func(t *testing.T) {
+		src := &pagedSource{limit: 3, pages: twoFullPages()}
+		cache := newStatefulCacheRepo("previous")
+		cache.countErr = errors.New("database is locked")
+		j := newJob(src, cache, domain.MaxFeedPages)
+
+		_, err := j.fetchNew(t.Context())
+		require.Error(t, err)
+		assert.Empty(t, src.offsets)
+		assert.Empty(t, cache.putCalls)
+
+		cache.countErr = nil
+
+		got, err := j.fetchNew(t.Context())
+		require.NoError(t, err)
+
+		assert.Len(t, got, 7)
 		assert.Equal(t, []int{0, 3, 6}, src.offsets)
 	})
 
@@ -684,7 +799,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 				3: {newEntry("new-4", now.Add(-8*24*time.Hour))},
 			},
 		}
-		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
+		j := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages)
 		j.feed.MaxAge = 3600 * 24
 
 		got, err := j.fetchNew(t.Context())
@@ -705,7 +820,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 				4: {newEntry("new-5", now.Add(-72*time.Hour)), newEntry("new-6", now.Add(-96*time.Hour))},
 			},
 		}
-		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
+		j := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages)
 		j.feed.MaxAge = 3600 * 24
 
 		_, err := j.fetchNew(t.Context())
@@ -724,7 +839,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 			},
 		}
 
-		_, err := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages).fetchNew(t.Context())
+		_, err := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages).fetchNew(t.Context())
 		require.NoError(t, err)
 
 		assert.Equal(t, []int{0, 2}, src.offsets)
@@ -738,7 +853,7 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 				2: {newEntry("new-3", time.Time{})},
 			},
 		}
-		j := newJob(src, newStatefulCacheRepo(), domain.MaxFeedPages)
+		j := newJob(src, newStatefulCacheRepo("previous"), domain.MaxFeedPages)
 		j.feed.MaxAge = 3600
 
 		_, err := j.fetchNew(t.Context())
@@ -746,6 +861,59 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 
 		assert.Equal(t, []int{0, 2}, src.offsets)
 	})
+}
+
+func TestSource_fetch_badPubDateKeepsItems(t *testing.T) {
+	const response = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+<item>
+<title>Named.Zone</title>
+<guid>1</guid>
+<pubDate>Tue, 29 Dec 2026 16:34:42 GMT</pubDate>
+</item>
+<item>
+<title>Bad.Date</title>
+<guid>2</guid>
+<pubDate>29/12/2026 16:34</pubDate>
+</item>
+<item>
+<title>Numeric.Offset</title>
+<guid>3</guid>
+<pubDate>Tue, 29 Dec 2026 16:34:42 +0000</pubDate>
+</item>
+</channel>
+</rss>`
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xml")
+
+		if r.URL.Query().Get("t") == "caps" {
+			_, _ = w.Write([]byte(`<caps/>`))
+			return
+		}
+
+		_, _ = w.Write([]byte(response))
+	}))
+	defer srv.Close()
+
+	for _, feedType := range []domain.FeedType{domain.FeedTypeNewznab, domain.FeedTypeTorznab} {
+		t.Run(string(feedType), func(t *testing.T) {
+			f := &domain.Feed{Type: string(feedType), URL: srv.URL}
+
+			src, err := (&Service{}).newSource(t.Context(), f, zerolog.Nop())
+			require.NoError(t, err)
+
+			res, err := src.fetch(t.Context(), 0)
+			require.NoError(t, err)
+			require.Len(t, res.entries, 3)
+
+			want := time.Date(2026, time.December, 29, 16, 34, 42, 0, time.UTC)
+			assert.Equal(t, want, res.entries[0].pubDate.UTC())
+			assert.True(t, res.entries[1].pubDate.IsZero(), "a bad date is unknown")
+			assert.Equal(t, want, res.entries[2].pubDate.UTC())
+		})
+	}
 }
 
 func TestNewHTTPClientTimeout(t *testing.T) {
@@ -767,6 +935,39 @@ func TestNewHTTPClientTimeout(t *testing.T) {
 			require.NoError(t, err)
 
 			assert.Equal(t, tt.want, client.Timeout)
+		})
+	}
+}
+
+type secretFeedRepo struct {
+	feedRepo
+	feed domain.Feed
+}
+
+func (r secretFeedRepo) FindByID(context.Context, int) (*domain.Feed, error) {
+	return &r.feed, nil
+}
+
+func (r secretFeedRepo) FindOne(context.Context, domain.FindOneParams) (*domain.Feed, error) {
+	return &r.feed, nil
+}
+
+func TestService_ErrorsDoNotContainStoredAPIKey(t *testing.T) {
+	for _, feedType := range []domain.FeedType{domain.FeedTypeTorznab, domain.FeedTypeNewznab} {
+		t.Run(string(feedType), func(t *testing.T) {
+			feed := domain.Feed{ID: 1, Name: "feed", Type: string(feedType), URL: "http://127.0.0.1:1/api", ApiKey: "secret"}
+			s := &Service{log: zerolog.Nop(), repo: secretFeedRepo{feed: feed}}
+
+			_, err := s.FetchCapsByID(t.Context(), feed.ID)
+			assert.ErrorContains(t, err, "http://127.0.0.1:1")
+			assert.NotContains(t, err.Error(), "secret")
+
+			submitted := feed
+			submitted.ApiKey = domain.RedactedStr
+
+			err = s.Test(t.Context(), &submitted)
+			assert.ErrorContains(t, err, "http://127.0.0.1:1")
+			assert.NotContains(t, err.Error(), "secret")
 		})
 	}
 }

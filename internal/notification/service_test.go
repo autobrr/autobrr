@@ -898,6 +898,44 @@ func TestServiceUpdateKeepsRedactedWebhook(t *testing.T) {
 	assert.Equal(t, "discord renamed", stored.Name)
 }
 
+func TestServiceTypeChangeDropsRedactedSecrets(t *testing.T) {
+	ctx := t.Context()
+
+	var received atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received.Add(1)
+	}))
+	defer server.Close()
+
+	repo := newTestNotificationRepo(nil, nil)
+	service := newTestService(repo)
+	require.NoError(t, service.Start())
+
+	saved := domain.Notification{Name: "telegram", Type: domain.NotificationTypeTelegram, Enabled: true, Token: "bot-token", Channel: "1"}
+	require.NoError(t, service.Store(ctx, &saved))
+
+	changed := func() *domain.Notification {
+		return &domain.Notification{
+			ID:      saved.ID,
+			Name:    "gotify",
+			Type:    domain.NotificationTypeGotify,
+			Enabled: true,
+			Events:  []string{string(domain.NotificationEventTest)},
+			Host:    server.URL,
+			Token:   domain.RedactedStr,
+		}
+	}
+
+	assert.ErrorIs(t, service.Test(ctx, changed()), domain.ErrNotificationInvalid)
+	assert.ErrorIs(t, service.Update(ctx, changed()), domain.ErrNotificationInvalid)
+	assert.Zero(t, received.Load())
+
+	stored, err := repo.FindByID(ctx, saved.ID)
+	require.NoError(t, err)
+	assert.Equal(t, domain.NotificationTypeTelegram, stored.Type)
+	assert.Equal(t, "bot-token", stored.Token)
+}
+
 func TestServiceTestKeepsRedactedWebhook(t *testing.T) {
 	ctx := t.Context()
 

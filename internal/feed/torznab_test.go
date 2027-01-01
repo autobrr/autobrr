@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"encoding/xml"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -22,8 +23,8 @@ func TestTorznabSource_toRelease(t *testing.T) {
 		torrentURL = "https://fake-feed.com/download/00000.torrent"
 	)
 
-	torrentEnclosure := &torznab.Enclosure{URL: torrentURL, Type: "application/x-bittorrent"}
-	magnetEnclosure := &torznab.Enclosure{URL: magnetURI, Type: "application/x-bittorrent"}
+	torrentEnclosure := []torznab.Enclosure{{URL: torrentURL, Type: "application/x-bittorrent"}}
+	magnetEnclosure := []torznab.Enclosure{{URL: magnetURI, Type: "application/x-bittorrent"}}
 
 	tests := []struct {
 		name            string
@@ -34,13 +35,13 @@ func TestTorznabSource_toRelease(t *testing.T) {
 	}{
 		{
 			name:            "no feed settings keeps the torrent url",
-			item:            torznab.FeedItem{Link: torrentURL, Enclosure: torrentEnclosure},
+			item:            torznab.FeedItem{Link: torrentURL, Enclosures: torrentEnclosure},
 			wantDownloadURL: torrentURL,
 		},
 		{
 			name:            "torrent type ignores the magneturl attr",
 			settings:        &domain.FeedSettingsJSON{DownloadType: domain.FeedDownloadTypeTorrent},
-			item:            torznab.FeedItem{Link: torrentURL, Enclosure: torrentEnclosure, MagnetURI: magnetURI},
+			item:            torznab.FeedItem{Link: torrentURL, Enclosures: torrentEnclosure, MagnetURI: magnetURI},
 			wantDownloadURL: torrentURL,
 		},
 		{
@@ -52,7 +53,7 @@ func TestTorznabSource_toRelease(t *testing.T) {
 		{
 			name:          "magnet in the enclosure",
 			settings:      &domain.FeedSettingsJSON{DownloadType: domain.FeedDownloadTypeMagnet},
-			item:          torznab.FeedItem{Link: proxyURL, Enclosure: magnetEnclosure},
+			item:          torznab.FeedItem{Link: proxyURL, Enclosures: magnetEnclosure},
 			wantMagnetURI: magnetURI,
 		},
 		{
@@ -72,7 +73,7 @@ func TestTorznabSource_toRelease(t *testing.T) {
 		{
 			name:          "magnet never stays in the download url",
 			settings:      &domain.FeedSettingsJSON{DownloadType: domain.FeedDownloadTypeTorrent},
-			item:          torznab.FeedItem{Link: proxyURL, Enclosure: magnetEnclosure},
+			item:          torznab.FeedItem{Link: proxyURL, Enclosures: magnetEnclosure},
 			wantMagnetURI: magnetURI,
 		},
 	}
@@ -170,6 +171,42 @@ func TestTorznabSource_toRelease_metadata(t *testing.T) {
 	assert.Equal(t, 54321, rls.MetaTMDB, "tmdb id")
 	assert.Equal(t, pubDate, rls.PublishDate, "publish date")
 }
+
+func TestTorznabSource_toRelease_freeleech(t *testing.T) {
+	tests := []struct {
+		name          string
+		attrs         string
+		wantFreeleech bool
+		wantPercent   int
+		wantBonus     []string
+	}{
+		{name: "factor missing"},
+		{name: "factor empty", attrs: `<attr name="downloadvolumefactor" value=""/>`},
+		{name: "factor 1", attrs: `<attr name="downloadvolumefactor" value="1"/>`},
+		{name: "factor 0.5", attrs: `<attr name="downloadvolumefactor" value="0.5"/>`, wantPercent: 50, wantBonus: []string{"Freeleech50"}},
+		{name: "factor 0", attrs: `<attr name="downloadvolumefactor" value="0"/>`, wantFreeleech: true, wantPercent: 100, wantBonus: []string{"Freeleech", "Freeleech100"}},
+		{name: "factor missing with freeleech tag", attrs: `<attr name="tag" value="freeleech"/>`, wantFreeleech: true, wantPercent: 100, wantBonus: []string{"Freeleech", "Freeleech100"}},
+		{name: "factor wins over freeleech tag", attrs: `<attr name="tag" value="freeleech"/><attr name="downloadvolumefactor" value="1"/>`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var item torznab.FeedItem
+			require.NoError(t, xml.Unmarshal([]byte(`<item><title>Some.Release.2026.1080p</title>`+tt.attrs+`</item>`), &item))
+
+			s := &torznabSource{feed: &domain.Feed{}}
+			rls := s.toRelease(&item)
+
+			assert.Equal(t, tt.wantFreeleech, rls.Freeleech)
+			assert.Equal(t, tt.wantPercent, rls.FreeleechPercent)
+			assert.ElementsMatch(t, tt.wantBonus, rls.Bonus)
+
+			_, matched := (&domain.Filter{Freeleech: true}).CheckFilter(rls)
+			assert.Equal(t, tt.wantFreeleech, matched)
+		})
+	}
+}
+
 func TestNativeTorznabSignedEnclosure(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/openApi/torznab/api", r.URL.Path)

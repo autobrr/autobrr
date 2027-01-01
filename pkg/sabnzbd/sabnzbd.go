@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/autobrr/autobrr/internal/meta"
@@ -105,6 +106,10 @@ func (c *Client) AddFromUrl(ctx context.Context, r AddNzbRequest) (*AddFileRespo
 
 	defer sharedhttp.DrainAndClose(res)
 
+	if res.StatusCode != http.StatusOK {
+		return nil, errors.New("sabnzbd returned status %d", res.StatusCode)
+	}
+
 	body := bufio.NewReader(res.Body)
 	if _, err := body.Peek(1); err != nil && !errors.Is(err, bufio.ErrBufferFull) {
 		return nil, errors.Wrap(err, "could not read body")
@@ -113,6 +118,16 @@ func (c *Client) AddFromUrl(ctx context.Context, r AddNzbRequest) (*AddFileRespo
 	var data AddFileResponse
 	if err := json.NewDecoder(body).Decode(&data); err != nil {
 		return nil, errors.Wrap(err, "could not unmarshal body")
+	}
+
+	if data.ErrorMsg != "" {
+		return nil, errors.New("sabnzbd returned error: %s", data.ErrorMsg)
+	}
+
+	// SABnzbd does not always send an error message with a false status, and versions
+	// before 4.2 report a true status with a null id for urls they do not accept.
+	if !data.Status || slices.Contains(data.NzoIDs, "") {
+		return nil, errors.New("sabnzbd did not add the nzb")
 	}
 
 	return &data, nil
@@ -172,6 +187,7 @@ type VersionResponse struct {
 }
 
 type AddFileResponse struct {
+	Status bool     `json:"status"`
 	NzoIDs []string `json:"nzo_ids"`
 	ApiError
 }

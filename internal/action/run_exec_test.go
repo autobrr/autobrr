@@ -108,3 +108,17 @@ func Test_service_execCmd(t *testing.T) {
 		})
 	}
 }
+
+func TestService_runExecCmd_ErrorsDoNotContainSecrets(t *testing.T) {
+	for name, args := range map[string]string{
+		"command fails": `--url "https://example.org/download/secret"`,
+		"invalid args":  `--url "https://example.org/download/secret`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			// the go command is available wherever the tests run and rejects the unknown flag
+			err := (&Service{}).runExecCmd(t.Context(), &domain.Action{ExecCmd: "go", ExecArgs: args}, &domain.Release{})
+			assert.Error(t, err)
+			assert.NotContains(t, err.Error(), "secret")
+		})
+	}
+}

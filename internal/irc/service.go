@@ -462,14 +462,6 @@ func (s *Service) checkIfNetworkRestartNeeded(network *domain.IrcNetwork) error 
 		handler.RemoveChannel(leaveChannel)
 	}
 
-	// join channels. AddChannel registers the Channel + state machine before
-	// sending JOIN so the JOIN echo is not treated as an unwanted channel.
-	for _, joinChannel := range channelsToJoin {
-		s.log.Debug().Str("server", network.Server).Str("channel", joinChannel.Name).Msg("join new channel")
-
-		handler.AddChannel(joinChannel)
-	}
-
 	// reconcile config changes (e.g. a channel password / +k key) on the fly,
 	// without restarting the network
 	for _, updateChannel := range channelsToUpdate {
@@ -481,6 +473,14 @@ func (s *Service) checkIfNetworkRestartNeeded(network *domain.IrcNetwork) error 
 	handler.SetNetwork(network)
 
 	handler.InitIndexers(definitions)
+
+	// join last: InitIndexers registers the channels of new indexers, and replacing one that is
+	// already joining would lose its join confirmation
+	for _, joinChannel := range channelsToJoin {
+		s.log.Debug().Str("server", network.Server).Str("channel", joinChannel.Name).Msg("join new channel")
+
+		handler.AddChannel(joinChannel)
+	}
 
 	return nil
 }

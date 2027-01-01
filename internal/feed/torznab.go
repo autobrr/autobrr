@@ -83,8 +83,8 @@ func (s *torznabSource) toRelease(item *torznab.FeedItem) *domain.Release {
 		}
 	}
 
-	if item.Enclosure != nil && item.Enclosure.Type == "application/x-bittorrent" {
-		rls.DownloadURL = item.Enclosure.URL
+	if enclosure := item.TorrentEnclosure(); enclosure != nil {
+		rls.DownloadURL = enclosure.URL
 	}
 
 	if s.feed.Settings != nil && s.feed.Settings.DownloadType == domain.FeedDownloadTypeMagnet {
@@ -131,6 +131,8 @@ func (s *torznabSource) toRelease(item *torznab.FeedItem) *domain.Release {
 			rls.Bonus = append(rls.Bonus, bonus)
 		}
 	}
+
+	rls.Category = item.Categories.MainName()
 
 	// map torznab categories ID and Name into rls.Categories
 	// so we can filter on both ID and Name

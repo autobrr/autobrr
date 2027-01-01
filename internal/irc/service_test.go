@@ -223,6 +223,27 @@ func TestCheckIfNetworkRestartNeeded_EquivalentChannelNamesStayDistinct(t *testi
 	assert.NotEqual(t, ChannelStateIdle, second.StateMachine().CurrentState(), "the added channel was never started")
 }
 
+// InitIndexers registers the channels of a new indexer. When it ran after the join it replaced
+// the joining channel, so a JOIN confirmed before then left the tracked channel Idle.
+func TestCheckIfNetworkRestartNeeded_JoinsIndexerChannel(t *testing.T) {
+	t.Parallel()
+
+	network := domain.IrcNetwork{ID: 7, Name: "net", Server: "irc.example.test", Port: 6697, Nick: "bot", Enabled: true}
+	definitions := []*domain.IndexerDefinition{defWithChannel("bravo", "irc.example.test", "#bravo-announce", "BRAVO")}
+
+	s := NewService(zerolog.Nop(), noopEventBus{}, &mockSSEServer{}, newStubIrcRepo(network), nil, stubDefinitionsIndexerService{definitions: definitions}, stubProxyService{})
+	h := runningHandler(s, network, nil)
+
+	updated := network
+	updated.Channels = []domain.IrcChannel{{ID: 1, Name: "#bravo-announce", Enabled: true}}
+	require.NoError(t, s.checkIfNetworkRestartNeeded(&updated))
+
+	ch, found := h.channels.Get("#bravo-announce")
+	require.True(t, found, "the added channel must be registered")
+	assert.NotNil(t, ch.announceProcessor)
+	assert.NotEqual(t, ChannelStateIdle, ch.StateMachine().CurrentState(), "the tracked channel must be the one that is joining")
+}
+
 // Adding a sister site merges its channel and invite command into the existing
 // network. Before the fix the handler kept its old channel set, so the new
 // channel was stored but never joined until autobrr restarted.

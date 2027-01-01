@@ -6,6 +6,7 @@ package wildcard
 import (
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/autobrr/go-cache/regexcache"
 
@@ -35,7 +36,7 @@ func match(pattern, name string, simple bool) (matched bool) {
 		return true
 
 	} else if !simple && pattern == "?" { // ?
-		return len(name) == 1
+		return utf8.RuneCountInString(name) == 1
 
 	} else if idx := strings.IndexAny(pattern, "*?"); idx == -1 || (simple && pattern[idx] == '?' && !strings.Contains(pattern, "*")) { // egg
 		return name == pattern
@@ -56,33 +57,32 @@ func match(pattern, name string, simple bool) (matched bool) {
 	return deepMatchRune(name, pattern, simple, pattern, false)
 }
 
+// matchComplex matches patterns with ? and at most one *, which has to be the last character.
 func matchComplex(name, pattern string, wildEnd bool) bool {
-	base := 0
-	consumedPattern := 0
-
-	for base < len(name) && consumedPattern < len(pattern) {
-		i := strings.IndexRune(pattern[base:], '?')
-		if i == -1 {
-			if (wildEnd && !strings.HasPrefix(name[base:], pattern[base:len(pattern)-1])) || // egg*
-				(!wildEnd && name[base:] != pattern[base:]) { // egg
-				break
-			}
-
-			base = len(name)
-			consumedPattern = len(pattern)
-			continue
-		}
-
-		offset := base + i
-		if len(name) < offset || name[base:offset] != pattern[base:offset] {
-			break
-		}
-
-		base = offset + 1
-		consumedPattern = base
+	if wildEnd {
+		pattern = pattern[:len(pattern)-1]
 	}
 
-	return base == len(name) && consumedPattern == len(pattern)
+	for {
+		before, after, found := strings.Cut(pattern, "?")
+		if !found {
+			if wildEnd { // egg*
+				return strings.HasPrefix(name, pattern)
+			}
+
+			return name == pattern // egg
+		}
+
+		rest, ok := strings.CutPrefix(name, before)
+		if !ok || rest == "" {
+			return false
+		}
+
+		// ? is one character, which can be more than one byte
+		_, size := utf8.DecodeRuneInString(rest)
+		name = rest[size:]
+		pattern = after
+	}
 }
 
 func MatchSliceSimple(pattern []string, name string) (matched bool) {

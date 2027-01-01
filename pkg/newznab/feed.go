@@ -5,6 +5,7 @@ package newznab
 
 import (
 	"encoding/xml"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -69,7 +70,7 @@ type FeedItem struct {
 	Comments        string           `xml:"comments"`
 	Size            uint64           `xml:"size"`
 	Link            string           `xml:"link"`
-	Enclosure       *Enclosure       `xml:"enclosure,omitempty"`
+	Enclosures      []Enclosure      `xml:"enclosure,omitempty"`
 	Category        []string         `xml:"category,omitempty"`
 	Categories      Categories       `xml:"-"`
 	Files           int              `xml:"files,omitempty"`
@@ -131,35 +132,48 @@ type ItemAttr struct {
 	Value string `xml:"value,attr"`
 }
 
+const (
+	enclosureTypeNZB     = "application/x-nzb"
+	enclosureTypeTorrent = "application/x-bittorrent"
+)
+
 type Enclosure struct {
 	Url    string `xml:"url,attr"`
 	Length uint64 `xml:"length,attr"`
 	Type   string `xml:"type,attr"`
 }
 
+// NZBEnclosure returns the item's last NZB enclosure, or nil when it has none.
+func (f *FeedItem) NZBEnclosure() *Enclosure {
+	for i, e := range slices.Backward(f.Enclosures) {
+		if e.Type == enclosureTypeNZB {
+			return &f.Enclosures[i]
+		}
+	}
+
+	return nil
+}
+
+// IsTorrentOnly reports whether the item has enclosures and all of them are torrents.
+func (f *FeedItem) IsTorrentOnly() bool {
+	return len(f.Enclosures) > 0 && !slices.ContainsFunc(f.Enclosures, func(e Enclosure) bool {
+		return e.Type != enclosureTypeTorrent
+	})
+}
+
+// MapCustomCategoriesFromAttr fills Categories from the category attributes, using the indexer's caps categories.
 func (f *FeedItem) MapCustomCategoriesFromAttr(categories []Category) {
 	for _, attr := range f.Attributes {
-		if attr.Name == "category" {
-			catId, err := strconv.Atoi(attr.Value)
-			if err != nil {
-				continue
-			}
-
-			if catId > 0 && catId < 10000 {
-				f.Categories = append(f.Categories, ParentCategory(Category{ID: catId}))
-			} else if catId > 10000 {
-				// categories 10000+ are custom indexer specific
-				for _, capCat := range categories {
-					if capCat.ID == catId {
-						f.Categories = append(f.Categories, Category{
-							ID:   capCat.ID,
-							Name: capCat.Name,
-						})
-						break
-					}
-				}
-			}
+		if attr.Name != "category" {
+			continue
 		}
+
+		id, err := strconv.Atoi(attr.Value)
+		if err != nil || id <= 0 {
+			continue
+		}
+
+		f.Categories = f.Categories.appendUnique(resolveCategory(id, categories)...)
 	}
 }
 
@@ -224,6 +238,14 @@ func (f *FeedItem) parseAttributes() {
 	}
 }
 
+// dateLayouts are the RSS date formats. GMT and UTC are literals instead of time.RFC1123, which
+// accepts any zone name and gives the ones it does not know, like EST, a zero offset.
+var dateLayouts = []string{
+	time.RFC1123Z,
+	"Mon, 02 Jan 2006 15:04:05 GMT",
+	"Mon, 02 Jan 2006 15:04:05 UTC",
+}
+
 // Time credits: https://github.com/mrobinsn/go-newznab/blob/cd89d9c56447859fa1298dc9a0053c92c45ac7ef/newznab/structs.go#L150
 type Time struct {
 	time.Time
@@ -245,16 +267,19 @@ func (t *Time) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 func (t *Time) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 	var raw string
 
-	err := d.DecodeElement(&raw, &start)
-	if err != nil {
+	if err := d.DecodeElement(&raw, &start); err != nil {
 		return errors.Wrap(err, "could not decode element")
 	}
 
-	date, err := time.Parse(time.RFC1123Z, raw)
-	if err != nil {
-		return errors.Wrap(err, "could not parse date")
+	for _, layout := range dateLayouts {
+		if date, err := time.Parse(layout, raw); err == nil {
+			t.Time = date
+			return nil
+		}
 	}
 
-	*t = Time{date}
+	// one bad date must not fail the whole feed, a zero time means unknown
+	t.Time = time.Time{}
+
 	return nil
 }

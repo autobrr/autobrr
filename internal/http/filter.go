@@ -195,7 +195,7 @@ func (h filterHandler) testExternal(w http.ResponseWriter, r *http.Request) {
 func (h filterHandler) store(w http.ResponseWriter, r *http.Request) {
 	var data *domain.Filter
 	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
-		h.encoder.Error(w, err)
+		h.encoder.BadRequestErr(w, err)
 		return
 	}
 
@@ -205,7 +205,7 @@ func (h filterHandler) store(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.Store(r.Context(), data); err != nil {
-		if errors.Is(err, domain.ErrIndexerNotFound) || errors.Is(err, domain.ErrIndexerArchived) {
+		if errors.Is(err, domain.ErrIndexerNotFound) || errors.Is(err, domain.ErrIndexerArchived) || errors.Is(err, domain.ErrFilterValueOutOfRange) {
 			h.encoder.BadRequestErr(w, err)
 			return
 		}
@@ -225,7 +225,7 @@ func (h filterHandler) update(w http.ResponseWriter, r *http.Request) {
 
 	var data *domain.Filter
 	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
-		h.encoder.Error(w, err)
+		h.encoder.BadRequestErr(w, err)
 		return
 	}
 
@@ -242,7 +242,7 @@ func (h filterHandler) update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if errors.Is(err, domain.ErrIndexerNotFound) || errors.Is(err, domain.ErrIndexerArchived) || errors.Is(err, domain.ErrNotificationNotFound) {
+		if errors.Is(err, domain.ErrIndexerNotFound) || errors.Is(err, domain.ErrIndexerArchived) || errors.Is(err, domain.ErrNotificationNotFound) || errors.Is(err, domain.ErrFilterValueOutOfRange) {
 			h.encoder.BadRequestErr(w, err)
 			return
 		}
@@ -264,7 +264,7 @@ func (h filterHandler) updatePartial(w http.ResponseWriter, r *http.Request) {
 	data.ID = filterID
 
 	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
-		h.encoder.Error(w, err)
+		h.encoder.BadRequestErr(w, err)
 		return
 	}
 
@@ -274,7 +274,7 @@ func (h filterHandler) updatePartial(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if errors.Is(err, domain.ErrIndexerNotFound) || errors.Is(err, domain.ErrIndexerArchived) || errors.Is(err, domain.ErrNotificationNotFound) {
+		if errors.Is(err, domain.ErrIndexerNotFound) || errors.Is(err, domain.ErrIndexerArchived) || errors.Is(err, domain.ErrNotificationNotFound) || errors.Is(err, domain.ErrFilterValueOutOfRange) {
 			h.encoder.BadRequestErr(w, err)
 			return
 		}

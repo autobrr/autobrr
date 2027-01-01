@@ -79,7 +79,8 @@
     "save": "Guardar",
     "validationError": "Error de validación",
     "validationErrors": "Errores de validación",
-    "mustSelectClient": "Debes seleccionar un cliente"
+    "mustSelectClient": "Debes seleccionar un cliente",
+    "numberOutOfRange": "Debe ser un número entero entre {{min}} y {{max}}"
   },
   "importer": {
     "title": "Importar filtro (en formato JSON o autodl-irssi)",
@@ -466,7 +467,7 @@
       "httpMethodDefault": "Seleccionar método HTTP",
       "httpMethodTooltip": "Selecciona el método HTTP para este webhook. Por defecto POST",
       "headers": "Cabeceras de solicitud HTTP",
-      "headersPlaceholder": "HEADER=custom1,HEADER2=custom2",
+      "headersPlaceholder": "HEADER=custom1;HEADER2=custom2",
       "expectedStatus": "Código de estado HTTP esperado"
     },
     "retry": {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/internal/downloader"
+	"github.com/autobrr/autobrr/internal/events"
 	"github.com/autobrr/autobrr/pkg/arr/lidarr"
 	"github.com/autobrr/autobrr/pkg/arr/radarr"
 	"github.com/autobrr/autobrr/pkg/arr/readarr"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type mockDownloaderService struct {
@@ -48,6 +50,32 @@ func TestService_refreshAllSkipsMissingClient(t *testing.T) {
 
 	err := s.refreshAll(t.Context(), []*domain.List{{Name: "orphaned", Type: domain.ListTypeRadarr, ClientID: 1, Enabled: true}})
 	assert.NoError(t, err)
+}
+
+type mockListRepo struct {
+	listRepo
+}
+
+func (m *mockListRepo) UpdateLastRefresh(context.Context, *domain.List) error { return nil }
+
+func TestService_ProcessErrorDoesNotContainSecrets(t *testing.T) {
+	bus := events.NewEventBus(zerolog.Nop())
+
+	var got []events.ListRefreshEvent
+	bus.OnListRefresh(func(_ context.Context, event events.ListRefreshEvent) error {
+		got = append(got, event)
+		return nil
+	})
+
+	s := &Service{log: zerolog.Nop(), repo: &mockListRepo{}, eventBus: bus}
+
+	err := s.Process(t.Context(), &domain.List{Name: "list", Type: domain.ListTypePlaintext, URL: "http://user:secret@127.0.0.1:1/secret?apikey=secret"})
+	require.Error(t, err)
+
+	require.Len(t, got, 1)
+	assert.Equal(t, events.ListRefreshError, got[0].Type)
+	assert.Contains(t, got[0].List.LastRefreshData, "http://127.0.0.1:1")
+	assert.NotContains(t, got[0].List.LastRefreshData, "secret")
 }
 
 func TestService_getProcessor(t *testing.T) {

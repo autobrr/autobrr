@@ -79,7 +79,8 @@
     "save": "Lagre",
     "validationError": "Valideringsfeil",
     "validationErrors": "Valideringsfeil",
-    "mustSelectClient": "Må velge klient"
+    "mustSelectClient": "Må velge klient",
+    "numberOutOfRange": "Må være et heltall mellom {{min}} og {{max}}"
   },
   "importer": {
     "title": "Importer filter (i JSON eller autodl-irssi-format)",
@@ -466,7 +467,7 @@
       "httpMethodDefault": "Velg HTTP-metode",
       "httpMethodTooltip": "Velg HTTP-metoden for denne webhooken. Standard er POST",
       "headers": "HTTP-forespørselsheadere",
-      "headersPlaceholder": "HEADER=custom1,HEADER2=custom2",
+      "headersPlaceholder": "HEADER=custom1;HEADER2=custom2",
       "expectedStatus": "Forventet HTTP-statuskode"
     },
     "retry": {

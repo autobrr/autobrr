@@ -80,7 +80,7 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 	// Prepare and send payload
 	torrent, err := client.TorrentAdd(ctx, payload)
 	if err != nil {
-		return nil, errors.Wrap(err, "could not add torrent %s to client: %s", release.TorrentName, cfg.Host)
+		return nil, errors.Wrap(err, "could not add torrent %s to client: %s", release.TorrentName, cfg.Name)
 	}
 
 	if action.Label != "" || action.LimitUploadSpeed > 0 || action.LimitDownloadSpeed > 0 || action.LimitRatio > 0 || action.LimitSeedTime > 0 {
@@ -121,7 +121,7 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 		l.Trace().Interface("set_payload", p).Str("hash", *torrent.HashString).Str("client", cfg.Name).Msg("transmission torrent set payload")
 
 		if err := client.TorrentSet(ctx, p); err != nil {
-			return nil, errors.Wrap(err, "could not set label for hash %s to client: %s", *torrent.HashString, cfg.Host)
+			return nil, errors.Wrap(err, "could not set label for hash %s to client: %s", *torrent.HashString, cfg.Name)
 		}
 
 		l.Debug().Str("hash", *torrent.HashString).Str("client", cfg.Name).Msg("set label for torrent successful to client")

@@ -1,0 +1,152 @@
+---
+version: 2
+#id: desitorrents
+name: DesiTorrents
+identifier: desitorrents
+description: DesiTorrents (DT) is an Indian private torrent tracker for MOVIES / TV
+language: en-us
+urls:
+  - https://desitorrents.tv/
+privacy: private
+protocol: torrent
+supports:
+  - irc
+  - rss
+# source: UNIT3D
+settings:
+  - name: rsskey
+    type: secret
+    required: true
+    label: RSS key
+    help: "Go to your profile > Settings > RSS Key, and copy your RSS Key"
+
+irc:
+  network: DesiTorrents
+  server: irc.desitorrents.tv
+  port: 7000
+  tls: true
+  settings:
+    - name: nick
+      type: text
+      required: true
+      label: Nick
+      help: Bot nick. Eg. username|bot
+
+    # the announce channel is open for now, auth and invite will be required later
+#    - name: auth.account
+#      type: text
+#      required: true
+#      label: NickServ Account
+#      help: NickServ account. Same as your site username.
+
+#    - name: auth.password
+#      type: secret
+#      required: true
+#      label: IRC Key
+#      help: "Go to your profile > Settings > IRC Key, and copy your IRC Key"
+
+#    - name: invite_command
+#      type: secret
+#      default: "Insaaf enter #desitorrents-announce USERNAME IRCKEY"
+#      required: true
+#      label: Invite command
+#      help: Invite auth with Insaaf. Replace USERNAME and IRCKEY.
+
+  channels:
+    - name: "#desitorrents-announce"
+      announcers:
+        - Subedaar
+      parse:
+        type: single
+        lines:
+          - pattern: '\[DesiTorrents\] (?P<announceTypeEnum>[^|]+?) \| Release: (?P<releaseName>.+) \| URL: (?P<baseUrl>https?://[^/]+/)torrents/(?P<torrentId>\d+) \| Cat: (?P<category>[^|]+?) \| Type: (?P<releaseTags>[^|]+?) \| Size: (?P<torrentSize>[^|]+?) \| FL: (?P<freeleechPercent>\d+%) \| DU: \w+ \| Internal: (?P<internal>\w+) \| Uploader: (?P<uploader>\S+)(?: \| IMDb: (?P<imdb>[^|\s]*))?(?: \| TMDB: (?P<tmdb>[^|\s]*))?'
+            tests:
+              - line: "[DesiTorrents] New torrent | Release: Shandaar 1990 1080p WEB-DL h264 AAC 2.0-DTR | URL: https://desitorrents.tv/torrents/107745 | Cat: Movies | Type: WEB-DL | Size: 3.38 GiB | FL: 0% | DU: No | Internal: No | Uploader: alice | IMDb: tt1234567 | TMDB: 12345"
+                expect:
+                  announceTypeEnum: New torrent
+                  releaseName: Shandaar 1990 1080p WEB-DL h264 AAC 2.0-DTR
+                  baseUrl: https://desitorrents.tv/
+                  torrentId: "107745"
+                  category: Movies
+                  releaseTags: WEB-DL
+                  torrentSize: 3.38 GiB
+                  freeleechPercent: 0%
+                  internal: "No"
+                  uploader: alice
+                  imdb: tt1234567
+                  tmdb: "12345"
+
+              - line: "[DesiTorrents] FL | Release: Sacred Games S01E01 2018 2160p UHD BluRay REMUX HDR HEVC DDP5.1-DTR | URL: https://desitorrents.tv/torrents/107746 | Cat: TV | Type: REMUX | Size: 44.06 GiB | FL: 100% | DU: Yes | Internal: Yes | Uploader: Anonymous | IMDb: tt7654321 | TMDB: 67890"
+                expect:
+                  announceTypeEnum: FL
+                  releaseName: Sacred Games S01E01 2018 2160p UHD BluRay REMUX HDR HEVC DDP5.1-DTR
+                  baseUrl: https://desitorrents.tv/
+                  torrentId: "107746"
+                  category: TV
+                  releaseTags: REMUX
+                  torrentSize: 44.06 GiB
+                  freeleechPercent: 100%
+                  internal: "Yes"
+                  uploader: Anonymous
+                  imdb: tt7654321
+                  tmdb: "67890"
+
+              - line: "[DesiTorrents] DU | Release: Baahubali 2 The Conclusion 2017 2160p WEB-DL DDP5.1 Atmos DV HEVC-DTR | URL: https://desitorrents.tv/torrents/107747 | Cat: Movies | Type: WEB-DL | Size: 18.42 GiB | FL: 50% | DU: Yes | Internal: No | Uploader: bob | IMDb: tt9876543 | TMDB: 54321"
+                expect:
+                  announceTypeEnum: DU
+                  releaseName: Baahubali 2 The Conclusion 2017 2160p WEB-DL DDP5.1 Atmos DV HEVC-DTR
+                  baseUrl: https://desitorrents.tv/
+                  torrentId: "107747"
+                  category: Movies
+                  releaseTags: WEB-DL
+                  torrentSize: 18.42 GiB
+                  freeleechPercent: 50%
+                  internal: "No"
+                  uploader: bob
+                  imdb: tt9876543
+                  tmdb: "54321"
+
+              - line: "[DesiTorrents] Featured | Release: Sacred Games S02E01 2019 1080p WEB-DL h264 AAC 2.0-DTR | URL: https://desitorrents.tv/torrents/107748 | Cat: TV | Type: WEB-DL | Size: 4.10 GiB | FL: 75% | DU: No | Internal: Yes | Uploader: carol | IMDb: tt7654321 | TMDB: 67890"
+                expect:
+                  announceTypeEnum: Featured
+                  releaseName: Sacred Games S02E01 2019 1080p WEB-DL h264 AAC 2.0-DTR
+                  baseUrl: https://desitorrents.tv/
+                  torrentId: "107748"
+                  category: TV
+                  releaseTags: WEB-DL
+                  torrentSize: 4.10 GiB
+                  freeleechPercent: 75%
+                  internal: "Yes"
+                  uploader: carol
+                  imdb: tt7654321
+                  tmdb: "67890"
+
+              - line: "[DesiTorrents] New torrent | Release: Shandaar 1990 1080p WEB-DL h264 AAC 2.0-DTR | URL: https://desitorrents.tv/torrents/107749 | Cat: Movies | Type: WEB-DL | Size: 3.38 GiB | FL: 0% | DU: No | Internal: No | Uploader: alice"
+                expect:
+                  announceTypeEnum: New torrent
+                  releaseName: Shandaar 1990 1080p WEB-DL h264 AAC 2.0-DTR
+                  baseUrl: https://desitorrents.tv/
+                  torrentId: "107749"
+                  category: Movies
+                  releaseTags: WEB-DL
+                  torrentSize: 3.38 GiB
+                  freeleechPercent: 0%
+                  internal: "No"
+                  uploader: alice
+                  imdb: ""
+                  tmdb: ""
+
+        mappings:
+          announceTypeEnum:
+            "New torrent":
+              announceType: NEW
+            "FL":
+              announceType: PROMO
+            "DU":
+              announceType: PROMO
+            "Featured":
+              announceType: PROMO
+
+        match:
+          infourl: "/torrents/{{ .torrentId }}"
+          downloadurl: "/torrent/download/{{ .torrentId }}.{{ .rsskey }}"
