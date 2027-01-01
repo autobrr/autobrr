@@ -509,6 +509,8 @@
       "addPausedDescription": "Legg til torrent satt på pause",
       "skipHashCheck": "Hopp over hash-sjekk",
       "skipHashCheckDescription": "Legg til torrent og hopp over hash-sjekk",
+      "sequentialDownload": "Last ned i sekvensiell rekkefølge",
+      "sequentialDownloadDescription": "Legg til torrent og last ned bitene i rekkefølge",
       "announceTitle": "Annonser",
       "announceSubtitle": "Sett antall gjenannonsering (hvis nødvendig), slett etter Y annonseringsfeil, osv.",
       "disableReannounce": "Deaktiver gjenannonsering",
@@ -576,11 +578,13 @@
     "deluge": {
       "label": "Etikett",
       "labelPlaceholder": "f.eks. etikett1 (må eksistere i Deluge for å fungere)",
-      "skipHashCheckTooltip": "Dette vil kun fungere på Deluge v2."
+      "skipHashCheckTooltip": "Dette vil kun fungere på Deluge v2.",
+      "sequentialDownloadTooltip": "Dette vil kun fungere på Deluge v2."
     },
     "transmission": {
       "label": "Torrentetiketter",
-      "labelPlaceholder": "f.eks. etikett1,etikett2"
+      "labelPlaceholder": "f.eks. etikett1,etikett2",
+      "sequentialDownloadTooltip": "Dette vil kun fungere på Transmission 4.1 og nyere."
     },
     "rtorrent": {
       "label": "Etikett",
@@ -598,7 +602,8 @@
       "preset": "Forhåndsinnstilling",
       "presetPlaceholder": "f.eks. standard",
       "presetTooltip": "Et skiller-mellom-store-og-små-bokstaver (case-sensitive) navn på forhåndsinnstilling som konfigurert i Porla.",
-      "savePathPlaceholder": "f.eks. /full/sti/til/torrent/data"
+      "savePathPlaceholder": "f.eks. /full/sti/til/torrent/data",
+      "sequentialDownloadTooltip": "Dette vil kun fungere på Porla 0.42 og nyere."
     }
   },
   "addForm": {

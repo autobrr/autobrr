@@ -509,6 +509,8 @@
       "addPausedDescription": "Ajouter le torrent en pause",
       "skipHashCheck": "Ignorer la vérification du hash",
       "skipHashCheckDescription": "Ajouter le torrent et ignorer la vérification du hash",
+      "sequentialDownload": "Télécharger en ordre séquentiel",
+      "sequentialDownloadDescription": "Ajouter le torrent et télécharger les parties dans l'ordre",
       "announceTitle": "Annonce",
       "announceSubtitle": "Définir le nombre de ré-annonces (si nécessaire), supprimer après Y échecs d'annonce, etc.",
       "disableReannounce": "Désactiver la ré-annonce",
@@ -576,11 +578,13 @@
     "deluge": {
       "label": "Label",
       "labelPlaceholder": "ex. label1 (doit exister dans Deluge)",
-      "skipHashCheckTooltip": "Cela ne fonctionnera qu'avec Deluge v2."
+      "skipHashCheckTooltip": "Cela ne fonctionnera qu'avec Deluge v2.",
+      "sequentialDownloadTooltip": "Cela ne fonctionnera qu'avec Deluge v2."
     },
     "transmission": {
       "label": "Labels du torrent",
-      "labelPlaceholder": "ex. label1,label2"
+      "labelPlaceholder": "ex. label1,label2",
+      "sequentialDownloadTooltip": "Cela ne fonctionnera qu'avec Transmission 4.1 et versions ultérieures."
     },
     "rtorrent": {
       "label": "Label",
@@ -598,7 +602,8 @@
       "preset": "Préréglage",
       "presetPlaceholder": "ex. default",
       "presetTooltip": "Un nom de préréglage sensible à la casse tel que configuré dans Porla.",
-      "savePathPlaceholder": "ex. /chemin/complet/vers/données/torrent"
+      "savePathPlaceholder": "ex. /chemin/complet/vers/données/torrent",
+      "sequentialDownloadTooltip": "Cela ne fonctionnera qu'avec Porla 0.42 et versions ultérieures."
     }
   },
   "addForm": {

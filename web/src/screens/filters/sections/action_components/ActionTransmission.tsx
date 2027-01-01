@@ -49,6 +49,14 @@ export const Transmission = ({ idx, action, clients }: ClientActionProps) => {
             description={t("actionComponents.common.addPausedDescription")}
           />
         </FilterHalfRow>
+        <FilterHalfRow>
+          <SwitchGroup
+            name={`actions[${idx}].sequential_download`}
+            label={t("actionComponents.common.sequentialDownload")}
+            description={t("actionComponents.common.sequentialDownloadDescription")}
+            tooltip={<div>{t("actionComponents.transmission.sequentialDownloadTooltip")}</div>}
+          />
+        </FilterHalfRow>
       </FilterLayout>
 
       <CollapsibleSection

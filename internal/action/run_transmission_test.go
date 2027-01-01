@@ -4,8 +4,10 @@
 package action
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,8 +16,8 @@ import (
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/internal/downloader"
+	"github.com/autobrr/autobrr/pkg/transmission"
 
-	"github.com/hekmon/transmissionrpc/v3"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -103,7 +105,7 @@ func newTransmissionTestService(t *testing.T, host string) *Service {
 	endpoint, err := url.Parse(host)
 	require.NoError(t, err)
 
-	client, err := transmissionrpc.New(endpoint, nil)
+	client, err := transmission.New(endpoint, &transmission.Config{})
 	require.NoError(t, err)
 
 	cfg := &domain.Downloader{ID: 1, Name: "transmission", Type: domain.DownloaderTypeTransmission, Enabled: true, Host: host}
@@ -213,4 +215,59 @@ func TestService_runTransmission_paused(t *testing.T) {
 			assert.Equal(t, []*bool{new(tt.paused)}, addPaused())
 		})
 	}
+}
+
+func TestService_runTransmission_sequentialDownload(t *testing.T) {
+	tests := []struct {
+		name       string
+		sequential bool
+		want       []string
+	}{
+		{name: "disabled", sequential: false, want: []string{"torrent-add"}},
+		{name: "enabled", sequential: true, want: []string{"torrent-add", "torrent-set"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts, methods, _, _ := newTransmissionServer(t, []int64{5})
+			svc := newTransmissionTestService(t, ts.URL)
+
+			action := &domain.Action{ClientID: 1, SequentialDownload: tt.sequential, ReAnnounceSkip: true}
+			release := &domain.Release{TorrentName: "test", MagnetURI: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"}
+
+			rejections, err := svc.runTransmission(t.Context(), action, release)
+			require.NoError(t, err)
+			assert.Empty(t, rejections)
+			assert.Equal(t, tt.want, methods())
+		})
+	}
+}
+
+// The torrent is already added when the option is set, an error would send the release to the next filter as well.
+func TestService_runTransmission_sequentialDownloadError(t *testing.T) {
+	upstream, methods, _, _ := newTransmissionServer(t, []int64{5})
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+
+		if bytes.Contains(body, []byte("sequential_download")) {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		upstream.Config.Handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(ts.Close)
+
+	svc := newTransmissionTestService(t, ts.URL)
+
+	action := &domain.Action{ClientID: 1, SequentialDownload: true, ReAnnounceSkip: true}
+	release := &domain.Release{TorrentName: "test", MagnetURI: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"}
+
+	rejections, err := svc.runTransmission(t.Context(), action, release)
+	require.NoError(t, err)
+	assert.Empty(t, rejections)
+	assert.Equal(t, []string{"torrent-add"}, methods())
 }

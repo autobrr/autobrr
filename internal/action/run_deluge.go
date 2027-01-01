@@ -314,6 +314,9 @@ func (s *Service) prepareDelugeOptions(action *domain.Action) (deluge.Options, e
 	if action.SkipHashCheck {
 		options.V2.SeedMode = &action.SkipHashCheck
 	}
+	if action.SequentialDownload {
+		options.V2.SequentialDownload = &action.SequentialDownload
+	}
 
 	return options, nil
 }

@@ -509,6 +509,8 @@
       "addPausedDescription": "将种子以暂停状态添加",
       "skipHashCheck": "跳过哈希校验",
       "skipHashCheckDescription": "添加种子并跳过哈希校验",
+      "sequentialDownload": "按顺序下载",
+      "sequentialDownloadDescription": "添加种子并按顺序下载分片",
       "announceTitle": "重汇报",
       "announceSubtitle": "设置重汇报次数、失败多少次后删除等行为。",
       "disableReannounce": "禁用重汇报",
@@ -576,11 +578,13 @@
     "deluge": {
       "label": "标签",
       "labelPlaceholder": "例如：label1（必须先在 Deluge 中存在）",
-      "skipHashCheckTooltip": "此选项仅在 Deluge v2 中生效。"
+      "skipHashCheckTooltip": "此选项仅在 Deluge v2 中生效。",
+      "sequentialDownloadTooltip": "此选项仅在 Deluge v2 中生效。"
     },
     "transmission": {
       "label": "种子标签",
-      "labelPlaceholder": "例如：label1,label2"
+      "labelPlaceholder": "例如：label1,label2",
+      "sequentialDownloadTooltip": "此选项仅在 Transmission 4.1 及更高版本中生效。"
     },
     "rtorrent": {
       "label": "标签",
@@ -598,7 +602,8 @@
       "preset": "预设",
       "presetPlaceholder": "例如：default",
       "presetTooltip": "这里填写在 Porla 中配置的区分大小写的预设名称。",
-      "savePathPlaceholder": "例如：/full/path/to/torrent/data"
+      "savePathPlaceholder": "例如：/full/path/to/torrent/data",
+      "sequentialDownloadTooltip": "此选项仅在 Porla 0.42 及更高版本中生效。"
     }
   },
   "addForm": {

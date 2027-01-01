@@ -149,6 +149,9 @@ func (s *Service) prepareQbitOptions(action *domain.Action) (map[string]string, 
 	if action.FirstLastPiecePrio {
 		opts.FirstLastPiecePrio = true
 	}
+	if action.SequentialDownload {
+		opts.SequentialDownload = true
+	}
 	switch action.ContentLayout {
 	case domain.ActionContentLayoutSubfolderCreate:
 		opts.ContentLayout = qbittorrent.ContentLayoutSubfolderCreate

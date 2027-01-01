@@ -22,6 +22,17 @@ type TorrentsAddReq struct {
 }
 
 type TorrentsAddRes struct {
+	InfoHash InfoHash `json:"info_hash"`
+}
+
+// InfoHash is the v1 and v2 hash pair of a torrent, with nil for a version the torrent does not have.
+type InfoHash [2]*string
+
+// TorrentsPropertiesSetReq changes the flags set in FlagsMask to their state in Flags.
+type TorrentsPropertiesSetReq struct {
+	InfoHash  InfoHash `json:"info_hash"`
+	Flags     []string `json:"flags"`
+	FlagsMask []string `json:"flags_mask"`
 }
 
 type TorrentsListReq struct {

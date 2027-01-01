@@ -60,6 +60,7 @@ export function Actions() {
     paused: false,
     ignore_rules: false,
     first_last_piece_prio: false,
+    sequential_download: false,
     skip_hash_check: false,
     content_layout: "",
     priority: "",

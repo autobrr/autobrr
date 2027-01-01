@@ -23,19 +23,32 @@ func (c *Client) Version(ctx context.Context) (*SysVersionsPorla, error) {
 	return &versions.Porla, nil
 }
 
-func (c *Client) TorrentsAdd(ctx context.Context, req *TorrentsAddReq) error {
+func (c *Client) TorrentsAdd(ctx context.Context, req *TorrentsAddReq) (*TorrentsAddRes, error) {
 	response, err := c.rpcClient.CallCtx(ctx, "torrents.add", req)
+	if err != nil {
+		return nil, err
+	}
+
+	if response.Error != nil {
+		return nil, response.Error
+	}
+
+	var res TorrentsAddRes
+	if err = response.GetObject(&res); err != nil {
+		return nil, err
+	}
+
+	return &res, nil
+}
+
+func (c *Client) TorrentsPropertiesSet(ctx context.Context, req *TorrentsPropertiesSetReq) error {
+	response, err := c.rpcClient.CallCtx(ctx, "torrents.properties.set", req)
 	if err != nil {
 		return err
 	}
 
 	if response.Error != nil {
 		return response.Error
-	}
-
-	var res *TorrentsAddRes
-	if err = response.GetObject(&res); err != nil {
-		return err
 	}
 
 	return nil
