@@ -5,6 +5,7 @@ package newznab
 
 import (
 	"encoding/xml"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -69,7 +70,7 @@ type FeedItem struct {
 	Comments        string           `xml:"comments"`
 	Size            uint64           `xml:"size"`
 	Link            string           `xml:"link"`
-	Enclosure       *Enclosure       `xml:"enclosure,omitempty"`
+	Enclosures      []Enclosure      `xml:"enclosure,omitempty"`
 	Category        []string         `xml:"category,omitempty"`
 	Categories      Categories       `xml:"-"`
 	Files           int              `xml:"files,omitempty"`
@@ -131,10 +132,33 @@ type ItemAttr struct {
 	Value string `xml:"value,attr"`
 }
 
+const (
+	enclosureTypeNZB     = "application/x-nzb"
+	enclosureTypeTorrent = "application/x-bittorrent"
+)
+
 type Enclosure struct {
 	Url    string `xml:"url,attr"`
 	Length uint64 `xml:"length,attr"`
 	Type   string `xml:"type,attr"`
+}
+
+// NZBEnclosure returns the item's last NZB enclosure, or nil when it has none.
+func (f *FeedItem) NZBEnclosure() *Enclosure {
+	for i, e := range slices.Backward(f.Enclosures) {
+		if e.Type == enclosureTypeNZB {
+			return &f.Enclosures[i]
+		}
+	}
+
+	return nil
+}
+
+// IsTorrentOnly reports whether the item has enclosures and all of them are torrents.
+func (f *FeedItem) IsTorrentOnly() bool {
+	return len(f.Enclosures) > 0 && !slices.ContainsFunc(f.Enclosures, func(e Enclosure) bool {
+		return e.Type != enclosureTypeTorrent
+	})
 }
 
 // MapCustomCategoriesFromAttr fills Categories from the category attributes, using the indexer's caps categories.

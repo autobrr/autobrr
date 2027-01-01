@@ -4,9 +4,11 @@
 package torznab
 
 import (
+	"encoding/xml"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFeedItem_MapCategories(t *testing.T) {
@@ -182,6 +184,55 @@ func TestCategories_MainName(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, tt.categories.MainName())
+		})
+	}
+}
+
+func TestFeedItem_UnmarshalXML_categories(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		payload string
+		want    Categories
+	}{
+		{
+			name: "text category uses the attributes",
+			payload: `<category>Anime</category>
+<newznab:attr name="category" value="5070"/><newznab:attr name="category" value="5040"/>
+<torznab:attr name="category" value="5070"/><torznab:attr name="category" value="5040"/>`,
+			want: Categories{{ID: 5000, Name: "TV"}, {ID: 5070, Name: "TV/Anime"}, {ID: 5040, Name: "TV/HD"}},
+		},
+		{
+			name:    "text next to a numeric category",
+			payload: `<category>Anime</category><category>5070</category>`,
+			want:    Categories{{ID: 5000, Name: "TV"}, {ID: 5070, Name: "TV/Anime"}},
+		},
+		{
+			name: "numeric categories repeated in the attributes",
+			payload: `<category>2000</category><category>2040</category>
+<torznab:attr name="category" value="2000"/><torznab:attr name="category" value="2040"/>`,
+			want: Categories{{ID: 2000, Name: "Movies"}, {ID: 2040, Name: "Movies/HD"}},
+		},
+		{
+			name:    "numeric category without attributes",
+			payload: `<category> 2040 </category>`,
+			want:    Categories{{ID: 2000, Name: "Movies"}, {ID: 2040, Name: "Movies/HD"}},
+		},
+		{
+			name:    "only text",
+			payload: `<category>Anime</category><torznab:attr name="category" value="Anime"/>`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var item FeedItem
+			require.NoError(t, xml.Unmarshal([]byte(`<item>`+tt.payload+`</item>`), &item))
+			item.MapCategories(nil)
+
+			assert.Equal(t, tt.want, item.Categories)
 		})
 	}
 }

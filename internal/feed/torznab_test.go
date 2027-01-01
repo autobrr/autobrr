@@ -23,8 +23,8 @@ func TestTorznabSource_toRelease(t *testing.T) {
 		torrentURL = "https://fake-feed.com/download/00000.torrent"
 	)
 
-	torrentEnclosure := &torznab.Enclosure{URL: torrentURL, Type: "application/x-bittorrent"}
-	magnetEnclosure := &torznab.Enclosure{URL: magnetURI, Type: "application/x-bittorrent"}
+	torrentEnclosure := []torznab.Enclosure{{URL: torrentURL, Type: "application/x-bittorrent"}}
+	magnetEnclosure := []torznab.Enclosure{{URL: magnetURI, Type: "application/x-bittorrent"}}
 
 	tests := []struct {
 		name            string
@@ -35,13 +35,13 @@ func TestTorznabSource_toRelease(t *testing.T) {
 	}{
 		{
 			name:            "no feed settings keeps the torrent url",
-			item:            torznab.FeedItem{Link: torrentURL, Enclosure: torrentEnclosure},
+			item:            torznab.FeedItem{Link: torrentURL, Enclosures: torrentEnclosure},
 			wantDownloadURL: torrentURL,
 		},
 		{
 			name:            "torrent type ignores the magneturl attr",
 			settings:        &domain.FeedSettingsJSON{DownloadType: domain.FeedDownloadTypeTorrent},
-			item:            torznab.FeedItem{Link: torrentURL, Enclosure: torrentEnclosure, MagnetURI: magnetURI},
+			item:            torznab.FeedItem{Link: torrentURL, Enclosures: torrentEnclosure, MagnetURI: magnetURI},
 			wantDownloadURL: torrentURL,
 		},
 		{
@@ -53,7 +53,7 @@ func TestTorznabSource_toRelease(t *testing.T) {
 		{
 			name:          "magnet in the enclosure",
 			settings:      &domain.FeedSettingsJSON{DownloadType: domain.FeedDownloadTypeMagnet},
-			item:          torznab.FeedItem{Link: proxyURL, Enclosure: magnetEnclosure},
+			item:          torznab.FeedItem{Link: proxyURL, Enclosures: magnetEnclosure},
 			wantMagnetURI: magnetURI,
 		},
 		{
@@ -73,7 +73,7 @@ func TestTorznabSource_toRelease(t *testing.T) {
 		{
 			name:          "magnet never stays in the download url",
 			settings:      &domain.FeedSettingsJSON{DownloadType: domain.FeedDownloadTypeTorrent},
-			item:          torznab.FeedItem{Link: proxyURL, Enclosure: magnetEnclosure},
+			item:          torznab.FeedItem{Link: proxyURL, Enclosures: magnetEnclosure},
 			wantMagnetURI: magnetURI,
 		},
 	}

@@ -35,19 +35,19 @@ func TestNewznabSource_toRelease(t *testing.T) {
 	}{
 		{
 			name:            "nzb enclosure is the download url",
-			item:            newznab.FeedItem{Size: 100, Enclosure: &newznab.Enclosure{Url: nzbURL, Length: 200, Type: "application/x-nzb"}},
+			item:            newznab.FeedItem{Size: 100, Enclosures: []newznab.Enclosure{{Url: nzbURL, Length: 200, Type: "application/x-nzb"}}},
 			wantDownloadURL: nzbURL,
 			wantSize:        100,
 		},
 		{
 			name:            "enclosure length fills a missing size",
-			item:            newznab.FeedItem{Enclosure: &newznab.Enclosure{Url: nzbURL, Length: 200, Type: "application/x-nzb"}},
+			item:            newznab.FeedItem{Enclosures: []newznab.Enclosure{{Url: nzbURL, Length: 200, Type: "application/x-nzb"}}},
 			wantDownloadURL: nzbURL,
 			wantSize:        200,
 		},
 		{
 			name: "non nzb enclosure is ignored",
-			item: newznab.FeedItem{Enclosure: &newznab.Enclosure{Url: "https://indexer.local/x.torrent", Type: "application/x-bittorrent"}},
+			item: newznab.FeedItem{Enclosures: []newznab.Enclosure{{Url: "https://indexer.local/x.torrent", Type: "application/x-bittorrent"}}},
 		},
 		{
 			name:           "single category is set as the category",
