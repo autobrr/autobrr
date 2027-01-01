@@ -170,6 +170,10 @@ func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
 
 			j.log.Debug().Str("item", e.title).Msg("found new release")
 
+			if e.pubDate.IsZero() {
+				j.log.Debug().Str("item", e.title).Msg("item has no valid publish date")
+			}
+
 			toCache = append(toCache, domain.FeedCacheItem{
 				FeedId: feedID,
 				Key:    e.key,
