@@ -7,7 +7,6 @@ description: RetroFlix (RFX) is a private torrent tracker for CLASSIC MOVIES / T
 language: en-us
 urls:
   - https://retroflix.net/
-  - https://retroflix.club/
 privacy: private
 protocol: torrent
 supports:
@@ -55,14 +54,14 @@ irc:
       parse:
         type: single
         lines:
-          - pattern: '^New! \((?P<category>.*)\) - (?:\[REQUESTED\].)?(?P<releaseName>.*) - \((?P<torrentSize>.*)\) - (?P<baseUrl>https?:\/\/.*\/)browse/(?:t/)?(?P<torrentId>\d+).*'
+          - pattern: '^New! \((?P<category>.*)\) - (?:\[REQUESTED\].)?(?P<releaseName>.*) - \((?P<torrentSize>.*)\) - (?P<baseUrl>https?:\/\/.*\/)browse/(?P<torrentId>\d+)/t/.*'
             tests:
-              - line: New! (Movies) - [REQUESTED].French.Movie.(1978).(French.with.English.Subtitles) - (18.76 GB) - https://retroflix.club/browse/t/00000/french-movie-1978-french-with-english-subtitles
+              - line: New! (Movies) - [REQUESTED].French.Movie.(1978).(French.with.English.Subtitles) - (18.76 GB) - https://retroflix.net/browse/00000/t/french-movie-1978-french-with-english-subtitles
                 expect:
                   category: Movies
                   releaseName: French.Movie.(1978).(French.with.English.Subtitles)
                   torrentSize: 18.76 GB
-                  baseUrl: https://retroflix.club/
+                  baseUrl: https://retroflix.net/
                   torrentId: "00000"
 
               - line: New! (Movies) - Old.Movie.1967.1080p.BluRay.x265.10bit-GROUP1 - (5.42 GB) - https://retroflix.net/browse/00000/t/old-movie-1967-1080p-bluray-x265-10bit-group1
@@ -74,7 +73,7 @@ irc:
                   torrentId: "00000"
 
         match:
-          infourl: "/browse/t/{{ .torrentId }}/{{ .releaseName }}"
+          infourl: "/browse/{{ .torrentId }}/t/{{ .releaseName }}"
           downloadurl: "/download.php?id={{ .torrentId }}&passkey={{ .passkey }}"
           encode:
             - releaseName
