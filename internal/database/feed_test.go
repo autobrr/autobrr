@@ -423,6 +423,60 @@ func TestFeedRepo_UpdateLastRun(t *testing.T) {
 	}
 }
 
+func TestFeedRepo_UpdateLastRun_PostgresTimeZone(t *testing.T) {
+	ctx := t.Context()
+	log := setupLoggerForTest()
+
+	for _, timeZone := range []string{"America/New_York", "Asia/Kolkata"} {
+		t.Run(timeZone, func(t *testing.T) {
+			// Setup
+			db, err := NewDB(&domain.Config{
+				DatabaseType: "postgres",
+				DatabaseDSN:  testDBs["postgres"].db.DSN + "&timezone=" + timeZone,
+			}, log)
+			require.NoError(t, err)
+			require.NoError(t, db.Open())
+			defer db.Close()
+
+			var sessionTimeZone string
+			err = db.Handler.QueryRowContext(ctx, "SHOW timezone").Scan(&sessionTimeZone)
+			require.NoError(t, err)
+			require.Equal(t, timeZone, sessionTimeZone)
+
+			repo := NewFeedRepo(log, db)
+			indexerRepo := NewIndexerRepo(log, db)
+
+			indexer, err := indexerRepo.Store(ctx, getMockIndexer())
+			require.NoError(t, err)
+			defer indexerRepo.Delete(ctx, int(indexer.ID))
+
+			feed := getMockFeed()
+			feed.IndexerID = int(indexer.ID)
+			err = repo.Store(ctx, feed)
+			require.NoError(t, err)
+			defer repo.Delete(ctx, feed.ID)
+
+			// Execute
+			err = repo.UpdateLastRun(ctx, feed.ID)
+			require.NoError(t, err)
+
+			// Verify
+			updated, err := repo.FindByID(ctx, feed.ID)
+			require.NoError(t, err)
+			assert.WithinDuration(t, time.Now(), updated.LastRun, time.Minute)
+
+			// Execute
+			err = repo.UpdateLastRunWithData(ctx, feed.ID, "newData")
+			require.NoError(t, err)
+
+			// Verify
+			updated, err = repo.FindByID(ctx, feed.ID)
+			require.NoError(t, err)
+			assert.WithinDuration(t, time.Now(), updated.LastRun, time.Minute)
+		})
+	}
+}
+
 func TestFeedRepo_UpdateLastRunWithData(t *testing.T) {
 	ctx := t.Context()
 

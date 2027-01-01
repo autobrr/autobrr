@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"strconv"
+	"time"
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/pkg/errors"
@@ -506,10 +507,16 @@ func (r *FeedRepo) UpdateCapabilities(ctx context.Context, feedID int, caps *dom
 	return nil
 }
 
+// lastRunNow is the current time in UTC. The Postgres column has no time zone, so
+// CURRENT_TIMESTAMP would store the session's wall clock, which is read back as UTC.
+func lastRunNow() string {
+	return time.Now().UTC().Format(time.RFC3339)
+}
+
 func (r *FeedRepo) UpdateLastRun(ctx context.Context, feedID int) error {
 	queryBuilder := r.db.squirrel.
 		Update("feed").
-		Set("last_run", sq.Expr("CURRENT_TIMESTAMP")).
+		Set("last_run", lastRunNow()).
 		Where(sq.Eq{"id": feedID})
 
 	query, args, err := queryBuilder.ToSql()
@@ -534,7 +541,7 @@ func (r *FeedRepo) UpdateLastRun(ctx context.Context, feedID int) error {
 func (r *FeedRepo) UpdateLastRunWithData(ctx context.Context, feedID int, data string) error {
 	queryBuilder := r.db.squirrel.
 		Update("feed").
-		Set("last_run", sq.Expr("CURRENT_TIMESTAMP")).
+		Set("last_run", lastRunNow()).
 		Set("last_run_data", data).
 		Where(sq.Eq{"id": feedID})
 

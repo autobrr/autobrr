@@ -1005,6 +1005,7 @@ type statsWindow struct {
 	now    time.Time
 	cutoff time.Time
 	arg    any
+	sqlite bool
 }
 
 func (repo *ReleaseRepo) statsWindow(days int) statsWindow {
@@ -1013,9 +1014,11 @@ func (repo *ReleaseRepo) statsWindow(days int) statsWindow {
 		w.cutoff = w.now.AddDate(0, 0, -(days - 1)).Truncate(24 * time.Hour)
 		w.arg = w.cutoff
 		if repo.db.Driver == "sqlite" {
-			// raw string compare keeps the timestamp index usable and is exact at
-			// midnight boundaries for both timestamp formats found in old databases
-			w.arg = w.cutoff.Format("2006-01-02 15:04:05")
+			// raw string compare keeps the timestamp index usable, but stored rows
+			// carry their own offset, so prefilter a day early (offsets are at most
+			// 14h) and let apply do the exact UTC compare
+			w.sqlite = true
+			w.arg = w.cutoff.AddDate(0, 0, -1).Format("2006-01-02 15:04:05")
 		}
 	}
 	return w
@@ -1023,7 +1026,11 @@ func (repo *ReleaseRepo) statsWindow(days int) statsWindow {
 
 func (w statsWindow) apply(qb sq.SelectBuilder, column string) sq.SelectBuilder {
 	if w.days > 0 {
-		return qb.Where(sq.GtOrEq{column: w.arg})
+		qb = qb.Where(sq.GtOrEq{column: w.arg})
+		if w.sqlite {
+			qb = qb.Where(sq.Expr(sqliteStrftimeUTC("%Y-%m-%d %H:%M:%S", column)+" >= ?", w.cutoff.Format("2006-01-02 15:04:05")))
+		}
+		return qb
 	}
 	return qb
 }
@@ -1060,21 +1067,29 @@ func minDateKey[T any](m map[string]*T) string {
 	return minKey
 }
 
+// sqliteStrftimeUTC formats a stored timestamp in UTC, or NULL when it is not a timestamp.
+// strftime cannot parse the time.Time.String() form in old databases
+// ("2022-07-01 20:30:00.123 -0400 EDT m=+0.1"), so its offset is rewritten to -04:00.
+func sqliteStrftimeUTC(format, column string) string {
+	rest := "substr(" + column + ", 20)"
+	offset := "substr(" + rest + ", instr(" + rest + ", ' ') + 1, 5)"
+	legacy := "substr(" + column + ", 1, 19) || substr(" + offset + ", 1, 3) || ':' || substr(" + offset + ", 4, 2)"
+
+	return "COALESCE(strftime('" + format + "', " + column + "), strftime('" + format + "', " + legacy + "))"
+}
+
 func (repo *ReleaseRepo) statsDayExpr() string {
 	if repo.db.Driver == "sqlite" {
-		// substr instead of strftime: both timestamp formats found in old
-		// databases share the YYYY-MM-DD HH prefix, and skipping per-row date
-		// parsing roughly halves the scan cost on large tables
-		return "substr(timestamp, 1, 10)"
+		return sqliteStrftimeUTC("%Y-%m-%d", "timestamp")
 	}
-	return "to_char(timestamp, 'YYYY-MM-DD')"
+	return "to_char(timestamp AT TIME ZONE 'UTC', 'YYYY-MM-DD')"
 }
 
 func (repo *ReleaseRepo) statsHourExpr() string {
 	if repo.db.Driver == "sqlite" {
-		return "CAST(substr(timestamp, 12, 2) AS INTEGER)"
+		return "CAST(" + sqliteStrftimeUTC("%H", "timestamp") + " AS INTEGER)"
 	}
-	return "EXTRACT(HOUR FROM timestamp)::int"
+	return "EXTRACT(HOUR FROM timestamp AT TIME ZONE 'UTC')::int"
 }
 
 func (repo *ReleaseRepo) statsQueryRows(ctx context.Context, qb sq.SelectBuilder, scan func(rows *sql.Rows) error) error {
@@ -2052,9 +2067,10 @@ func (r *ReleaseRepo) UpdateCleanupJobLastRun(ctx context.Context, job *domain.R
 		lastRunData = sql.NullString{String: job.LastRunData, Valid: true}
 	}
 
+	// the Postgres column has no time zone and drops the offset, so it has to be UTC
 	queryBuilder := r.db.squirrel.
 		Update("release_cleanup_job").
-		Set("last_run", job.LastRun).
+		Set("last_run", job.LastRun.UTC().Format(time.RFC3339)).
 		Set("last_run_status", lastRunStatus).
 		Set("last_run_data", lastRunData).
 		Where(sq.Eq{"id": job.ID})
