@@ -83,30 +83,38 @@ func (j *refreshJob) Run(ctx context.Context) error {
 
 // maxPages fetches a single page when the cache holds no boundary from a previous run, so a
 // new or long-paused feed doesn't backfill old releases into filters.
-func (j *refreshJob) maxPages(ctx context.Context) int {
+func (j *refreshJob) maxPages(ctx context.Context) (int, error) {
 	pages := j.feed.PaginationMaxPages()
-	if pages > 1 && !j.hasFetched && !j.hasCacheBoundary(ctx) {
-		j.log.Debug().Time("last_run", j.feed.LastRun).Msg("no cache boundary from a previous run, fetching only the first page")
-		return 1
+	if pages == 1 || j.hasFetched {
+		return pages, nil
 	}
 
-	return pages
+	hasBoundary, err := j.hasCacheBoundary(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	if !hasBoundary {
+		j.log.Debug().Time("last_run", j.feed.LastRun).Msg("no cache boundary from a previous run, fetching only the first page")
+		return 1, nil
+	}
+
+	return pages, nil
 }
 
 // hasCacheBoundary reports whether a previous run left items in the cache. A recent last run is
 // not enough, since it is saved even when the run cached nothing.
-func (j *refreshJob) hasCacheBoundary(ctx context.Context) bool {
+func (j *refreshJob) hasCacheBoundary(ctx context.Context) (bool, error) {
 	if !j.feed.CacheCoversLastRun(time.Now()) {
-		return false
+		return false, nil
 	}
 
 	count, err := j.cacheRepo.GetCountByFeed(ctx, j.feed.ID)
 	if err != nil {
-		j.log.Error().Err(err).Msg("could not count cached items for feed")
-		return false
+		return false, errors.Wrap(err, "could not count cached items")
 	}
 
-	return count > 0
+	return count > 0, nil
 }
 
 // fetchNew walks the feed page by page back to the first item cached by an earlier run, caching
@@ -114,7 +122,12 @@ func (j *refreshJob) hasCacheBoundary(ctx context.Context) bool {
 // key, the max age cutoff, the end of the feed, a page with no new items, max pages, or an error
 // after the first page.
 func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
-	maxPages := j.maxPages(ctx)
+	// caching the first page without knowing the boundary would hide the pages after it from
+	// every later run
+	maxPages, err := j.maxPages(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	var cutoff time.Time
 	if j.feed.MaxAge > 0 {

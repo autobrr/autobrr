@@ -782,16 +782,24 @@ func TestRefreshJob_fetchNew_pagination(t *testing.T) {
 		assert.Equal(t, []int{0, 0}, src.offsets)
 	})
 
-	t.Run("cache count error fetches only the first page", func(t *testing.T) {
+	t.Run("cache count error leaves the catch-up to the next run", func(t *testing.T) {
 		src := &pagedSource{limit: 3, pages: twoFullPages()}
 		cache := newStatefulCacheRepo("previous")
 		cache.countErr = errors.New("database is locked")
+		j := newJob(src, cache, domain.MaxFeedPages)
 
-		got, err := newJob(src, cache, domain.MaxFeedPages).fetchNew(t.Context())
+		_, err := j.fetchNew(t.Context())
+		require.Error(t, err)
+		assert.Empty(t, src.offsets)
+		assert.Empty(t, cache.putCalls)
+
+		cache.countErr = nil
+
+		got, err := j.fetchNew(t.Context())
 		require.NoError(t, err)
 
-		assert.Len(t, got, 3)
-		assert.Equal(t, []int{0}, src.offsets)
+		assert.Len(t, got, 7)
+		assert.Equal(t, []int{0, 3, 6}, src.offsets)
 	})
 
 	t.Run("max age stops after a page reaching older items", func(t *testing.T) {
