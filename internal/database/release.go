@@ -1004,7 +1004,7 @@ func (w statsWindow) apply(qb sq.SelectBuilder, column string) sq.SelectBuilder 
 	if w.days > 0 {
 		qb = qb.Where(sq.GtOrEq{column: w.arg})
 		if w.sqlite {
-			qb = qb.Where(sq.Expr("strftime('%Y-%m-%d %H:%M:%S', "+column+") >= ?", w.cutoff.Format("2006-01-02 15:04:05")))
+			qb = qb.Where(sq.Expr("COALESCE(strftime('%Y-%m-%d %H:%M:%S', "+column+"), substr("+column+", 1, 19)) >= ?", w.cutoff.Format("2006-01-02 15:04:05")))
 		}
 		return qb
 	}
@@ -1047,15 +1047,16 @@ func (repo *ReleaseRepo) statsDayExpr() string {
 	if repo.db.Driver == "sqlite" {
 		// strftime normalizes the stored offset to UTC for both the RFC3339 and the
 		// legacy space-separated forms, so buckets match Postgres (timestamptz).
-		// substr returned the raw local hour/day, which broke the dashboard charts.
-		return "strftime('%Y-%m-%d', timestamp)"
+		// It returns NULL for the time.Time.String() form in old databases, so those
+		// rows fall back to their local wall clock instead of being dropped.
+		return "COALESCE(strftime('%Y-%m-%d', timestamp), substr(timestamp, 1, 10))"
 	}
 	return "to_char(timestamp AT TIME ZONE 'UTC', 'YYYY-MM-DD')"
 }
 
 func (repo *ReleaseRepo) statsHourExpr() string {
 	if repo.db.Driver == "sqlite" {
-		return "CAST(strftime('%H', timestamp) AS INTEGER)"
+		return "CAST(COALESCE(strftime('%H', timestamp), substr(timestamp, 12, 2)) AS INTEGER)"
 	}
 	return "EXTRACT(HOUR FROM timestamp AT TIME ZONE 'UTC')::int"
 }

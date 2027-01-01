@@ -6,6 +6,7 @@
 package database
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -931,6 +932,94 @@ func TestReleaseRepo_StatsBucketUTC(t *testing.T) {
 			// Cleanup
 			_ = repo.Delete(ctx, &domain.DeleteReleaseRequest{OlderThan: 0})
 			_ = filterRepo.Delete(ctx, createdFilters[0].ID)
+		})
+	}
+}
+
+func TestReleaseRepo_StatsLegacyTimestamp(t *testing.T) {
+	ctx := t.Context()
+
+	db := testDBs["sqlite"].db
+	log := setupLoggerForTest()
+
+	downloadClientRepo := NewDownloaderRepo(log, db)
+	filterRepo := NewFilterRepo(log, db)
+	actionRepo := NewActionRepo(log, db)
+	repo := NewReleaseRepo(log, db)
+
+	// Setup
+	mock := getMockDownloader()
+	err := downloadClientRepo.Store(ctx, &mock)
+	require.NoError(t, err)
+
+	err = filterRepo.Store(ctx, getMockFilter())
+	require.NoError(t, err)
+
+	createdFilters, err := filterRepo.ListFilters(ctx)
+	require.NoError(t, err)
+	require.NotEmpty(t, createdFilters)
+
+	actionMock := getMockAction()
+	actionMock.FilterID = createdFilters[0].ID
+	actionMock.ClientID = mock.ID
+	err = actionRepo.Store(ctx, actionMock)
+	require.NoError(t, err)
+
+	t.Cleanup(func() {
+		ctx := context.Background()
+		_ = repo.Delete(ctx, &domain.DeleteReleaseRequest{OlderThan: 0})
+		_ = actionRepo.Delete(ctx, &domain.DeleteActionRequest{ActionId: actionMock.ID})
+		_ = filterRepo.Delete(ctx, createdFilters[0].ID)
+		_ = downloadClientRepo.Delete(ctx, mock.ID)
+	})
+
+	day := time.Now().UTC().AddDate(0, 0, -5)
+	date := day.Format("2006-01-02")
+
+	// time.Time.String() output, with and without the monotonic clock reading
+	timestamps := []string{
+		date + " 13:00:00 +0200 CEST",
+		date + " 13:30:00.123456789 +0200 CEST m=+0.500000001",
+	}
+
+	var size int64
+
+	for _, timestamp := range timestamps {
+		release := getMockRelease()
+		release.FilterID = createdFilters[0].ID
+		err = repo.Store(ctx, release)
+		require.NoError(t, err)
+
+		size += int64(release.Size)
+
+		ras := getMockReleaseActionStatus()
+		ras.Status = domain.ReleasePushStatusApproved
+		ras.ReleaseID = release.ID
+		ras.ActionID = int64(actionMock.ID)
+		ras.FilterID = int64(createdFilters[0].ID)
+		err = repo.StoreReleaseActionStatus(ctx, ras)
+		require.NoError(t, err)
+
+		_, err = db.Handler.ExecContext(ctx, "UPDATE release SET timestamp = ? WHERE id = ?", timestamp, release.ID)
+		require.NoError(t, err)
+
+		_, err = db.Handler.ExecContext(ctx, "UPDATE release_action_status SET timestamp = ? WHERE id = ?", timestamp, ras.ID)
+		require.NoError(t, err)
+	}
+
+	for _, days := range []int{0, 30} {
+		t.Run(fmt.Sprintf("StatsLegacyTimestamp_Days_%d [sqlite]", days), func(t *testing.T) {
+			activity, err := repo.StatsActivity(ctx, days)
+			require.NoError(t, err)
+			assert.Contains(t, activity.Daily, domain.ReleaseActivityDaily{Date: date, MatchedCount: 2, PushApprovedCount: 2})
+
+			volume, err := repo.StatsVolume(ctx, days)
+			require.NoError(t, err)
+			assert.Contains(t, volume.Daily, domain.ReleaseVolumeDaily{Date: date, DownloadedBytes: size})
+
+			heatmap, err := repo.StatsHeatmap(ctx, days)
+			require.NoError(t, err)
+			assert.Equal(t, int64(2), heatmap.Heatmap[int(day.Weekday())*24+13])
 		})
 	}
 }
