@@ -4,6 +4,7 @@
 package list
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"unicode"
@@ -349,6 +350,38 @@ func Test_processTitle(t *testing.T) {
 			want: []string{"*Ħajja*", "*Hajja*"},
 		},
 		{
+			name: "superscript_number",
+			args: args{
+				title:        "Alien³",
+				matchRelease: true,
+			},
+			want: []string{"*Alien³*", "*Alien3*", "*Alien?3*"},
+		},
+		{
+			name: "fraction",
+			args: args{
+				title:        "8½",
+				matchRelease: true,
+			},
+			want: []string{"*8½*", "*8?1?2*"},
+		},
+		{
+			name: "leading_fraction",
+			args: args{
+				title:        "½ Man",
+				matchRelease: true,
+			},
+			want: []string{"*½?Man*", "*1?2?Man*"},
+		},
+		{
+			name: "superscript_with_accent",
+			args: args{
+				title:        "Café²",
+				matchRelease: true,
+			},
+			want: []string{"*Café²*", "*Cafe²*", "*Café2*", "*Cafe2*", "*Café?2*", "*Cafe?2*"},
+		},
+		{
 			name: "soft_hyphen_and_c1_control_become_wildcards",
 			args: args{
 				title:        "Foo\u00adBar\u0085Baz",
@@ -405,14 +438,14 @@ func Test_processTitle(t *testing.T) {
 	}
 }
 
-func Test_foldLatin_coversLatin1AndExtendedA(t *testing.T) {
+func Test_titleVariations_coversLatin1AndExtendedA(t *testing.T) {
+	isASCII := func(s string) bool {
+		return !strings.ContainsFunc(s, func(r rune) bool { return r > unicode.MaxASCII })
+	}
+
 	for r := rune(0x80); r <= 0x17F; r++ {
-		if !unicode.IsLetter(r) {
-			continue
-		}
-		for _, folded := range foldLatin(string(r)) {
-			assert.Lessf(t, folded, rune(0x80), "%c (%U) is not folded to ASCII", r, r)
-		}
+		title := "ab" + string(r) + "cd"
+		assert.Truef(t, slices.ContainsFunc(titleVariations(title), isASCII), "%q (%U) has no ASCII variation", r, r)
 	}
 }
 

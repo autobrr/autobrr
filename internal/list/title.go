@@ -21,6 +21,10 @@ var (
 	parentheticalRegexp  = regexp.MustCompile(`\(\S+\)`)
 	parenthesesEndRegexp = regexp.MustCompile(`\)$`)
 
+	// Release names write a superscript either joined to or separated from the preceding word (Alien3, Alien.3).
+	joinedNumberReplacer = strings.NewReplacer("¹", "1", "²", "2", "³", "3", "¼", " 1 4 ", "½", " 1 2 ", "¾", " 3 4 ")
+	spacedNumberReplacer = strings.NewReplacer("¹", " 1 ", "²", " 2 ", "³", " 3 ", "¼", " 1 4 ", "½", " 1 2 ", "¾", " 3 4 ")
+
 	apostropheReplacer = strings.NewReplacer("'", "", "´", "", "`", "", "‘", "", "’", "")
 )
 
@@ -172,6 +176,13 @@ func titleVariations(title string) []string {
 	}
 	if folded := foldLatin(title); folded != title {
 		variants = append(variants, folded)
+	}
+	for _, v := range slices.Clone(variants) {
+		for _, replacer := range []*strings.Replacer{joinedNumberReplacer, spacedNumberReplacer} {
+			if expanded := replacer.Replace(v); expanded != v {
+				variants = append(variants, strings.Join(strings.Fields(expanded), " "))
+			}
+		}
 	}
 
 	var result []string
