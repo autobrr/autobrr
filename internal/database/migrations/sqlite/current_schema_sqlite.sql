@@ -414,7 +414,8 @@ CREATE TABLE "release"
     other            TEXT []   DEFAULT '{}' NOT NULL,
     filter_id        INTEGER
                                             REFERENCES filter
-                                                ON DELETE SET NULL
+                                                ON DELETE SET NULL,
+    extra            TEXT
 );
 
 CREATE INDEX release_filter_id_index

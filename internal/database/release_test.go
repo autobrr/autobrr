@@ -7,6 +7,7 @@ package database
 
 import (
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -2119,5 +2120,98 @@ func TestReleaseRepo_DeleteReleaseProfileDuplicate(t *testing.T) {
 			err := repo.DeleteReleaseProfileDuplicate(ctx, 999999)
 			assert.ErrorIs(t, err, domain.ErrRecordNotFound)
 		})
+	}
+}
+
+func TestReleaseRepo_Extra(t *testing.T) {
+	want := releaseExtra{
+		MagnetURI:        "magnet:?xt=urn:btih:mock",
+		TorrentHash:      "0102030405060708090a0b0c0d0e0f1011121314",
+		RawVars:          map[string]string{"freeleech": "freeleech", "odd": "nul\x00byte"},
+		Categories:       []string{"Movies", "Movies/HD"},
+		AudioFormat:      "FLAC",
+		Bitrate:          "Lossless",
+		Artists:          "Mock Artist",
+		LogScore:         100,
+		HasCue:           true,
+		HasLog:           true,
+		ReleaseTags:      "FLAC / Lossless / Log / 100% / Cue / CD",
+		Freeleech:        true,
+		FreeleechPercent: 50,
+		Bonus:            []string{"Freeleech", "Freeleech50"},
+		RecordLabel:      "Mock Label",
+		Seeders:          10,
+		Leechers:         2,
+		MetaIMDB:         "tt0332452",
+		MetaTMDB:         652,
+		MetaTVDB:         1234,
+		MetaIGDB:         5678,
+		PublishDate:      time.Date(2026, time.October, 20, 8, 46, 50, 0, time.UTC),
+	}
+
+	setExtra := func(r *domain.Release) {
+		src, dst := reflect.ValueOf(want), reflect.ValueOf(r).Elem()
+		for field, value := range src.Fields() {
+			// a field added to releaseExtra has to be set above, or it goes untested
+			require.Falsef(t, value.IsZero(), "%s is not set", field.Name)
+			dst.FieldByName(field.Name).Set(value)
+		}
+	}
+
+	assertExtra := func(t *testing.T, r *domain.Release) {
+		t.Helper()
+
+		got := reflect.ValueOf(r).Elem()
+		for field, value := range reflect.ValueOf(want).Fields() {
+			assert.Equal(t, value.Interface(), got.FieldByName(field.Name).Interface(), field.Name)
+		}
+	}
+
+	for dbType, testDb := range testDBs {
+		db := testDb.db
+		log := setupLoggerForTest()
+
+		filterRepo := NewFilterRepo(log, db)
+		repo := NewReleaseRepo(log, db)
+
+		filter := getMockFilter()
+		require.NoError(t, filterRepo.Store(t.Context(), filter))
+
+		t.Run(fmt.Sprintf("Store_Succeeds [%s]", dbType), func(t *testing.T) {
+			mockData := getMockRelease()
+			mockData.FilterID = filter.ID
+			setExtra(mockData)
+			require.NoError(t, repo.Store(t.Context(), mockData))
+
+			release, err := repo.Get(t.Context(), &domain.GetReleaseRequest{Id: int(mockData.ID)})
+			require.NoError(t, err)
+			assertExtra(t, release)
+		})
+
+		t.Run(fmt.Sprintf("Update_Succeeds [%s]", dbType), func(t *testing.T) {
+			mockData := getMockRelease()
+			mockData.FilterID = filter.ID
+			require.NoError(t, repo.Store(t.Context(), mockData))
+
+			var isNull bool
+			require.NoError(t, db.Handler.QueryRow(`SELECT extra IS NULL FROM "release" WHERE id = $1`, mockData.ID).Scan(&isNull))
+			assert.True(t, isNull, "a release without extra data is stored as NULL")
+
+			release, err := repo.Get(t.Context(), &domain.GetReleaseRequest{Id: int(mockData.ID)})
+			require.NoError(t, err)
+			assert.False(t, release.Freeleech)
+
+			setExtra(mockData)
+			mockData.Uploader = "jane_doe"
+			require.NoError(t, repo.Update(t.Context(), mockData))
+
+			release, err = repo.Get(t.Context(), &domain.GetReleaseRequest{Id: int(mockData.ID)})
+			require.NoError(t, err)
+			assertExtra(t, release)
+			assert.Equal(t, "jane_doe", release.Uploader)
+		})
+
+		_ = repo.Delete(t.Context(), &domain.DeleteReleaseRequest{OlderThan: 0})
+		_ = filterRepo.Delete(t.Context(), filter.ID)
 	}
 }

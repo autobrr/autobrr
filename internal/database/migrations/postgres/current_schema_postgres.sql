@@ -426,7 +426,8 @@ CREATE TABLE "release"
     filter_id         INTEGER
         CONSTRAINT release_filter_id_fk
             REFERENCES filter
-            ON DELETE SET NULL
+            ON DELETE SET NULL,
+    extra             JSON
 );
 
 CREATE INDEX release_filter_id_index
