@@ -20,6 +20,7 @@ type jobFeedRepo interface {
 }
 
 type jobFeedCacheRepo interface {
+	GetCountByFeed(ctx context.Context, feedId int) (int, error)
 	ExistingItems(ctx context.Context, feedId int, keys []string) (map[string]bool, error)
 	PutMany(ctx context.Context, items []domain.FeedCacheItem) error
 }
@@ -82,9 +83,9 @@ func (j *refreshJob) Run(ctx context.Context) error {
 
 // maxPages fetches a single page when the cache holds no boundary from a previous run, so a
 // new or long-paused feed doesn't backfill old releases into filters.
-func (j *refreshJob) maxPages() int {
+func (j *refreshJob) maxPages(ctx context.Context) int {
 	pages := j.feed.PaginationMaxPages()
-	if pages > 1 && !j.hasFetched && !j.feed.CacheCoversLastRun(time.Now()) {
+	if pages > 1 && !j.hasFetched && !j.hasCacheBoundary(ctx) {
 		j.log.Debug().Time("last_run", j.feed.LastRun).Msg("no cache boundary from a previous run, fetching only the first page")
 		return 1
 	}
@@ -92,12 +93,28 @@ func (j *refreshJob) maxPages() int {
 	return pages
 }
 
+// hasCacheBoundary reports whether a previous run left items in the cache. A recent last run is
+// not enough, since it is saved even when the run cached nothing.
+func (j *refreshJob) hasCacheBoundary(ctx context.Context) bool {
+	if !j.feed.CacheCoversLastRun(time.Now()) {
+		return false
+	}
+
+	count, err := j.cacheRepo.GetCountByFeed(ctx, j.feed.ID)
+	if err != nil {
+		j.log.Error().Err(err).Msg("could not count cached items for feed")
+		return false
+	}
+
+	return count > 0
+}
+
 // fetchNew walks the feed page by page back to the first item cached by an earlier run, caching
 // each page's new items as it goes, and returns them oldest first. Pagination stops at a cached
 // key, the max age cutoff, the end of the feed, a page with no new items, max pages, or an error
 // after the first page.
 func (j *refreshJob) fetchNew(ctx context.Context) ([]entry, error) {
-	maxPages := j.maxPages()
+	maxPages := j.maxPages(ctx)
 
 	var cutoff time.Time
 	if j.feed.MaxAge > 0 {
