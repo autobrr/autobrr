@@ -380,10 +380,13 @@ func TestService_Retry(t *testing.T) {
 			assert.Equal(t, tt.wantFilter, actionSvc.pushed.FilterName)
 			assert.Equal(t, tt.wantFilterID, actionSvc.pushed.FilterID)
 
+			var statuses []domain.ReleasePushStatus
 			for _, status := range repo.stored {
+				statuses = append(statuses, status.Status)
 				assert.Equal(t, tt.wantFilter, status.Filter)
 				assert.Equal(t, int64(tt.wantFilterID), status.FilterID)
 			}
+			assert.Equal(t, []domain.ReleasePushStatus{domain.ReleasePushStatusPending, domain.ReleasePushStatusApproved}, statuses)
 		})
 	}
 }
