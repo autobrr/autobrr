@@ -296,6 +296,7 @@ interface IrcNetworkUpdateFormValues {
   invite_command: string;
   use_bouncer: boolean;
   bouncer_addr: string;
+  bouncer_replay: boolean;
   bot_mode: boolean;
   channels: Array<IrcChannel>;
   use_proxy: boolean;
@@ -350,6 +351,7 @@ export function IrcNetworkUpdateForm({ isOpen, toggle, data: network }: UpdateFo
     invite_command: network.invite_command,
     use_bouncer: network.use_bouncer,
     bouncer_addr: network.bouncer_addr,
+    bouncer_replay: network.bouncer_replay,
     bot_mode: network.bot_mode,
     channels: network.channels,
     use_proxy: network.use_proxy,
@@ -412,11 +414,18 @@ export function IrcNetworkUpdateForm({ isOpen, toggle, data: network }: UpdateFo
 
           <SwitchGroupWide name="use_bouncer" label={t("forms.irc.bouncer")}/>
           {values.use_bouncer && (
-            <TextFieldWide
-              name="bouncer_addr"
-              label={t("forms.irc.bouncerAddress")}
-              help={t("forms.irc.bouncerAddressHelp")}
-            />
+            <>
+              <TextFieldWide
+                name="bouncer_addr"
+                label={t("forms.irc.bouncerAddress")}
+                help={t("forms.irc.bouncerAddressHelp")}
+              />
+              <SwitchGroupWide
+                name="bouncer_replay"
+                label={t("forms.irc.bouncerReplay")}
+                description={t("forms.irc.bouncerReplayDesc")}
+              />
+            </>
           )}
 
           <SwitchGroupWide name="bot_mode" label={t("forms.irc.botMode")}/>

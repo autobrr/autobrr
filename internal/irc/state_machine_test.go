@@ -5,6 +5,7 @@ package irc
 
 import (
 	"bytes"
+	"sync"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -41,4 +42,35 @@ func TestOnStateEntryUnknownStateLogs(t *testing.T) {
 
 	assert.Contains(t, buf.String(), "invalid state")
 	assert.Contains(t, buf.String(), "ConnectionState(99)")
+}
+
+// TestOnAuthenticatedConcurrentCallsAreQuiet covers a login reply on the read
+// loop racing the Authenticating entry action: both saw Authenticating before
+// either moved on, so the second one attempted Authenticated -> Authenticated
+// and logged "invalid state transition" at error level. The window is a few
+// instructions wide, hence the many rounds.
+func TestOnAuthenticatedConcurrentCallsAreQuiet(t *testing.T) {
+	var buf bytes.Buffer
+	h, _ := newTestHandler()
+	h.log = zerolog.New(zerolog.SyncWriter(&buf)).Level(zerolog.ErrorLevel)
+
+	var wg sync.WaitGroup
+	for range 5000 {
+		sm := NewConnectionStateMachine(h)
+		sm.currentState = StateAuthenticating
+
+		start := make(chan struct{})
+		for range 16 {
+			wg.Go(func() {
+				<-start
+				sm.OnAuthenticated()
+			})
+		}
+		close(start)
+		wg.Wait()
+
+		assert.NotEqual(t, StateAuthenticating, sm.GetState())
+	}
+
+	assert.Empty(t, buf.String())
 }

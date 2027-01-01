@@ -10,12 +10,14 @@ import Select from "react-select";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { useTranslation } from "react-i18next";
 
-import { classNames, sleep } from "@utils";
+import { sleep } from "@utils";
 import { extractCategoryTreeFromCaps, flattenCategoryIds, parseCapabilitiesPayload } from "@utils/caps";
 import { useAppForm, useFormContext, useFormValue } from "@hooks/form";
+import { useTestAction } from "@hooks/useTestAction";
+import { TestButton } from "@components/buttons/TestButton";
 import { FormDebug } from "@components/debug";
 import { APIClient } from "@api/APIClient";
-import { FeedKeys, IndexerKeys, ReleaseKeys } from "@api/query_keys";
+import { FeedKeys, IndexerKeys, MatrixKeys, ReleaseKeys } from "@api/query_keys";
 import { IndexersSchemaQueryOptions, ProxiesQueryOptions } from "@api/queries";
 import { SlideOver, SlideOverShell, SlideOverTitle } from "@components/panels";
 import { toast } from "@components/hot-toast";
@@ -27,6 +29,7 @@ import { DocsLink } from "@components/ExternalLink";
 import * as common from "@components/inputs/common";
 import { selectComponents, selectStyles, selectTheme } from "@components/inputs/select_props";
 import { SelectField } from "@forms/settings/IrcForms";
+import { FeedProcessOrderField } from "@forms/settings/FeedProcessOrderField";
 import { AddFormProps, UpdateFormProps } from "@forms/_shared";
 
 // const isRequired = (message: string) => (value?: string | undefined) => (!!value ? undefined : message);
@@ -141,6 +144,8 @@ const TorznabFeedSettingFields = (ind: IndexerDefinition, indexer: string) => {
               help={t("forms.indexer.downloadTypeHelp")}
             />
 
+            <FeedProcessOrderField name="feed.settings.process_order" />
+
             <FeedCategoriesDraftSection feedType="TORZNAB" />
           </div>
         )}
@@ -183,6 +188,8 @@ const NewznabFeedSettingFields = (ind: IndexerDefinition, indexer: string) => {
             />
 
             <PasswordFieldWide name="feed.api_key" label={t("forms.indexer.apiKey")} help={t("forms.indexer.apiKey")} required={true} />
+
+            <FeedProcessOrderField name="feed.settings.process_order" />
 
             <FeedCategoriesDraftSection feedType="NEWZNAB" />
           </div>
@@ -227,6 +234,8 @@ const RSSFeedSettingFields = (ind: IndexerDefinition, indexer: string) => {
               tooltip={<span>{t("forms.indexer.downloadTypeTooltip2")}</span>}
               help={t("forms.indexer.downloadTypeHelp")}
             />
+
+            <FeedProcessOrderField name="feed.settings.process_order" />
           </div>
         )}
       </Fragment>
@@ -516,6 +525,19 @@ function IndexerAddFormPanel({ toggle }: IndexerAddFormPanelProps) {
     mutationFn: (network: IrcNetworkCreate) => APIClient.irc.createNetwork(network)
   });
 
+  // Plain promise rather than a mutation callback, so the network is still created when
+  // the drawer closes before the indexer request returns.
+  const storeMatrixNetwork = (network: MatrixNetworkCreate) =>
+    APIClient.matrix.store(network)
+      .then(() => {
+        queryClient.invalidateQueries({ queryKey: MatrixKeys.lists() });
+
+        toast.custom((toastInstance) => <Toast type="success" body={t("forms.indexer.matrixLoginRequired")} t={toastInstance} />);
+      })
+      .catch(() => {
+        toast.custom((toastInstance) => <Toast type="error" body={t("forms.indexer.matrixAddFailed", { name: network.name })} t={toastInstance} />);
+      });
+
   const feedMutation = useMutation({
     mutationFn: (feed: FeedCreate) => APIClient.feeds.create(feed),
     onSuccess: () => {
@@ -650,6 +672,25 @@ function IndexerAddFormPanel({ toggle }: IndexerAddFormPanelProps) {
         });
         return;
       }
+
+      case "matrix": {
+        if (!ind.matrix) {
+          return;
+        }
+
+        const network: MatrixNetworkCreate = {
+          name: ind.matrix.network,
+          enabled: true,
+          homeserver: ind.matrix.homeserver,
+          access_token: "",
+          rooms: ind.matrix.rooms.map((room) => ({ id: 0, enabled: true, name: room.name, room_id: "" }))
+        };
+
+        mutation.mutateAsync(formData)
+          .then(() => storeMatrixNetwork(network))
+          .catch(() => {});
+        return;
+      }
       default: {
         console.error("unknown implementation: ", formData.implementation);
       }
@@ -668,7 +709,7 @@ function IndexerAddFormPanel({ toggle }: IndexerAddFormPanelProps) {
     feed: {
       categories: [],
       capabilities: null,
-      settings: {} as FeedSettings
+      settings: { process_order: "OLDEST_FIRST" } as FeedSettings
     }
   };
 
@@ -735,7 +776,7 @@ function IndexerAddFormPanel({ toggle }: IndexerAddFormPanelProps) {
 
             <SwitchGroupWide name="enabled" label={t("forms.indexer.enabled")} />
 
-            {indexer.implementation == "irc" && (
+            {(indexer.implementation == "irc" || indexer.implementation == "matrix") && (
               <SelectFieldCreatable
                 name="base_url"
                 label={t("forms.indexer.baseUrl")}
@@ -749,6 +790,14 @@ function IndexerAddFormPanel({ toggle }: IndexerAddFormPanelProps) {
           </div>
 
           {IrcSettingFields(indexer, identifier)}
+          {indexer.implementation === "matrix" && (
+            <div className="border-t border-gray-200 dark:border-gray-700 px-4 py-5">
+              <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t("forms.indexer.settingsMatrixTitle")}</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-200">
+                {t("forms.indexer.settingsMatrixDesc")}
+              </p>
+            </div>
+          )}
           {TorznabFeedSettingFields(indexer, identifier)}
           {NewznabFeedSettingFields(indexer, identifier)}
           {RSSFeedSettingFields(indexer, identifier)}
@@ -824,6 +873,10 @@ function IndexerIdentifierField({ data, setIndexer }: IndexerIdentifierFieldProp
                 setIndexer(ind);
                 form.setFieldValue("implementation", ind.implementation);
 
+                if (ind.matrix) {
+                  form.setFieldValue("base_url", ind.urls[0]);
+                }
+
                 if (ind.irc && ind.irc.settings) {
                   form.setFieldValue("base_url", ind.urls[0]);
                   ind.irc.settings.forEach((s) => {
@@ -876,41 +929,7 @@ interface TestApiButtonProps {
 
 function TestApiButton({ values, show }: TestApiButtonProps) {
   const { t } = useTranslation("settings");
-  const [isTesting, setIsTesting] = useState(false);
-  const [isSuccessfulTest, setIsSuccessfulTest] = useState(false);
-  const [isErrorTest, setIsErrorTest] = useState(false);
-
-  const testApiMutation = useMutation({
-    mutationFn: (req: IndexerTestApiReq) => APIClient.indexers.testApi(req),
-    onMutate: () => {
-      setIsTesting(true);
-      setIsErrorTest(false);
-      setIsSuccessfulTest(false);
-    },
-    onSuccess: () => {
-      toast.custom((toastInstance) => <Toast type="success" body={t("forms.indexer.testApiSuccess")} t={toastInstance} />);
-
-      sleep(1000)
-        .then(() => {
-          setIsTesting(false);
-          setIsSuccessfulTest(true);
-        })
-        .then(() => {
-          sleep(2500).then(() => {
-            setIsSuccessfulTest(false);
-          });
-        });
-    },
-    onError: (error: Error) => {
-      toast.custom((t) => <Toast type="error" body={error.message} t={t} />);
-
-      setIsTesting(false);
-      setIsErrorTest(true);
-      sleep(2500).then(() => {
-        setIsErrorTest(false);
-      });
-    }
-  });
+  const test = useTestAction((req: IndexerTestApiReq) => APIClient.indexers.testApi(req), t("forms.indexer.testApiSuccess"));
 
   const testApi = () => {
     if (!show) {
@@ -926,58 +945,14 @@ function TestApiButton({ values, show }: TestApiButtonProps) {
       req.api_user = values.settings.api_user;
     }
 
-    testApiMutation.mutate(req);
+    test.run(req);
   };
 
   if (!show) {
     return null;
   }
 
-  return (
-    <button
-      type="button"
-      className={classNames(
-        isSuccessfulTest
-          ? "text-green-500 border-green-500 bg-green-50"
-          : isErrorTest
-            ? "text-red-500 border-red-500 bg-red-50"
-            : "border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:border-rose-700 active:bg-rose-700",
-        isTesting ? "cursor-not-allowed" : "cursor-pointer",
-        "mr-2 float-left items-center px-4 py-2 border font-medium rounded-md shadow-xs text-sm transition ease-in-out duration-150 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-blue-500"
-      )}
-      disabled={isTesting}
-      onClick={testApi}
-    >
-      {isTesting ? (
-        <svg
-          className="animate-spin h-5 w-5 text-green-500"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-        >
-          <circle
-            className="opacity-25"
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            strokeWidth="4"
-          ></circle>
-          <path
-            className="opacity-75"
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-          ></path>
-        </svg>
-      ) : isSuccessfulTest ? (
-        t("forms.indexer.ok")
-      ) : isErrorTest ? (
-        t("forms.indexer.error")
-      ) : (
-        t("forms.indexer.testApi")
-      )}
-    </button>
-  );
+  return <TestButton status={test.status} onClick={testApi} label={t("forms.indexer.testApi")} />;
 }
 
 interface IndexerUpdateInitialValues {
@@ -1100,7 +1075,7 @@ export function IndexerUpdateForm({ isOpen, toggle, data: indexer }: UpdateFormP
       deleteAction={deleteAction}
       onSubmit={onSubmit}
       initialValues={initialValues}
-      extraButtons={(values) => <TestApiButton values={values} show={indexer.implementation === "irc" && indexer.supports.includes("api")} />}
+      extraButtons={(values) => <TestApiButton values={values} show={(indexer.implementation === "irc" || indexer.implementation === "matrix") && indexer.supports.includes("api")} />}
     >
       {(values) => (
         <div className="py-2 space-y-6 sm:py-0 sm:space-y-0 divide-y divide-gray-200 dark:divide-gray-700">
@@ -1117,7 +1092,7 @@ export function IndexerUpdateForm({ isOpen, toggle, data: indexer }: UpdateFormP
           <IndexerExternalIdentifierField fallbackName={indexer.name} />
           <SwitchGroupWide name="enabled" label={t("forms.indexer.enabled")}/>
 
-          {indexer.implementation == "irc" && (
+          {(indexer.implementation == "irc" || indexer.implementation == "matrix") && (
             <SelectFieldCreatable
               name="base_url"
               label={t("forms.indexer.baseUrl")}

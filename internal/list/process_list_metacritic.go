@@ -41,9 +41,18 @@ func (p *MetacriticProcessor) Process(ctx context.Context) (*domain.FilterUpdate
 }
 
 func (p *MetacriticProcessor) process(data *metacritic.ListResponse) (*domain.FilterUpdate, error) {
-	// process artist + album variants and append to releases
 	ts := NewTitleSet()
-	ts.matchReleases = true // hardcode match releases
+	ts.matchReleases = true
+
+	if len(data.Albums) == 0 {
+		for _, game := range data.Games {
+			ts.AddTitle(game.Title)
+		}
+		if ts.Len() == 0 {
+			return nil, nil
+		}
+		return &domain.FilterUpdate{MatchReleases: new(ts.FilterString())}, nil
+	}
 
 	for _, alb := range data.Albums {
 		artist := processTitle(alb.Artist, true)

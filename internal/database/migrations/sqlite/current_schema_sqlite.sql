@@ -113,6 +113,7 @@ CREATE TABLE irc_network
     invite_command  TEXT,
     use_bouncer     BOOLEAN,
     bouncer_addr    TEXT,
+    bouncer_replay  BOOLEAN   DEFAULT TRUE,
     bot_mode        BOOLEAN   DEFAULT FALSE,
     connected       BOOLEAN,
     connected_since TIMESTAMP,
@@ -336,6 +337,7 @@ CREATE TABLE action
     paused                  BOOLEAN,
     ignore_rules            BOOLEAN,
     first_last_piece_prio   BOOLEAN DEFAULT false,
+    sequential_download     BOOLEAN DEFAULT false,
     skip_hash_check         BOOLEAN DEFAULT false,
     content_layout          TEXT,
     limit_upload_speed      INT,
@@ -412,7 +414,8 @@ CREATE TABLE "release"
     other            TEXT []   DEFAULT '{}' NOT NULL,
     filter_id        INTEGER
                                             REFERENCES filter
-                                                ON DELETE SET NULL
+                                                ON DELETE SET NULL,
+    extra            TEXT
 );
 
 CREATE INDEX release_filter_id_index
@@ -581,8 +584,9 @@ CREATE INDEX feed_cache_feed_id_key_index
 
 CREATE TABLE api_key
 (
+    id         INTEGER PRIMARY KEY,
     name       TEXT,
-    key        TEXT PRIMARY KEY,
+    key_hash   TEXT NOT NULL UNIQUE,
     scopes     TEXT []   DEFAULT '{}' NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -666,3 +670,34 @@ CREATE TABLE notification_inbox
 
 CREATE INDEX notification_inbox_created_at_index
     ON notification_inbox (created_at);
+
+CREATE TABLE matrix_network
+(
+    id                   INTEGER PRIMARY KEY,
+    enabled              BOOLEAN   DEFAULT FALSE,
+    name                 TEXT NOT NULL,
+    homeserver           TEXT NOT NULL,
+    auth_method          TEXT,
+    user_id              TEXT,
+    device_id            TEXT,
+    access_token         TEXT,
+    refresh_token        TEXT,
+    token_expires_at     TIMESTAMP,
+    oauth_client_id      TEXT,
+    oauth_token_endpoint TEXT,
+    created_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE matrix_room
+(
+    id         INTEGER PRIMARY KEY,
+    network_id INTEGER NOT NULL,
+    enabled    BOOLEAN   DEFAULT TRUE,
+    name       TEXT NOT NULL,
+    room_id    TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (network_id) REFERENCES matrix_network (id) ON DELETE CASCADE,
+    UNIQUE (network_id, name)
+);

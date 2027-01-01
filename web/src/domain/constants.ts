@@ -750,6 +750,10 @@ export const NotificationTypeOptions: OptionBasicTyped<NotificationType>[] = [
     label: "Webhook",
     value: "WEBHOOK"
   },
+  {
+    label: "WxPusher",
+    value: "WXPUSHER"
+  },
 ];
 
 export const getNotificationTypeOptions = (t: TFunction): OptionBasicTyped<NotificationType>[] => [
@@ -762,7 +766,8 @@ export const getNotificationTypeOptions = (t: TFunction): OptionBasicTyped<Notif
   { label: t("options:notificationType.PUSHOVER"), value: "PUSHOVER" },
   { label: t("options:notificationType.SHOUTRRR"), value: "SHOUTRRR" },
   { label: t("options:notificationType.TELEGRAM"), value: "TELEGRAM" },
-  { label: t("options:notificationType.WEBHOOK"), value: "WEBHOOK" }
+  { label: t("options:notificationType.WEBHOOK"), value: "WEBHOOK" },
+  { label: t("options:notificationType.WXPUSHER"), value: "WXPUSHER" }
 ];
 
 export const IrcAuthMechanismTypeOptions: OptionBasicTyped<IrcAuthMechanism>[] = [
@@ -1083,12 +1088,24 @@ export const ListsTraktOptions: OptionBasic[] = [
 
 export const ListsMetacriticOptions: OptionBasic[] = [
   {
+    label: "Upcoming PC Games",
+    value: "https://api.autobrr.com/lists/metacritic/upcoming-pc-games"
+  },
+  {
+    label: "New PC Games",
+    value: "https://api.autobrr.com/lists/metacritic/new-pc-games"
+  },
+  {
     label: "Upcoming Albums",
     value: "https://api.autobrr.com/lists/metacritic/upcoming-albums"
   },
   {
     label: "New Albums",
     value: "https://api.autobrr.com/lists/metacritic/new-albums"
+  },
+  {
+    label: "Trending Albums",
+    value: "https://api.autobrr.com/lists/metacritic/trending-albums"
   }
 ];
 
@@ -1112,4 +1129,20 @@ export const ListsAniListOptions: OptionBasic[] = [
     label: "Next anime season",
     value: "https://api.autobrr.com/lists/anilist/upcoming"
   },
+];
+
+export const API_KEY_RESOURCES: APIKeyResource[] = [
+  { name: "filters", access: ["read", "write"] },
+  { name: "releases", access: ["read", "invoke", "write"] },
+  { name: "indexers", access: ["read", "write"] },
+  { name: "irc", access: ["read", "invoke", "write"] },
+  { name: "matrix", access: ["read", "invoke", "write"] },
+  { name: "feeds", access: ["read", "invoke", "write"] },
+  { name: "downloaders", access: ["read", "write"] },
+  { name: "lists", access: ["read", "invoke", "write"] },
+  { name: "notifications", access: ["read", "write"] },
+  { name: "proxies", access: ["read", "write"] },
+  { name: "config", access: ["read"] },
+  { name: "logs", access: ["read"] },
+  { name: "updates", access: ["read"] }
 ];

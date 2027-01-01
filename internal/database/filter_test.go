@@ -8,6 +8,8 @@ package database
 import (
 	"context"
 	"fmt"
+	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -277,6 +279,56 @@ func TestFilterRepo_UpdatePartial(t *testing.T) {
 	}
 }
 
+// Filters saved before the range validation existed must stay readable so they can be corrected.
+func TestFilterRepo_ClampsOversizedValues(t *testing.T) {
+	ctx := t.Context()
+
+	testDb, ok := testDBs["sqlite"]
+	if !ok {
+		t.Skip("only SQLite stores values beyond int32")
+	}
+
+	repo := NewFilterRepo(setupLoggerForTest(), testDb.db)
+
+	mockData := getMockFilter()
+	require.NoError(t, repo.Store(ctx, mockData))
+	t.Cleanup(func() { _ = repo.Delete(context.Background(), mockData.ID) })
+	require.NoError(t, repo.StoreFilterExternal(ctx, mockData.ID, []domain.FilterExternal{{Name: "external", Type: domain.ExternalFilterTypeWebhook}}))
+
+	// 4294967296 truncates to 0 in a 32-bit int
+	_, err := testDb.db.Handler.ExecContext(ctx, `UPDATE filter SET delay = 4294967296, max_downloads = 4294967296, max_downloads_period = 4294967296, log_score = 4294967296, min_seeders = 4294967296, max_seeders = 4294967296, min_leechers = 4294967296, max_leechers = 4294967296 WHERE id = ?`, mockData.ID)
+	require.NoError(t, err)
+	_, err = testDb.db.Handler.ExecContext(ctx, `UPDATE filter_external SET webhook_expect_status = 4294967296, webhook_retry_attempts = 4294967296, webhook_retry_delay_seconds = 4294967296, exec_expect_status = -4294967296 WHERE filter_id = ?`, mockData.ID)
+	require.NoError(t, err)
+
+	filters, err := repo.Find(ctx, domain.FilterQueryParams{})
+	require.NoError(t, err)
+
+	idx := slices.IndexFunc(filters, func(f *domain.Filter) bool { return f.ID == mockData.ID })
+	require.NotEqual(t, -1, idx)
+	assert.Equal(t, math.MaxInt32, filters[idx].MaxDownloads)
+	assert.Equal(t, math.MaxInt32, filters[idx].MaxDownloadsPeriod)
+
+	filter, err := repo.FindByID(ctx, mockData.ID)
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt32, filter.Delay)
+	assert.Equal(t, math.MaxInt32, filter.MaxDownloads)
+	assert.Equal(t, math.MaxInt32, filter.MaxDownloadsPeriod)
+	assert.Equal(t, math.MaxInt32, filter.LogScore)
+	assert.Equal(t, math.MaxInt32, filter.MinSeeders)
+	assert.Equal(t, math.MaxInt32, filter.MaxSeeders)
+	assert.Equal(t, math.MaxInt32, filter.MinLeechers)
+	assert.Equal(t, math.MaxInt32, filter.MaxLeechers)
+
+	externals, err := repo.FindExternalFiltersByID(ctx, mockData.ID)
+	require.NoError(t, err)
+	require.Len(t, externals, 1)
+	assert.Equal(t, math.MaxInt32, externals[0].WebhookExpectStatus)
+	assert.Equal(t, math.MaxInt32, externals[0].WebhookRetryAttempts)
+	assert.Equal(t, math.MaxInt32, externals[0].WebhookRetryDelaySeconds)
+	assert.Equal(t, math.MinInt32, externals[0].ExecExpectStatus)
+}
+
 func TestFilterRepo_ToggleEnabled(t *testing.T) {
 	ctx := t.Context()
 
@@ -448,6 +500,59 @@ func TestFilterRepo_Find(t *testing.T) {
 			_ = repo.Delete(ctx, filters[0].ID)
 		})
 
+		t.Run(fmt.Sprintf("Find_Filters_MultipleIndexers [%s]", dbType), func(t *testing.T) {
+			first, err := indexerRepo.Store(ctx, indexerMockData)
+			require.NoError(t, err)
+
+			secondData := getMockIndexer()
+			secondData.Name = "indexer2"
+			secondData.Identifier = "indexer2"
+			second, err := indexerRepo.Store(ctx, secondData)
+			require.NoError(t, err)
+
+			unmatchedData := getMockIndexer()
+			unmatchedData.Name = "indexer3"
+			unmatchedData.Identifier = "indexer3"
+			unmatched, err := indexerRepo.Store(ctx, unmatchedData)
+			require.NoError(t, err)
+
+			connections := map[string][]*domain.Indexer{
+				"Filter First":     {first},
+				"Filter Second":    {second},
+				"Filter Both":      {first, second},
+				"Filter Unmatched": {unmatched},
+			}
+
+			var filterIDs []int
+			for name, indexers := range connections {
+				filter := getMockFilter()
+				filter.Name = name
+				require.NoError(t, repo.Store(ctx, filter))
+				filterIDs = append(filterIDs, filter.ID)
+
+				for _, indexer := range indexers {
+					require.NoError(t, repo.StoreIndexerConnection(ctx, filter.ID, int(indexer.ID)))
+				}
+			}
+
+			filters, err := repo.Find(ctx, domain.FilterQueryParams{
+				Filters: struct{ Indexers []string }{Indexers: []string{"indexer1", "indexer2"}},
+			})
+			require.NoError(t, err)
+
+			var names []string
+			for _, filter := range filters {
+				names = append(names, filter.Name)
+			}
+			assert.Equal(t, []string{"Filter Both", "Filter First", "Filter Second"}, names)
+
+			for _, id := range filterIDs {
+				_ = repo.Delete(ctx, id)
+			}
+			for _, indexer := range []*domain.Indexer{first, second, unmatched} {
+				_ = indexerRepo.Delete(ctx, int(indexer.ID))
+			}
+		})
 	}
 }
 
@@ -1372,6 +1477,17 @@ func TestFilterRepo_GetFilterDownloads(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, mockFilter.Downloads)
 			assert.Equal(t, 1, mockFilter.Downloads.PeriodCount, "should count release within rolling 3 day window")
+
+			// Execute - windows longer than the database can represent must still count
+			for _, unit := range []domain.FilterMaxDownloadsUnit{domain.FilterMaxDownloadsMinute, domain.FilterMaxDownloadsHour, domain.FilterMaxDownloadsDay, domain.FilterMaxDownloadsWeek, domain.FilterMaxDownloadsMonth} {
+				mockFilter.MaxDownloadsUnit = unit
+				mockFilter.MaxDownloadsPeriod = math.MaxInt32
+
+				err = repo.GetFilterDownloadCount(t.Context(), mockFilter)
+				require.NoError(t, err)
+				assert.Equal(t, 1, mockFilter.Downloads.PeriodCount, "should count release with an oversized period in %s", unit)
+			}
+			mockFilter.MaxDownloadsUnit = domain.FilterMaxDownloadsDay
 
 			// Execute - the same release must be outside a rolling 1 day window
 			mockFilter.MaxDownloadsPeriod = 1

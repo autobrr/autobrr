@@ -8,12 +8,13 @@ package database
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/autobrr/autobrr/internal/domain"
 
-	"github.com/moistari/rls"
+	"github.com/autobrr/rls"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -1084,6 +1085,11 @@ func TestReleaseRepo_Delete(t *testing.T) {
 				expectedRemaining: 2,
 			},
 			{
+				name:              "OlderThan_Keeps_Recently_Actioned",
+				deleteReq:         &domain.DeleteReleaseRequest{OlderThan: 24},
+				expectedRemaining: 1,
+			},
+			{
 				name:              "Indexer_Filter",
 				deleteReq:         &domain.DeleteReleaseRequest{OlderThan: 0, Indexers: []string{"btn", "ptp"}},
 				expectedRemaining: 1,
@@ -1126,12 +1132,31 @@ func TestReleaseRepo_Delete(t *testing.T) {
 
 						ras := getMockReleaseActionStatus()
 						ras.ReleaseID = mockRel.ID
+						ras.Timestamp = mockRel.Timestamp
 						ras.ActionID = int64(actionMock.ID)
 						ras.FilterID = int64(createdFilters[0].ID)
 						ras.Status = domain.ReleasePushStatusApproved
 						err = repo.StoreReleaseActionStatus(ctx, ras)
 						require.NoError(t, err)
 						_ = i
+					}
+
+				case "OlderThan_Keeps_Recently_Actioned":
+					// a replayed announce carries its old announce time but was pushed just now
+					for _, actionAge := range []time.Duration{time.Hour, 48 * time.Hour} {
+						mockRel := getMockRelease()
+						mockRel.Timestamp = time.Now().Add(-48 * time.Hour)
+						mockRel.FilterID = createdFilters[0].ID
+						err := repo.Store(ctx, mockRel)
+						require.NoError(t, err)
+
+						ras := getMockReleaseActionStatus()
+						ras.ReleaseID = mockRel.ID
+						ras.ActionID = int64(actionMock.ID)
+						ras.FilterID = int64(createdFilters[0].ID)
+						ras.Timestamp = time.Now().Add(-actionAge)
+						err = repo.StoreReleaseActionStatus(ctx, ras)
+						require.NoError(t, err)
 					}
 
 				case "Indexer_Filter":
@@ -1198,6 +1223,7 @@ func TestReleaseRepo_Delete(t *testing.T) {
 
 						ras := getMockReleaseActionStatus()
 						ras.ReleaseID = mockRel.ID
+						ras.Timestamp = mockRel.Timestamp
 						ras.ActionID = int64(actionMock.ID)
 						ras.FilterID = int64(createdFilters[0].ID)
 						ras.Status = td.status
@@ -2344,5 +2370,123 @@ func TestReleaseCleanupJobRepo_Delete(t *testing.T) {
 			err := repo.DeleteCleanupJob(ctx, 99999)
 			assert.ErrorIs(t, err, domain.ErrRecordNotFound)
 		})
+	}
+}
+
+func TestReleaseRepo_DeleteReleaseProfileDuplicate(t *testing.T) {
+	ctx := t.Context()
+
+	for dbType, testDb := range testDBs {
+		repo := NewReleaseRepo(setupLoggerForTest(), testDb.db)
+
+		t.Run(fmt.Sprintf("Delete_Succeeds [%s]", dbType), func(t *testing.T) {
+			// An explicit id sidesteps the Postgres sequence, which the seeded profiles never advanced.
+			_, err := testDb.db.Handler.ExecContext(ctx, "INSERT INTO release_profile_duplicate (id, name) VALUES (1000, 'delete me')")
+			require.NoError(t, err)
+
+			require.NoError(t, repo.DeleteReleaseProfileDuplicate(ctx, 1000))
+
+			var count int
+			require.NoError(t, testDb.db.Handler.QueryRowContext(ctx, "SELECT COUNT(*) FROM release_profile_duplicate WHERE id = 1000").Scan(&count))
+			assert.Zero(t, count)
+		})
+
+		t.Run(fmt.Sprintf("Delete_Missing [%s]", dbType), func(t *testing.T) {
+			err := repo.DeleteReleaseProfileDuplicate(ctx, 999999)
+			assert.ErrorIs(t, err, domain.ErrRecordNotFound)
+		})
+	}
+}
+
+func TestReleaseRepo_Extra(t *testing.T) {
+	want := releaseExtra{
+		MagnetURI:        "magnet:?xt=urn:btih:mock",
+		TorrentHash:      "0102030405060708090a0b0c0d0e0f1011121314",
+		RawVars:          map[string]string{"freeleech": "freeleech", "odd": "nul\x00byte"},
+		Categories:       []string{"Movies", "Movies/HD"},
+		AudioFormat:      "FLAC",
+		Bitrate:          "Lossless",
+		Artists:          "Mock Artist",
+		LogScore:         100,
+		HasCue:           true,
+		HasLog:           true,
+		ReleaseTags:      "FLAC / Lossless / Log / 100% / Cue / CD",
+		Freeleech:        true,
+		FreeleechPercent: 50,
+		Bonus:            []string{"Freeleech", "Freeleech50"},
+		RecordLabel:      "Mock Label",
+		Seeders:          10,
+		Leechers:         2,
+		MetaIMDB:         "tt0332452",
+		MetaTMDB:         652,
+		MetaTVDB:         1234,
+		MetaIGDB:         5678,
+		PublishDate:      time.Date(2026, time.October, 20, 8, 46, 50, 0, time.UTC),
+	}
+
+	setExtra := func(r *domain.Release) {
+		src, dst := reflect.ValueOf(want), reflect.ValueOf(r).Elem()
+		for field, value := range src.Fields() {
+			// a field added to releaseExtra has to be set above, or it goes untested
+			require.Falsef(t, value.IsZero(), "%s is not set", field.Name)
+			dst.FieldByName(field.Name).Set(value)
+		}
+	}
+
+	assertExtra := func(t *testing.T, r *domain.Release) {
+		t.Helper()
+
+		got := reflect.ValueOf(r).Elem()
+		for field, value := range reflect.ValueOf(want).Fields() {
+			assert.Equal(t, value.Interface(), got.FieldByName(field.Name).Interface(), field.Name)
+		}
+	}
+
+	for dbType, testDb := range testDBs {
+		db := testDb.db
+		log := setupLoggerForTest()
+
+		filterRepo := NewFilterRepo(log, db)
+		repo := NewReleaseRepo(log, db)
+
+		filter := getMockFilter()
+		require.NoError(t, filterRepo.Store(t.Context(), filter))
+
+		t.Run(fmt.Sprintf("Store_Succeeds [%s]", dbType), func(t *testing.T) {
+			mockData := getMockRelease()
+			mockData.FilterID = filter.ID
+			setExtra(mockData)
+			require.NoError(t, repo.Store(t.Context(), mockData))
+
+			release, err := repo.Get(t.Context(), &domain.GetReleaseRequest{Id: int(mockData.ID)})
+			require.NoError(t, err)
+			assertExtra(t, release)
+		})
+
+		t.Run(fmt.Sprintf("Update_Succeeds [%s]", dbType), func(t *testing.T) {
+			mockData := getMockRelease()
+			mockData.FilterID = filter.ID
+			require.NoError(t, repo.Store(t.Context(), mockData))
+
+			var isNull bool
+			require.NoError(t, db.Handler.QueryRow(`SELECT extra IS NULL FROM "release" WHERE id = $1`, mockData.ID).Scan(&isNull))
+			assert.True(t, isNull, "a release without extra data is stored as NULL")
+
+			release, err := repo.Get(t.Context(), &domain.GetReleaseRequest{Id: int(mockData.ID)})
+			require.NoError(t, err)
+			assert.False(t, release.Freeleech)
+
+			setExtra(mockData)
+			mockData.Uploader = "jane_doe"
+			require.NoError(t, repo.Update(t.Context(), mockData))
+
+			release, err = repo.Get(t.Context(), &domain.GetReleaseRequest{Id: int(mockData.ID)})
+			require.NoError(t, err)
+			assertExtra(t, release)
+			assert.Equal(t, "jane_doe", release.Uploader)
+		})
+
+		_ = repo.Delete(t.Context(), &domain.DeleteReleaseRequest{OlderThan: 0})
+		_ = filterRepo.Delete(t.Context(), filter.ID)
 	}
 }

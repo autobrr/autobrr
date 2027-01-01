@@ -77,7 +77,11 @@ var Client = &http.Client{
 	Transport: Transport,
 }
 
-type MagnetRoundTripper struct{}
+// MagnetRoundTripper answers magnet links with the link itself as body and sends everything else through Base.
+type MagnetRoundTripper struct {
+	// Base defaults to Transport when nil
+	Base http.RoundTripper
+}
 
 func (rt *MagnetRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.URL.Scheme == "magnet" {
@@ -98,6 +102,10 @@ func (rt *MagnetRoundTripper) RoundTrip(r *http.Request) (*http.Response, error)
 		}
 
 		return resp, nil
+	}
+
+	if rt.Base != nil {
+		return rt.Base.RoundTrip(r)
 	}
 
 	return Transport.RoundTrip(r)

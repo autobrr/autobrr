@@ -1,0 +1,82 @@
+---
+version: 2
+#id: oldtoonsworld
+name: OldToons World
+identifier: oldtoonsworld
+description: OldToons World (OTW) is a private tracker for classic cartoons, animation and anime.
+language: en-us
+urls:
+  - https://oldtoons.world/
+privacy: private
+protocol: torrent
+supports:
+  - irc
+  - rss
+# source: UNIT3D
+settings:
+  - name: rsskey
+    type: secret
+    required: true
+    label: RSS key (RID)
+    help: "On the site: your profile > Settings > Security > RSS key"
+
+irc:
+  network: OldToons
+  server: irc.oldtoons.world
+  port: 6697
+  tls: true
+  settings:
+    - name: nick
+      type: text
+      required: true
+      label: Nick
+      help: Your registered IRC nick on irc.oldtoons.world (the same as the account below).
+
+    - name: auth.account
+      type: text
+      required: true
+      label: SASL account
+      help: The nick you registered with /msg NickServ REGISTER on irc.oldtoons.world.
+
+    - name: auth.password
+      type: secret
+      required: true
+      label: SASL password
+      help: The IRC password you registered with (not your site password).
+
+  channels:
+    - name: "#oldtoons-announce"
+      announcers:
+        - OTW-Announce
+      parse:
+        type: single
+        lines:
+          - pattern: '\[OTW\] New upload: (?P<releaseName>.+?) \| Category: (?P<category>.+?) \| Type: (?P<releaseTags>.+?)(?: \| Resolution: (?P<resolution>.+?))? \| Size: (?P<torrentSize>.+?) \| Uploader: (?P<uploader>.+?) \| Freeleech: (?P<freeleechPercent>\d+%)(?: \| [^|]+?)* \| (?P<baseUrl>https?://[^/]+/)torrents/(?P<torrentId>\d+)'
+            tests:
+              - line: "[OTW] New upload: Download Devil's Circuit 576p SDTV x264 FLAC 2.0-WOWmd [LaserDisc sourced] | Category: Movies | Type: TV Rip | Resolution: 576p | Size: 1.43 GiB | Uploader: Jhonny | Freeleech: 0% | https://oldtoons.world/torrents/61914"
+                expect:
+                  releaseName: Download Devil's Circuit 576p SDTV x264 FLAC 2.0-WOWmd [LaserDisc sourced]
+                  category: Movies
+                  releaseTags: TV Rip
+                  resolution: 576p
+                  torrentSize: 1.43 GiB
+                  uploader: Jhonny
+                  freeleechPercent: 0%
+                  baseUrl: https://oldtoons.world/
+                  torrentId: "61914"
+
+              - line: "[OTW] New upload: Mighty Little Bheem: I Love Taj Mahal 2022 1080p NF WEB-DL AAC 5.1 H.264-OldT | Category: Anime Movies | Type: WEB-DL | Size: 3.2 GiB | Uploader: Anonymous | Freeleech: 100% | Double Upload | https://oldtoons.world/torrents/61913"
+                expect:
+                  releaseName: "Mighty Little Bheem: I Love Taj Mahal 2022 1080p NF WEB-DL AAC 5.1 H.264-OldT"
+                  category: Anime Movies
+                  releaseTags: WEB-DL
+                  resolution: ""
+                  torrentSize: 3.2 GiB
+                  uploader: Anonymous
+                  freeleechPercent: 100%
+                  baseUrl: https://oldtoons.world/
+                  torrentId: "61913"
+
+        match:
+          infourl: "/torrents/{{ .torrentId }}"
+          downloadurl: "/torrent/download/{{ .torrentId }}.{{ .rsskey }}"

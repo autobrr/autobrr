@@ -37,6 +37,15 @@ func TestIrcNetwork_DetermineIfRestartIsRequired(t *testing.T) {
 			wantRestart: false,
 		},
 		{
+			name: "bouncer_replay_turned_off",
+			args: args{
+				current: IrcNetwork{UseBouncer: true, BouncerReplay: true},
+				desired: IrcNetwork{UseBouncer: true, BouncerReplay: false},
+			},
+			wantFields:  []string{"bouncer replay"},
+			wantRestart: true,
+		},
+		{
 			name: "proxy_renamed",
 			args: args{
 				current: IrcNetwork{UseProxy: true, ProxyId: 1, Proxy: socks},

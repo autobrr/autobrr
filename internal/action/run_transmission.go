@@ -13,6 +13,7 @@ import (
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/pkg/errors"
+	"github.com/autobrr/autobrr/pkg/transmission"
 
 	"github.com/hekmon/transmissionrpc/v3"
 	"github.com/rs/zerolog"
@@ -44,7 +45,7 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 		return nil, errors.New("client %s %s not enabled", cfg.Type, cfg.Name)
 	}
 
-	client, err := instance.ClientAs[*transmissionrpc.Client]()
+	client, err := instance.ClientAs[*transmission.Client]()
 	if err != nil {
 		return nil, err
 	}
@@ -58,13 +59,12 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 		return rejections, nil
 	}
 
-	payload := transmissionrpc.TorrentAddPayload{}
+	// Always send paused: when it is left out, Transmission falls back to its own
+	// start-added-torrents setting, and the re-announce below expects a running torrent.
+	payload := transmissionrpc.TorrentAddPayload{Paused: &action.Paused}
 
 	if action.SavePath != "" {
 		payload.DownloadDir = &action.SavePath
-	}
-	if action.Paused {
-		payload.Paused = &action.Paused
 	}
 
 	switch {
@@ -81,7 +81,7 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 	// Prepare and send payload
 	torrent, err := client.TorrentAdd(ctx, payload)
 	if err != nil {
-		return nil, errors.Wrap(err, "could not add torrent %s to client: %s", release.TorrentName, cfg.Host)
+		return nil, errors.Wrap(err, "could not add torrent %s to client: %s", release.TorrentName, cfg.Name)
 	}
 
 	if action.Label != "" || action.LimitUploadSpeed > 0 || action.LimitDownloadSpeed > 0 || action.LimitRatio > 0 || action.LimitSeedTime > 0 {
@@ -122,10 +122,17 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 		l.Trace().Interface("set_payload", p).Str("hash", *torrent.HashString).Str("client", cfg.Name).Msg("transmission torrent set payload")
 
 		if err := client.TorrentSet(ctx, p); err != nil {
-			return nil, errors.Wrap(err, "could not set label for hash %s to client: %s", *torrent.HashString, cfg.Host)
+			return nil, errors.Wrap(err, "could not set label for hash %s to client: %s", *torrent.HashString, cfg.Name)
 		}
 
 		l.Debug().Str("hash", *torrent.HashString).Str("client", cfg.Name).Msg("set label for torrent successful to client")
+	}
+
+	if action.SequentialDownload {
+		if err := client.SetSequentialDownload(ctx, *torrent.ID); err != nil {
+			// the torrent is already added, an error would make the next filter add the release again
+			l.Warn().Err(err).Str("hash", *torrent.HashString).Str("client", cfg.Name).Msg("could not set sequential download, torrent was added without it")
+		}
 	}
 
 	if !action.Paused && !action.ReAnnounceSkip {
@@ -145,7 +152,7 @@ func (s *Service) runTransmission(ctx context.Context, action *domain.Action, re
 	return rejections, nil
 }
 
-func (s *Service) transmissionReannounce(ctx context.Context, action *domain.Action, tbt *transmissionrpc.Client, torrentId int64) error {
+func (s *Service) transmissionReannounce(ctx context.Context, action *domain.Action, tbt *transmission.Client, torrentId int64) error {
 	l := zerolog.Ctx(ctx)
 
 	interval := ReannounceInterval
@@ -160,6 +167,7 @@ func (s *Service) transmissionReannounce(ctx context.Context, action *domain.Act
 
 	attempts := 0
 
+	// check trackers before every re-announce and once more after the last one
 	for attempts <= maxAttempts {
 		l.Debug().Int64("client_torrent_id", torrentId).Int("attempt", attempts).Int("max_attempts", maxAttempts).Msg("re-announce attempt")
 
@@ -193,6 +201,10 @@ func (s *Service) transmissionReannounce(ctx context.Context, action *domain.Act
 			}
 		}
 
+		if attempts == maxAttempts {
+			break
+		}
+
 		l.Debug().Int64("client_torrent_id", torrentId).Int("attempt", attempts).Int("max_attempts", maxAttempts).Msg("transmission re-announce not working yet, re-announce again attempt")
 
 		if err := tbt.TorrentReannounceIDs(ctx, []int64{torrentId}); err != nil {
@@ -215,7 +227,7 @@ func (s *Service) transmissionReannounce(ctx context.Context, action *domain.Act
 	return nil
 }
 
-func (s *Service) transmissionCheckRulesCanDownload(ctx context.Context, action *domain.Action, cfg *domain.Downloader, client *transmissionrpc.Client) ([]string, error) {
+func (s *Service) transmissionCheckRulesCanDownload(ctx context.Context, action *domain.Action, cfg *domain.Downloader, client *transmission.Client) ([]string, error) {
 	l := zerolog.Ctx(ctx)
 
 	l.Trace().Msg("action transmission check rules")

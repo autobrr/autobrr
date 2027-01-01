@@ -168,9 +168,23 @@ test("selected messages can be marked read and deleted in bulk", async () => {
   expect(remove.mock.calls[0][0]).toEqual([1]);
 });
 
-test("row actions do nothing when the confirmation is cancelled", async () => {
+test("a row is marked read without asking first", async () => {
   vi.spyOn(APIClient.notifications.inbox, "list").mockResolvedValue(response());
   const markRead = vi.spyOn(APIClient.notifications.inbox, "markRead").mockResolvedValue(undefined as never);
+
+  renderInbox();
+
+  await screen.findByText("P2P-Network");
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
+  });
+
+  expect(markRead.mock.calls[0][0]).toEqual([2]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("deleting a row does nothing when the confirmation is cancelled", async () => {
+  vi.spyOn(APIClient.notifications.inbox, "list").mockResolvedValue(response());
   const remove = vi.spyOn(APIClient.notifications.inbox, "delete").mockResolvedValue(undefined as never);
 
   renderInbox();
@@ -178,18 +192,11 @@ test("row actions do nothing when the confirmation is cancelled", async () => {
   await screen.findByText("P2P-Network");
   const rows = screen.getAllByRole("row").slice(1);
 
-  fireEvent.click(within(rows[0]).getByRole("button", { name: "Mark as read" }));
-  expect(within(await screen.findByRole("dialog")).getByText("Mark this notification as read?")).toBeTruthy();
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  });
-
   fireEvent.click(within(rows[1]).getByRole("button", { name: "Delete" }));
   await act(async () => {
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
   });
 
-  expect(markRead).not.toHaveBeenCalled();
   expect(remove).not.toHaveBeenCalled();
 });
 
@@ -361,7 +368,7 @@ test("the bell menu closes before asking to mark messages read", async () => {
   vi.spyOn(APIClient.notifications.inbox, "list").mockResolvedValue(response());
   const markRead = vi.spyOn(APIClient.notifications.inbox, "markRead").mockResolvedValue(undefined as never);
 
-  renderInbox("/notifications", InboxMenu);
+  renderInbox("/notifications", () => <InboxMenu />);
 
   fireEvent.click(await screen.findByTitle("Notifications"));
   fireEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
@@ -374,6 +381,32 @@ test("the bell menu closes before asking to mark messages read", async () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Mark all as read" }));
   });
   expect(markRead.mock.calls[0][0]).toEqual([]);
+});
+
+test("the bell menu stays open while messages are marked read one by one", async () => {
+  const unread = messages.map(m => ({ ...m, read_at: null }));
+  const list = vi.spyOn(APIClient.notifications.inbox, "list").mockResolvedValue(response({ data: unread, unread_count: 2 }));
+  const markRead = vi.spyOn(APIClient.notifications.inbox, "markRead").mockResolvedValue(undefined as never);
+
+  renderInbox("/notifications", () => <InboxMenu />);
+
+  fireEvent.click(await screen.findByTitle("Notifications"));
+  const buttons = await screen.findAllByRole("button", { name: "Mark as read" });
+  expect(buttons).toHaveLength(2);
+
+  list.mockResolvedValue(response());
+  await act(async () => {
+    fireEvent.click(buttons[1]);
+  });
+  expect(markRead.mock.calls[0][0]).toEqual([1]);
+  await vi.waitFor(() => expect(screen.getAllByRole("button", { name: "Mark as read" })).toHaveLength(1));
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
+  });
+  expect(markRead.mock.calls[1][0]).toEqual([2]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByText("View all notifications")).toBeTruthy();
 });
 
 test("the built-in notification can not change type or be removed", () => {

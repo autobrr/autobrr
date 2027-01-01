@@ -111,6 +111,15 @@ func PostgresMigrations(db *sql.DB, logger zerolog.Logger) *migrator.Migrator {
 	migrate.AddFileMigration("88_irc_update_nordicbytes_network.sql")
 	migrate.AddFileMigration("89_add_notification_inbox.sql")
 	migrate.AddFileMigration("90_add_action_ratio_group.sql")
+	migrate.AddFileMigration("91_api_key_add_id_and_hash_key.sql")
+	migrate.AddFileMigration("92_create_matrix_tables.sql")
+	migrate.AddFileMigration("93_irc_update_anthelion_network.sql")
+	migrate.AddFileMigration("94_irc_move_nebulance_to_anthelion.sql")
+	migrate.AddFileMigration("95_irc_add_bouncer_replay.sql")
+	migrate.AddFileMigration("96_irc_update_retromoviesclub_network.sql")
+	migrate.AddFileMigration("97_indexers_update_retroflix_domain.sql")
+	migrate.AddFileMigration("98_add_action_sequential_download.sql")
+	migrate.AddFileMigration("99_add_release_extra.sql")
 
 	return migrate
 }

@@ -12,6 +12,8 @@
     "test": "Tester",
     "ok": "OK !",
     "error": "ERREUR",
+    "testing": "Test en cours",
+    "testPassed": "Test réussi",
     "cancel": "Annuler",
     "create": "Créer",
     "save": "Enregistrer"
@@ -21,6 +23,7 @@
     "logs": "Journaux",
     "indexers": "Indexeurs",
     "irc": "IRC",
+    "matrix": "Matrix",
     "feeds": "Feeds",
     "lists": "Listes",
     "clients": "Clients",
@@ -200,6 +203,45 @@
     "passwordSaslHelp": "Mot de passe NickServ / SASL.",
     "chooseType": "Choisir un type"
   },
+  "matrix": {
+    "listTitle": "Matrix",
+    "listDescription": "Serveurs d'accueil Matrix et salons d'annonces. Cliquez sur un réseau pour voir l'état des salons.",
+    "addNew": "Ajouter",
+    "addNewNetwork": "Ajouter un réseau",
+    "noNetworks": "Aucun réseau",
+    "noNetworksSubtitle": "Normalement configuré via les indexeurs",
+    "enabled": "Activé",
+    "network": "Réseau",
+    "homeserver": "Serveur d'accueil",
+    "user": "Utilisateur",
+    "notLoggedIn": "Non connecté",
+    "room": "Salon",
+    "joinedSince": "Rejoint depuis",
+    "lastAnnounce": "Dernière annonce",
+    "noRooms": "Aucun salon",
+    "networkDisabled": "Réseau désactivé",
+    "networkUnhealthy": "Réseau en erreur",
+    "connectedSince": "Connecté depuis : {{time}}",
+    "toggleSuccess": "{{name}} a été {{state}} avec succès.",
+    "enabledState": "activé",
+    "disabledState": "désactivé",
+    "edit": "Modifier",
+    "login": "Se connecter",
+    "logout": "Se déconnecter",
+    "restart": "Redémarrer",
+    "delete": "Supprimer",
+    "loggedOut": "Déconnecté de {{name}}",
+    "networkDeleted": "Le réseau {{name}} a été supprimé",
+    "networkRestarted": "{{name}} a été redémarré avec succès",
+    "removeNetworkTitle": "Supprimer le réseau : {{name}}",
+    "removeNetworkText": "Voulez-vous vraiment supprimer ce réseau ? Cette action est irréversible.",
+    "view": "Afficher",
+    "hide": "Masquer",
+    "noMessages": "Aucun message depuis la connexion du réseau",
+    "reprocessAnnounce": "Retraiter l'annonce",
+    "announceReprocessed": "Annonce envoyée pour retraitement !",
+    "announceReprocessFailed": "Impossible de retraiter l'annonce"
+  },
   "releases": {
     "warningTitle": "Avertissement :",
     "warningBody": "Cette section gère la suppression de l'historique des releases. Les tâches de nettoyage automatisées s'exécutent selon un calendrier, tandis que la suppression manuelle permet un nettoyage ponctuel immédiat. Ces deux opérations suppriment définitivement les données et sont irréversibles.",
@@ -286,9 +328,6 @@
   "forms": {
     "downloadClient": {
       "remove": "Supprimer",
-      "test": "Tester",
-      "ok": "OK !",
-      "error": "ERREUR",
       "cancel": "Annuler",
       "create": "Créer",
       "save": "Enregistrer",
@@ -392,6 +431,12 @@
       "maxAgeHelp": "Âge maximum du contenu du feed en secondes. Utiliser 0 pour désactiver le filtre d'âge et traiter tous les éléments.",
       "cacheTTL": "TTL du cache",
       "cacheTTLHelp": "Nombre de jours pendant lesquels les éléments du feed traités sont mémorisés. Les éléments encore présents dans le feed après expiration seront traités et téléchargés à nouveau. La valeur par défaut est de 31 jours.",
+      "maxPages": "Pages max.",
+      "maxPagesHelp": "Nombre maximal de pages à récupérer par actualisation pour rattraper les éléments manqués. La pagination s'arrête au premier élément déjà traité. La valeur par défaut est 1 (première page uniquement), le maximum est 10.",
+      "processOrder": "Ordre de traitement",
+      "processOrderHelp": "Ordre dans lequel les nouveaux éléments du flux sont envoyés aux filtres. Plus anciens d'abord suit l'ordre de publication. Plus récents d'abord traite la dernière release avant les éléments plus anciens récupérés lors de la même actualisation.",
+      "processOrderOldestFirst": "Plus anciens d'abord",
+      "processOrderNewestFirst": "Plus récents d'abord",
       "cookie": "Cookie",
       "cookieHelp": "Rarement utilisé",
       "userAgent": "User-Agent",
@@ -493,7 +538,6 @@
       "userHelp": "Auth : nom d'utilisateur",
       "pass": "Mot de passe",
       "passHelp": "Auth : mot de passe",
-      "test": "Tester",
       "cancel": "Annuler",
       "save": "Enregistrer",
       "usageTitle": "Ce proxy est encore utilisé",
@@ -507,6 +551,11 @@
       "createTitle": "Créer une clé API",
       "description": "Ajouter une nouvelle clé API.",
       "created": "La clé API {{name}} a été ajoutée",
+      "createdTitle": "Clé API créée",
+      "createdDescription": "Copiez la clé maintenant. Seule son empreinte est enregistrée, elle ne sera donc plus affichée.",
+      "done": "Terminé",
+      "closeConfirmTitle": "Fermer sans la clé ?",
+      "closeConfirmText": "La clé API existe toujours après la fermeture, mais elle ne pourra plus être affichée. Sans copie, vous devrez en créer une nouvelle.",
       "deleted": "La clé API {{name}} a été supprimée",
       "name": "Nom",
       "key": "Clé",
@@ -521,7 +570,86 @@
       "createCta": "Créer une clé API",
       "removeTitle": "Supprimer la clé API : {{name}}",
       "removeText": "Es-tu sûr de vouloir supprimer cette clé API ? Cette action est irréversible.",
-      "deleteKey": "Supprimer la clé"
+      "deleteKey": "Supprimer la clé",
+      "updated": "La clé API {{name}} a été mise à jour",
+      "updateTitle": "Modifier la clé API",
+      "updateDescription": "Modifiez le nom et les permissions de cette clé API.",
+      "save": "Enregistrer",
+      "editKey": "Modifier la clé",
+      "permissions": "Permissions",
+      "permissionsDescription": "Choisissez les permissions minimales nécessaires à votre usage. La gestion des clés API, des utilisateurs et de la configuration n'est pas disponible pour les clés API.",
+      "permissionsRequired": "Ajoutez au moins une permission",
+      "addPermissions": "Ajouter des permissions",
+      "selectPermissions": "Sélectionner des permissions",
+      "searchPermissions": "Rechercher",
+      "noPermissions": "Aucune permission ajoutée pour le moment.",
+      "noPermissionsFound": "Aucune permission trouvée",
+      "removePermission": "Retirer la permission {{name}}",
+      "accessLabel": "Accès :",
+      "access": {
+        "read": "Lecture seule",
+        "invoke": "Déclenchement uniquement",
+        "write": "Lecture et écriture"
+      },
+      "accessShort": {
+        "read": "Lecture",
+        "invoke": "Déclencher",
+        "write": "Écriture"
+      },
+      "resources": {
+        "filters": {
+          "label": "Filtres",
+          "description": "Les filtres et leurs actions."
+        },
+        "releases": {
+          "label": "Releases",
+          "description": "Historique des releases, statistiques, tâches de nettoyage et relances d'actions."
+        },
+        "indexers": {
+          "label": "Indexeurs",
+          "description": "Les indexeurs et leurs paramètres."
+        },
+        "irc": {
+          "label": "IRC",
+          "description": "Réseaux IRC, canaux et traitement des annonces."
+        },
+        "matrix": {
+          "label": "Matrix",
+          "description": "Réseaux Matrix, salons et connexions."
+        },
+        "feeds": {
+          "label": "Flux",
+          "description": "Flux RSS, Torznab et Newznab."
+        },
+        "downloaders": {
+          "label": "Clients de téléchargement",
+          "description": "Clients de téléchargement et tests de connexion."
+        },
+        "lists": {
+          "label": "Listes",
+          "description": "Listes, actualisation des listes et ses webhooks, par ex. depuis Sonarr ou Radarr."
+        },
+        "notifications": {
+          "label": "Notifications",
+          "description": "Agents de notification."
+        },
+        "proxies": {
+          "label": "Proxys",
+          "description": "Proxys et tests de proxy."
+        },
+        "config": {
+          "label": "Configuration de l'application",
+          "description": "Paramètres de l'application comme le niveau de log et la vérification des mises à jour."
+        },
+        "logs": {
+          "label": "Logs",
+          "description": "Fichiers de log et flux de logs en direct."
+        },
+        "updates": {
+          "label": "Mises à jour",
+          "description": "Rechercher de nouvelles versions d'autobrr."
+        }
+      }
     },
     "notification": {
       "settings": "Paramètres",
@@ -566,7 +694,6 @@
       "perFilterEventsDesc": "Cette notification est utilisée dans ces filtres.",
       "notUsedInFilters": "Non utilisé dans aucun filtre",
       "muted": "En sourdine",
-      "test": "Tester",
       "cancel": "Annuler",
       "save": "Enregistrer",
       "notificationsLegend": "Notifications",
@@ -620,6 +747,9 @@
       "barkServerUrlPlaceholder": "https://api.day.app",
       "barkServerUrlInvalid": "Doit être une URL http:// ou https:// sans paramètres de requête",
       "deviceKey": "Clé de l'appareil",
+      "wxPusherToken": "Jeton Simple Push",
+      "wxPusherTokenHelp": "Générez un SPT personnel dans WxPusher. Seul le type d’événement est envoyé. Ouvrez autobrr pour consulter les détails.",
+      "wxPusherTokenInvalid": "Saisissez un seul jeton personnel commençant par SPT_.",
       "barkDeviceKeyHelp": "La clé qui suit l'URL du serveur dans votre URL de push Bark",
       "barkLevel": "Niveau d'interruption",
       "barkLevelHelp": "Passif ajoute seulement à la liste des notifications, Urgent s'affiche en mode Concentration, Critique sonne même en mode silencieux (autorisez les alertes critiques dans l'app Bark)",
@@ -719,6 +849,8 @@
       "bouncer": "Bouncer (BNC)",
       "bouncerAddress": "Adresse du bouncer",
       "bouncerAddressHelp": "Adresse : ex. bouncer.server.net:6697",
+      "bouncerReplay": "Rejouer les annonces manquées",
+      "bouncerReplayDesc": "Traite comme nouvelles releases les annonces que le bouncer rejoue depuis la période où autobrr était hors ligne. Si désactivé, autobrr demande au bouncer de ne pas les rejouer. soju le prend en charge, ZNC rejoue toujours.",
       "botMode": "IRCv3 Bot Mode",
       "proxy": "Proxy",
       "proxyDesc": "Définir un proxy pour la connexion au serveur IRC.",
@@ -731,6 +863,50 @@
       "accountHelp": "Compte NickServ / SASL. Pour les nicks groupés, essayer le principal.",
       "passwordSaslHelp": "Mot de passe NickServ / SASL.",
       "chooseType": "Choisir un type"
+    },
+    "matrix": {
+      "title": "Réseau Matrix",
+      "name": "Nom",
+      "enabled": "Activé",
+      "homeserver": "Serveur d'accueil",
+      "homeserverPlaceholder": "Ex. https://matrix.example.org",
+      "homeserverHelp": "URL de base du serveur d'accueil Matrix.",
+      "rooms": "Salons",
+      "roomsDesc": "Les salons sont ajoutés lors de la configuration des indexeurs Matrix. Ne les modifiez que si vous savez ce que vous faites.",
+      "roomPlaceholder": "#salon:serveur ou !id:serveur",
+      "roomEnabled": "Activer/désactiver le salon",
+      "invalidRoom": "Doit être un alias comme #salon:serveur ou un identifiant de salon comme !id:serveur",
+      "addRoom": "Ajouter un salon",
+      "noRooms": "Aucun salon !",
+      "remove": "Retirer",
+      "required": "Requis",
+      "added": "Réseau Matrix ajouté",
+      "addFailed": "Impossible d'ajouter le réseau Matrix",
+      "updated": "{{name}} a été mis à jour avec succès",
+      "updateFailed": "Impossible de mettre à jour le réseau Matrix",
+      "deleted": "{{name}} a été supprimé.",
+      "loginTitle": "Connexion : {{name}}",
+      "loginDescription": "Connectez autobrr à votre compte Matrix pour recevoir les annonces.",
+      "deviceLogin": "Se connecter avec le navigateur",
+      "deviceLoginDesc": "Lancez une connexion, puis validez-la avec le code affiché sur la page de connexion de votre serveur d'accueil.",
+      "startLogin": "Lancer la connexion",
+      "enterCode": "Ouvrez le lien ci-dessous et saisissez ce code :",
+      "waitingForApproval": "En attente de validation. Cette page se met à jour toute seule.",
+      "loginSucceeded": "Connecté en tant que {{user}}. Le réseau se connecte.",
+      "loginError": "Échec de la connexion : {{error}}",
+      "loginFailed": "Impossible de lancer la connexion",
+      "accessToken": "Jeton d'accès",
+      "accessTokenDesc": "Pour les serveurs d'accueil sans connexion par navigateur. Collez un jeton d'accès, par ex. depuis Element dans Paramètres > Aide et à propos. Les jetons collés ne sont pas renouvelés.",
+      "saveToken": "Enregistrer le jeton",
+      "tokenSaved": "Jeton d'accès enregistré pour {{name}}",
+      "tokenFailed": "Le serveur d'accueil a refusé le jeton d'accès",
+      "close": "Fermer",
+      "account": "Compte",
+      "accountDesc": "La connexion et la déconnexion s'appliquent immédiatement, sans enregistrer.",
+      "authMethod": {
+        "OAUTH": "Connexion par navigateur",
+        "TOKEN": "Jeton d'accès"
+      }
     },
     "indexer": {
       "title": "Indexeur",
@@ -760,6 +936,10 @@
       "rssDesc": "Feed RSS",
       "settingsIrcTitle": "IRC",
       "settingsIrcDesc": "Les réseaux et canaux sont configurés automatiquement en arrière-plan.",
+      "settingsMatrixTitle": "Matrix",
+      "settingsMatrixDesc": "Le réseau Matrix et les salons sont configurés automatiquement. Après avoir ajouté l'indexeur, connectez-vous dans Paramètres > Matrix.",
+      "matrixLoginRequired": "Réseau Matrix ajouté. Connectez-vous dans Paramètres > Matrix pour commencer à recevoir les annonces.",
+      "matrixAddFailed": "L'indexeur a été ajouté, mais son réseau Matrix {{name}} n'a pas pu être créé. Ajoutez-le dans Paramètres > Matrix.",
       "ircGuideTooltip": "Consulter notre guide IRC si tu n'es pas familier avec IRC.",
       "name": "Nom",
       "url": "URL",
@@ -784,8 +964,6 @@
       "fetchToSelect": "Récupérer les catégories pour les sélectionner.",
       "testApi": "Tester l'API",
       "testApiSuccess": "Test de l'API réussi !",
-      "ok": "OK !",
-      "error": "ERREUR",
       "externalIdentifier": "Identifiant externe",
       "externalIdentifierHelp": "Identifiant externe pour les ARRs. Si tu utilises Prowlarr, définir comme : {{name}} (Prowlarr)",
       "externalIdentifierTooltip1": "Identifiant externe pour les ARRs afin d'activer des fonctionnalités comme les limites de seed.",

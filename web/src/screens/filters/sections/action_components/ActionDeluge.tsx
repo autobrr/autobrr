@@ -56,6 +56,14 @@ export const Deluge = ({ idx, action, clients }: ClientActionProps) => {
             tooltip={<div>{t("actionComponents.deluge.skipHashCheckTooltip")}</div>}
           />
         </FilterHalfRow>
+        <FilterHalfRow>
+          <SwitchGroup
+            name={`actions[${idx}].sequential_download`}
+            label={t("actionComponents.common.sequentialDownload")}
+            description={t("actionComponents.common.sequentialDownloadDescription")}
+            tooltip={<div>{t("actionComponents.deluge.sequentialDownloadTooltip")}</div>}
+          />
+        </FilterHalfRow>
       </FilterLayout>
 
       <CollapsibleSection

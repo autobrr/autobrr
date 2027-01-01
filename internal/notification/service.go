@@ -16,7 +16,7 @@ import (
 	"github.com/autobrr/autobrr/internal/events"
 	"github.com/autobrr/autobrr/pkg/errors"
 
-	"github.com/moistari/rls"
+	"github.com/autobrr/rls"
 	"github.com/robfig/cron/v3"
 	"github.com/rs/zerolog"
 	"golang.org/x/sync/errgroup"
@@ -522,15 +522,7 @@ func (s *Service) Update(ctx context.Context, notification *domain.Notification)
 		return domain.ErrNotificationBuiltin
 	}
 
-	if domain.IsRedactedString(notification.Password) {
-		notification.Password = existing.Password
-	}
-	if domain.IsRedactedString(notification.Token) {
-		notification.Token = existing.Token
-	}
-	if domain.IsRedactedString(notification.APIKey) {
-		notification.APIKey = existing.APIKey
-	}
+	notification.RestoreSecrets(existing)
 
 	// Disabling must stay possible for rows saved before validation existed.
 	if notification.Enabled {
@@ -677,6 +669,8 @@ func (s *Service) newSender(notification *domain.Notification) Sender {
 		return NewTelegramSender(s.log, notification)
 	case domain.NotificationTypeWebhook:
 		return NewWebhookSender(s.log, notification)
+	case domain.NotificationTypeWxPusher:
+		return NewWxPusherSender(s.log, notification)
 	case domain.NotificationTypeBuiltin:
 		return NewBuiltinSender(notification, s)
 	default:
@@ -721,15 +715,7 @@ func (s *Service) Test(ctx context.Context, notification *domain.Notification) e
 			return err
 		}
 
-		if domain.IsRedactedString(notification.Password) {
-			notification.Password = existing.Password
-		}
-		if domain.IsRedactedString(notification.Token) {
-			notification.Token = existing.Token
-		}
-		if domain.IsRedactedString(notification.APIKey) {
-			notification.APIKey = existing.APIKey
-		}
+		notification.RestoreSecrets(existing)
 	}
 
 	if err := notification.Validate(); err != nil {

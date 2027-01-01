@@ -4,10 +4,11 @@
 package domain
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
-	"github.com/moistari/rls"
+	"github.com/autobrr/rls"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -130,6 +131,10 @@ func TestNotification_Validate(t *testing.T) {
 		{name: "lunasea missing webhook", notification: Notification{Type: NotificationTypeLunaSea}, wantErr: "missing webhook url"},
 		{name: "webhook missing url", notification: Notification{Type: NotificationTypeWebhook}, wantErr: "missing webhook url"},
 		{name: "gotify missing token", notification: Notification{Type: NotificationTypeGotify, Host: "https://gotify.example.com"}, wantErr: "missing gotify application token"},
+		{name: "wxpusher valid", notification: Notification{Type: NotificationTypeWxPusher, Token: "SPT_example"}},
+		{name: "wxpusher missing SPT", notification: Notification{Type: NotificationTypeWxPusher}, wantErr: "invalid WxPusher Simple Push token"},
+		{name: "wxpusher wrong token type", notification: Notification{Type: NotificationTypeWxPusher, Token: "AT_example"}, wantErr: "invalid WxPusher Simple Push token"},
+		{name: "wxpusher multiple recipients", notification: Notification{Type: NotificationTypeWxPusher, Token: "SPT_one,SPT_two"}, wantErr: "invalid WxPusher Simple Push token"},
 		{name: "bark missing host", notification: Notification{Type: NotificationTypeBark, Token: "key"}, wantErr: "missing bark server url"},
 		{name: "bark missing device key", notification: Notification{Type: NotificationTypeBark, Host: "https://api.day.app"}, wantErr: "missing bark device key"},
 		{name: "bark host without scheme", notification: Notification{Type: NotificationTypeBark, Host: "api.day.app", Token: "key"}, wantErr: "bark server url must be an http or https url"},
@@ -253,4 +258,51 @@ func TestNewWebhookEvent_IRC(t *testing.T) {
 			assert.Equal(t, &WebhookIRC{Network: "P2P-Network", Message: tt.message}, result.Data.IRC)
 		})
 	}
+}
+
+func TestNotification_MarshalJSON_RedactsSecrets(t *testing.T) {
+	t.Parallel()
+
+	n := Notification{
+		Type:     NotificationTypeDiscord,
+		Webhook:  "https://discord.com/api/webhooks/1/secret",
+		Token:    "token",
+		APIKey:   "api-key",
+		Password: "password",
+	}
+
+	data, err := json.Marshal(n)
+	require.NoError(t, err)
+
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(data, &got))
+	for _, field := range []string{"webhook", "token", "api_key", "password"} {
+		assert.Equal(t, RedactedStr, got[field], field)
+	}
+
+	data, err = json.Marshal(Notification{Type: NotificationTypeDiscord})
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(data, &got))
+	assert.Equal(t, "", got["webhook"])
+}
+
+func TestNotification_RestoreSecrets(t *testing.T) {
+	t.Parallel()
+
+	saved := Notification{Type: NotificationTypeNtfy, Webhook: "webhook", Token: "token", APIKey: "api-key", Password: "password"}
+	redacted := Notification{Webhook: RedactedStr, Token: RedactedStr, APIKey: RedactedStr, Password: RedactedStr}
+
+	sameType := redacted
+	sameType.Type = NotificationTypeNtfy
+	sameType.RestoreSecrets(&saved)
+	assert.Equal(t, saved, sameType)
+
+	otherType := redacted
+	otherType.Type = NotificationTypeGotify
+	otherType.RestoreSecrets(&saved)
+	assert.Equal(t, Notification{Type: NotificationTypeGotify}, otherType)
+
+	entered := Notification{Type: NotificationTypeGotify, Token: "new-token"}
+	entered.RestoreSecrets(&saved)
+	assert.Equal(t, "new-token", entered.Token)
 }

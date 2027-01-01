@@ -6,6 +6,7 @@ package action
 import (
 	"context"
 	"encoding/base64"
+	"strings"
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/pkg/errors"
@@ -118,7 +119,7 @@ func (s *Service) delugeV1(ctx context.Context, cfg *domain.Downloader, client *
 	// perform connection to Deluge server
 	err := client.Connect(ctx)
 	if err != nil {
-		return nil, errors.Wrap(err, "could not connect to client %s at %s", cfg.Name, cfg.Host)
+		return nil, errors.Wrap(err, "could not connect to client %s", cfg.Name)
 	}
 
 	defer client.Close()
@@ -187,6 +188,10 @@ func (s *Service) delugeV1(ctx context.Context, cfg *domain.Downloader, client *
 
 // delugeSetOrCreateTorrentLabel set torrent label if it exists or create label if it does not
 func delugeSetOrCreateTorrentLabel(ctx context.Context, plugin *deluge.LabelPlugin, clientName string, hash string, label string) error {
+	// Deluge lowercases new labels and only sets a label by its stored lowercase name,
+	// so a label with uppercase letters would be created but never set
+	label = strings.ToLower(label)
+
 	err := plugin.SetTorrentLabel(ctx, hash, label)
 	if err != nil {
 		// if label does not exist the client will throw an RPC error.
@@ -225,7 +230,7 @@ func (s *Service) delugeV2(ctx context.Context, cfg *domain.Downloader, client *
 	// perform connection to Deluge server
 	err := client.Connect(ctx)
 	if err != nil {
-		return nil, errors.Wrap(err, "could not connect to client %s at %s", cfg.Name, cfg.Host)
+		return nil, errors.Wrap(err, "could not connect to client %s", cfg.Name)
 	}
 
 	defer client.Close()
@@ -308,6 +313,9 @@ func (s *Service) prepareDelugeOptions(action *domain.Action) (deluge.Options, e
 	}
 	if action.SkipHashCheck {
 		options.V2.SeedMode = &action.SkipHashCheck
+	}
+	if action.SequentialDownload {
+		options.V2.SequentialDownload = &action.SequentialDownload
 	}
 
 	return options, nil

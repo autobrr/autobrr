@@ -79,7 +79,8 @@
     "save": "Enregistrer",
     "validationError": "Erreur de validation",
     "validationErrors": "Erreurs de validation",
-    "mustSelectClient": "Un client doit être sélectionné"
+    "mustSelectClient": "Un client doit être sélectionné",
+    "numberOutOfRange": "Doit être un nombre entier entre {{min}} et {{max}}"
   },
   "importer": {
     "title": "Importer un filtre (en format JSON ou autodl-irssi)",
@@ -466,7 +467,7 @@
       "httpMethodDefault": "Sélectionner la méthode HTTP",
       "httpMethodTooltip": "Sélectionner la méthode HTTP pour ce webhook. Par défaut POST",
       "headers": "En-têtes de requête HTTP",
-      "headersPlaceholder": "HEADER=custom1,HEADER2=custom2",
+      "headersPlaceholder": "HEADER=custom1;HEADER2=custom2",
       "expectedStatus": "Code de statut HTTP attendu"
     },
     "retry": {
@@ -508,6 +509,8 @@
       "addPausedDescription": "Ajouter le torrent en pause",
       "skipHashCheck": "Ignorer la vérification du hash",
       "skipHashCheckDescription": "Ajouter le torrent et ignorer la vérification du hash",
+      "sequentialDownload": "Télécharger en ordre séquentiel",
+      "sequentialDownloadDescription": "Ajouter le torrent et télécharger les parties dans l'ordre",
       "announceTitle": "Annonce",
       "announceSubtitle": "Définir le nombre de ré-annonces (si nécessaire), supprimer après Y échecs d'annonce, etc.",
       "disableReannounce": "Désactiver la ré-annonce",
@@ -575,11 +578,13 @@
     "deluge": {
       "label": "Label",
       "labelPlaceholder": "ex. label1 (doit exister dans Deluge)",
-      "skipHashCheckTooltip": "Cela ne fonctionnera qu'avec Deluge v2."
+      "skipHashCheckTooltip": "Cela ne fonctionnera qu'avec Deluge v2.",
+      "sequentialDownloadTooltip": "Cela ne fonctionnera qu'avec Deluge v2."
     },
     "transmission": {
       "label": "Labels du torrent",
-      "labelPlaceholder": "ex. label1,label2"
+      "labelPlaceholder": "ex. label1,label2",
+      "sequentialDownloadTooltip": "Cela ne fonctionnera qu'avec Transmission 4.1 et versions ultérieures."
     },
     "rtorrent": {
       "label": "Label",
@@ -597,7 +602,8 @@
       "preset": "Préréglage",
       "presetPlaceholder": "ex. default",
       "presetTooltip": "Un nom de préréglage sensible à la casse tel que configuré dans Porla.",
-      "savePathPlaceholder": "ex. /chemin/complet/vers/données/torrent"
+      "savePathPlaceholder": "ex. /chemin/complet/vers/données/torrent",
+      "sequentialDownloadTooltip": "Cela ne fonctionnera qu'avec Porla 0.42 et versions ultérieures."
     }
   },
   "addForm": {

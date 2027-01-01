@@ -69,6 +69,10 @@
       "label": "Readarr",
       "description": "Отправить в Readarr, пусть он решает"
     },
+    "SPORTARR": {
+      "label": "Sportarr",
+      "description": "Отправить в Sportarr и дать ему решить"
+    },
     "SABNZBD": {
       "label": "SABnzbd",
       "description": "Добавить nzb напрямую в SABnzbd"
@@ -147,6 +151,10 @@
       "label": "Readarr",
       "description": "Отправить в Readarr, пусть он решает"
     },
+    "SPORTARR": {
+      "label": "Sportarr",
+      "description": "Отправить в Sportarr и дать ему решить"
+    },
     "SABNZBD": {
       "label": "SABnzbd",
       "description": "Добавить в SABnzbd"
@@ -173,6 +181,7 @@
     "SHOUTRRR": "Shoutrrr",
     "TELEGRAM": "Telegram",
     "WEBHOOK": "Webhook",
+    "WXPUSHER": "WxPusher",
     "BUILTIN": "Встроенные"
   },
   "event": {

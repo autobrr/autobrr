@@ -17,16 +17,21 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-type mockIndexerRepo struct{}
-
-func (m *mockIndexerRepo) FindByID(_ context.Context, id int) (*domain.Indexer, error) {
-	return &domain.Indexer{ID: int64(id), Identifier: "mock-feed"}, nil
+type mockIndexerRepo struct {
+	useProxy bool
 }
 
-type mockProxyService struct{}
+func (m *mockIndexerRepo) FindByID(_ context.Context, id int) (*domain.Indexer, error) {
+	return &domain.Indexer{ID: int64(id), Identifier: "mock-feed", UseProxy: m.useProxy, ProxyID: 1}, nil
+}
+
+type mockProxyService struct {
+	enabled bool
+	addr    string
+}
 
 func (m *mockProxyService) FindByID(_ context.Context, id int64) (*domain.Proxy, error) {
-	return &domain.Proxy{ID: id}, nil
+	return &domain.Proxy{ID: id, Name: "mock-proxy", Enabled: m.enabled, Type: domain.ProxyTypeHTTP, Addr: m.addr}, nil
 }
 
 func TestDownloadService_ResolveMagnetURI(t *testing.T) {
@@ -90,6 +95,52 @@ func TestDownloadService_ResolveMagnetURI(t *testing.T) {
 
 			rls := domain.NewRelease(domain.IndexerMinimal{ID: 1, Name: "Mock Feed", Identifier: "mock-feed"})
 			rls.MagnetURI = magnet
+
+			err := svc.ResolveMagnetURI(t.Context(), rls)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.want, rls.MagnetURI)
+		})
+	}
+}
+
+func TestDownloadService_ResolveMagnetURI_Proxy(t *testing.T) {
+	const (
+		directMagnet  = "magnet:?xt=urn:btih:direct"
+		proxiedMagnet = "magnet:?xt=urn:btih:proxied"
+	)
+
+	tests := []struct {
+		name         string
+		proxyEnabled bool
+		redirect     bool
+		want         string
+	}{
+		{name: "enabled proxy is used", proxyEnabled: true, want: proxiedMagnet},
+		{name: "redirect to a magnet through the proxy is followed", proxyEnabled: true, redirect: true, want: proxiedMagnet},
+		{name: "disabled proxy is skipped", proxyEnabled: false, want: directMagnet},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				io.WriteString(w, directMagnet)
+			}))
+			defer srv.Close()
+
+			proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tt.redirect {
+					http.Redirect(w, r, proxiedMagnet, http.StatusFound)
+					return
+				}
+
+				io.WriteString(w, proxiedMagnet)
+			}))
+			defer proxySrv.Close()
+
+			svc := NewDownloadService(zerolog.New(io.Discard), &mockIndexerRepo{useProxy: true}, &mockProxyService{enabled: tt.proxyEnabled, addr: proxySrv.URL})
+
+			rls := domain.NewRelease(domain.IndexerMinimal{ID: 1, Name: "Mock Feed", Identifier: "mock-feed"})
+			rls.MagnetURI = srv.URL + "/dl/mock"
 
 			err := svc.ResolveMagnetURI(t.Context(), rls)
 			assert.NoError(t, err)

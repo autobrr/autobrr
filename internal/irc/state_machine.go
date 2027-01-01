@@ -48,7 +48,7 @@ func (s ConnectionState) String() string {
 
 var validTransitions = map[ConnectionState][]ConnectionState{
 	// StateError is reachable from Disconnected because the irc-go client auto-
-	// reconnects from inside Loop() without going back through Handler.Run() (so
+	// reconnects on its own without going back through Handler.Run() (so
 	// OnConnecting is never called and the SM stays Disconnected during the new
 	// registration). A fatal in-band failure on that reconnect - e.g. a 465 G-Line -
 	// calls OnError while still Disconnected; allowing the transition surfaces the
@@ -99,6 +99,11 @@ func (sm *ConnectionStateMachine) transition(to ConnectionState) error {
 	sm.m.Lock()
 	defer sm.m.Unlock()
 
+	return sm.transitionLocked(to)
+}
+
+// transitionLocked is transition for callers that hold sm.m.
+func (sm *ConnectionStateMachine) transitionLocked(to ConnectionState) error {
 	from := sm.currentState
 
 	// Validate transition
@@ -223,7 +228,6 @@ func (sm *ConnectionStateMachine) onStateEntry(state ConnectionState) {
 		sm.m.Lock()
 		sm.authAttempts = 0
 		sm.m.Unlock()
-		sm.handler.setConnectionStatus()
 
 	case StateAuthenticating:
 		sm.handleAuthentication()
@@ -271,7 +275,9 @@ func (sm *ConnectionStateMachine) onStateEntry(state ConnectionState) {
 
 func (sm *ConnectionStateMachine) handleAuthentication() {
 	sm.handler.m.RLock()
-	needsAuth := sm.handler.network.Auth.NickServEnabled() && !sm.handler.saslauthed
+	// a server can log us in before the end of MOTD (certfp, server password);
+	// NickServIdentify sends nothing then, so no reply would ever move us on
+	needsAuth := sm.handler.network.Auth.NickServEnabled() && !sm.handler.saslauthed && !sm.handler.authenticated
 	sm.handler.m.RUnlock()
 
 	if needsAuth {
@@ -331,12 +337,14 @@ func (sm *ConnectionStateMachine) OnConnected() {
 }
 
 func (sm *ConnectionStateMachine) OnAuthenticated() {
-	sm.m.RLock()
-	currentState := sm.currentState
-	sm.m.RUnlock()
+	// checked and moved under one lock: a login reply on the read loop can race
+	// the Authenticating entry action, and whichever comes second must see the
+	// state it lost to instead of attempting the same transition
+	sm.m.Lock()
+	defer sm.m.Unlock()
 
-	if currentState == StateAuthenticating || currentState == StateConnected {
-		sm.transition(StateAuthenticated)
+	if sm.currentState == StateAuthenticating || sm.currentState == StateConnected {
+		sm.transitionLocked(StateAuthenticated)
 	}
 }
 

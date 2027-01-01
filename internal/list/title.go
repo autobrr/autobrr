@@ -4,7 +4,6 @@
 package list
 
 import (
-	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -106,36 +105,19 @@ func (ts *Titles) Len() int {
 	return len(ts.tm)
 }
 
-func (ts *Titles) Add(title string, matchRelease bool) {
+func (ts *Titles) Add(title string, wrapNow bool) {
+	if wrapNow || ts.matchReleases {
+		title = strings.Trim(strings.ReplaceAll(title, ",", "?"), "?* ")
+	}
 	if title == "" || title == "*" {
 		return
 	}
 
-	if matchRelease {
-		title = strings.Trim(title, "?* ")
-		title = fmt.Sprintf("*%v*", title)
+	if wrapNow {
+		title = "*" + title + "*"
 	}
 
-	_, ok := ts.tm[title]
-	if !ok {
-		ts.tm[title] = struct{}{}
-	}
-}
-
-func (ts *Titles) add(title string) {
-	if title == "" || title == "*" {
-		return
-	}
-
-	if ts.matchReleases {
-		title = strings.Trim(title, "?* ")
-		//title = fmt.Sprintf("*%v*", title)
-	}
-
-	_, ok := ts.tm[title]
-	if !ok {
-		ts.tm[title] = struct{}{}
-	}
+	ts.tm[title] = struct{}{}
 }
 
 // AddTitle yearRegexp = regexp.MustCompile(`\(\d{4}\)$`)
@@ -152,7 +134,7 @@ func (ts *Titles) AddTitle(title string) bool {
 	//t := NewTitleSet()
 
 	if replaceRegexp.ReplaceAllString(title, "") == "" {
-		ts.add(title)
+		ts.Add(title, false)
 	} else {
 		titles := slices.Concat(
 			// don't remove apostrophes and info in parentheses
@@ -166,7 +148,7 @@ func (ts *Titles) AddTitle(title string) bool {
 		)
 
 		for _, titleVar := range titles {
-			ts.add(titleVar)
+			ts.Add(titleVar, false)
 		}
 	}
 

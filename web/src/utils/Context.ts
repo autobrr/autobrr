@@ -8,7 +8,7 @@ import { newRidgeState } from "react-ridge-state";
 import { getInitialLanguage } from "@app/i18n";
 
 export type Theme = "light" | "dark" | "system";
-export type Language = "en" | "fr" | "de" | "cs" | "no" | "ru" | "es" | "zh-CN";
+export type Language = "en" | "fr" | "de" | "cs" | "no" | "ru" | "es" | "sv" | "zh-CN";
 
 interface SettingsType {
   debug: boolean;
@@ -50,7 +50,10 @@ export interface DashboardConfigType {
 export interface AuthInfo {
   username: string;
   isLoggedIn: boolean;
-  authMethod?: 'password' | 'oidc';
+  authMethod?: 'password' | 'oidc' | 'forward' | 'disabled';
+  authMode?: AuthMode;
+  capabilities?: AuthCapabilities;
+  logoutUrl?: string;
   profilePicture?: string;
   issuerUrl?: string;
 }
@@ -60,6 +63,9 @@ const AuthContextDefaults: AuthInfo = {
   username: "",
   isLoggedIn: false,
   authMethod: undefined,
+  authMode: undefined,
+  capabilities: undefined,
+  logoutUrl: undefined,
   profilePicture: undefined,
   issuerUrl: undefined
 };

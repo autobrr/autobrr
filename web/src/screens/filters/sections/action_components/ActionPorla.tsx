@@ -4,7 +4,7 @@
  */
 
 import { CollapsibleSection, FilterHalfRow, FilterLayout, FilterSection } from "../_components";
-import { DownloaderSelect, NumberField, TextAreaAutoResize, TextField } from "@components/inputs";
+import { DownloaderSelect, NumberField, SwitchGroup, TextAreaAutoResize, TextField } from "@components/inputs";
 import { useTranslation } from "react-i18next";
 
 export const Porla = ({ idx, action, clients }: ClientActionProps) => {
@@ -40,8 +40,18 @@ export const Porla = ({ idx, action, clients }: ClientActionProps) => {
         name={`actions[${idx}].save_path`}
         label={t("actionComponents.common.savePath")}
         placeholder={t("actionComponents.porla.savePathPlaceholder")}
-        className="pb-6"
       />
+
+      <FilterLayout className="pb-6">
+        <FilterHalfRow>
+          <SwitchGroup
+            name={`actions[${idx}].sequential_download`}
+            label={t("actionComponents.common.sequentialDownload")}
+            description={t("actionComponents.common.sequentialDownloadDescription")}
+            tooltip={<div>{t("actionComponents.porla.sequentialDownloadTooltip")}</div>}
+          />
+        </FilterHalfRow>
+      </FilterLayout>
 
       <CollapsibleSection
         noBottomBorder

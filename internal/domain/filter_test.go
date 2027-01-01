@@ -4,6 +4,7 @@
 package domain
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -304,6 +305,112 @@ func TestFilter_CheckFilter(t *testing.T) {
 				rejectionReasons: &RejectionReasons{data: []Rejection{}},
 			},
 			want: true,
+		},
+		{
+			name: "movie_except_category_2",
+			fields: &Release{
+				TorrentName: "That Movie 2020 2160p BluRay DD5.1 x264-GROUP1",
+				Categories:  []string{"Movies/HD", "2040"},
+				Freeleech:   true,
+				Size:        uint64(30000000001), // 30GB
+			},
+			args: args{
+				filter: Filter{
+					Enabled:            true,
+					ExceptCategories:   "*movies*",
+					Freeleech:          true,
+					MinSize:            "10 GB",
+					MaxSize:            "40GB",
+					Resolutions:        []string{"1080p", "2160p"},
+					Sources:            []string{"BluRay"},
+					Codecs:             []string{"x264"},
+					Years:              "2015,2018-2022",
+					MatchReleaseGroups: "GROUP1,BADGROUP",
+					Shows:              "*Movie*, good story, bad movie",
+				},
+				rejectionReasons: &RejectionReasons{data: []Rejection{{key: "except category", got: "Movies/HD,2040", want: "*movies*"}}},
+			},
+			want: false,
+		},
+		{
+			name: "movie_except_category_3",
+			fields: &Release{
+				TorrentName: "That Movie 2020 2160p BluRay DD5.1 x264-GROUP1",
+				Category:    "Movies",
+				Categories:  []string{"Movies/HD", "2040"},
+				Freeleech:   true,
+				Size:        uint64(30000000001), // 30GB
+			},
+			args: args{
+				filter: Filter{
+					Enabled:            true,
+					ExceptCategories:   "2040",
+					Freeleech:          true,
+					MinSize:            "10 GB",
+					MaxSize:            "40GB",
+					Resolutions:        []string{"1080p", "2160p"},
+					Sources:            []string{"BluRay"},
+					Codecs:             []string{"x264"},
+					Years:              "2015,2018-2022",
+					MatchReleaseGroups: "GROUP1,BADGROUP",
+					Shows:              "*Movie*, good story, bad movie",
+				},
+				rejectionReasons: &RejectionReasons{data: []Rejection{{key: "except category", got: "Movies/HD,2040,Movies", want: "2040"}}},
+			},
+			want: false,
+		},
+		{
+			name: "movie_except_category_4",
+			fields: &Release{
+				TorrentName: "That Movie 2020 2160p BluRay DD5.1 x264-GROUP1",
+				Categories:  []string{"Movies/HD", "2040"},
+				Freeleech:   true,
+				Size:        uint64(30000000001), // 30GB
+			},
+			args: args{
+				filter: Filter{
+					Enabled:            true,
+					ExceptCategories:   "*tv*",
+					Freeleech:          true,
+					MinSize:            "10 GB",
+					MaxSize:            "40GB",
+					Resolutions:        []string{"1080p", "2160p"},
+					Sources:            []string{"BluRay"},
+					Codecs:             []string{"x264"},
+					Years:              "2015,2018-2022",
+					MatchReleaseGroups: "GROUP1,BADGROUP",
+					Shows:              "*Movie*, good story, bad movie",
+				},
+				rejectionReasons: &RejectionReasons{data: []Rejection{}},
+			},
+			want: true,
+		},
+		{
+			name: "movie_except_category_5",
+			fields: &Release{
+				TorrentName: "That Movie 2020 2160p BluRay DD5.1 x264-GROUP1",
+				Category:    "Movies",
+				Categories:  []string{"2040"},
+				Freeleech:   true,
+				Size:        uint64(30000000001), // 30GB
+			},
+			args: args{
+				filter: Filter{
+					Enabled:            true,
+					ExceptCategories:   "Movies",
+					Freeleech:          true,
+					MinSize:            "10 GB",
+					MaxSize:            "40GB",
+					Resolutions:        []string{"1080p", "2160p"},
+					Sources:            []string{"BluRay"},
+					Codecs:             []string{"x264"},
+					Years:              "2015,2018-2022",
+					MatchReleaseGroups: "GROUP1,BADGROUP",
+					Shows:              "*Movie*, good story, bad movie",
+				},
+				rejectionReasons: &RejectionReasons{data: []Rejection{{key: "except category", got: "2040,Movies", want: "Movies"}}},
+			},
+			want: false,
 		},
 		{
 			name: "movie_bad_category",
@@ -750,6 +857,28 @@ func TestFilter_CheckFilter(t *testing.T) {
 				rejectionReasons: &RejectionReasons{data: []Rejection{{key: "except tags: ALL", got: []string{"tv", "foreign"}, want: "foreign,tv"}}},
 			},
 			want: false,
+		},
+		{
+			name: "match_except_tags_all_3",
+			fields: &Release{
+				TorrentName: "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+				Category:    "TV",
+				Uploader:    "Uploader1",
+				Tags:        []string{"foreign"},
+			},
+			args: args{
+				filter: Filter{
+					Enabled:              true,
+					MatchCategories:      "*tv*",
+					MatchUploaders:       "Uploader1,Uploader2",
+					ExceptUploaders:      "Anonymous",
+					Shows:                "Good show",
+					ExceptTags:           "foreign,tv",
+					ExceptTagsMatchLogic: "ALL",
+				},
+				rejectionReasons: &RejectionReasons{data: []Rejection{}},
+			},
+			want: true,
 		},
 		{
 			name: "match_group_1",
@@ -2246,6 +2375,32 @@ func TestFilter_CheckFilter1(t *testing.T) {
 	}
 }
 
+func TestFilter_Sanitize_Tags(t *testing.T) {
+	tests := []struct {
+		name  string
+		tags  string
+		want  string
+		match bool
+	}{
+		{name: "comma separated", tags: "action,comedy", want: "action,comedy", match: true},
+		{name: "comma and space separated", tags: "action, comedy", want: "action,comedy", match: true},
+		{name: "one per line", tags: "action\ncomedy", want: "action,comedy", match: true},
+		{name: "one per line with trailing comma", tags: "action,\r\ncomedy\r\n", want: "action,comedy", match: true},
+		{name: "wildcards", tags: "dra*\ncom?dy", want: "dra*,com?dy", match: true},
+		{name: "tag containing a space", tags: "science fiction\ndrama", want: "science fiction,drama", match: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := &Filter{Tags: tt.tags}
+			assert.NoError(t, f.Sanitize())
+			assert.Equal(t, tt.want, f.Tags)
+
+			_, match := f.CheckFilter(&Release{Tags: []string{"comedy"}})
+			assert.Equal(t, tt.match, match)
+		})
+	}
+}
+
 func TestFilter_DownloadPeriod(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -2294,6 +2449,78 @@ func TestFilter_ValidateMaxDownloads(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestFilter_ValidateNumbers(t *testing.T) {
+	t.Parallel()
+
+	// wraps to a negative value where int is 32-bit, which is also out of range
+	tooLarge := math.MaxInt32
+	tooLarge++
+
+	tests := []struct {
+		name    string
+		filter  Filter
+		wantErr string
+	}{
+		{name: "max_int32", filter: Filter{MaxDownloads: math.MaxInt32}},
+		{name: "delay", filter: Filter{Delay: tooLarge}, wantErr: "delay"},
+		{name: "max_downloads", filter: Filter{MaxDownloads: tooLarge}, wantErr: "max_downloads"},
+		{name: "max_downloads_negative", filter: Filter{MaxDownloads: -1}, wantErr: "max_downloads"},
+		{name: "max_downloads_period", filter: Filter{MaxDownloadsPeriod: tooLarge}, wantErr: "max_downloads_period"},
+		{name: "rolling_period_limit", filter: Filter{MaxDownloadsPeriod: 120, MaxDownloadsUnit: FilterMaxDownloadsMonth, MaxDownloadsWindowType: FilterMaxDownloadsWindowRolling}},
+		{name: "rolling_period_above_limit", filter: Filter{MaxDownloadsPeriod: 121, MaxDownloadsUnit: FilterMaxDownloadsMonth, MaxDownloadsWindowType: FilterMaxDownloadsWindowRolling}, wantErr: "max_downloads_period"},
+		{name: "fixed_period_is_unused", filter: Filter{MaxDownloadsPeriod: 121, MaxDownloadsUnit: FilterMaxDownloadsMonth, MaxDownloadsWindowType: FilterMaxDownloadsWindowFixed}},
+		{name: "negative_priority", filter: Filter{Priority: -1}},
+		{name: "negative_exit_status", filter: Filter{External: []FilterExternal{{ExecExpectStatus: -1}}}},
+		{name: "negative_webhook_status", filter: Filter{External: []FilterExternal{{WebhookExpectStatus: -1}}}, wantErr: "external[0].webhook_expect_status"},
+		{name: "negative_reannounce", filter: Filter{Actions: []*Action{{ReAnnounceInterval: -1}}}, wantErr: "actions[0].reannounce_interval"},
+		{name: "log_score", filter: Filter{LogScore: tooLarge}, wantErr: "log_score"},
+		{name: "min_seeders", filter: Filter{MinSeeders: tooLarge}, wantErr: "min_seeders"},
+		{name: "max_leechers", filter: Filter{MaxLeechers: tooLarge}, wantErr: "max_leechers"},
+		{name: "external", filter: Filter{External: []FilterExternal{{}, {WebhookRetryAttempts: tooLarge}}}, wantErr: "external[1].webhook_retry_attempts"},
+		{name: "action", filter: Filter{Actions: []*Action{{LimitUploadSpeed: math.MaxInt32 + 1}}}, wantErr: "actions[0].limit_upload_speed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.filter.Name = "test"
+
+			err := tt.filter.Validate()
+			if tt.wantErr == "" {
+				assert.NoError(t, err)
+				return
+			}
+
+			assert.ErrorIs(t, err, ErrFilterValueOutOfRange)
+			assert.ErrorContains(t, err, tt.wantErr+" must be between")
+		})
+	}
+}
+
+func TestFilterUpdate_Validate(t *testing.T) {
+	t.Parallel()
+
+	tooLarge := math.MaxInt32
+	tooLarge++
+
+	assert.NoError(t, (&FilterUpdate{}).Validate())
+	assert.NoError(t, (&FilterUpdate{MaxDownloads: new(10)}).Validate())
+	assert.ErrorIs(t, (&FilterUpdate{MaxDownloads: new(tooLarge)}).Validate(), ErrFilterValueOutOfRange)
+	assert.ErrorIs(t, (&FilterUpdate{Delay: new(-1)}).Validate(), ErrFilterValueOutOfRange)
+	assert.ErrorIs(t, (&FilterUpdate{MaxSeeders: new(tooLarge)}).Validate(), ErrFilterValueOutOfRange)
+	assert.ErrorIs(t, (&FilterUpdate{External: []FilterExternal{{WebhookExpectStatus: tooLarge}}}).Validate(), ErrFilterValueOutOfRange)
+}
+
+func TestFilterUpdate_ValidateDownloadPeriod(t *testing.T) {
+	t.Parallel()
+
+	rolling := &Filter{MaxDownloadsPeriod: 3650, MaxDownloadsUnit: FilterMaxDownloadsDay, MaxDownloadsWindowType: FilterMaxDownloadsWindowRolling}
+	stored := &Filter{MaxDownloadsPeriod: 100000, MaxDownloadsUnit: FilterMaxDownloadsMonth, MaxDownloadsWindowType: FilterMaxDownloadsWindowRolling}
+
+	assert.NoError(t, (&FilterUpdate{MaxDownloadsPeriod: new(30)}).ValidateDownloadPeriod(rolling))
+	assert.ErrorIs(t, (&FilterUpdate{MaxDownloadsPeriod: new(3651)}).ValidateDownloadPeriod(rolling), ErrFilterValueOutOfRange)
+	assert.ErrorIs(t, (&FilterUpdate{MaxDownloadsUnit: new(FilterMaxDownloadsMonth)}).ValidateDownloadPeriod(rolling), ErrFilterValueOutOfRange)
+	assert.NoError(t, (&FilterUpdate{Name: new("renamed")}).ValidateDownloadPeriod(stored))
 }
 
 func Test_containsMatch(t *testing.T) {
@@ -2489,11 +2716,34 @@ func Test_containsIntStrings(t *testing.T) {
 		{name: "test_7", args: args{value: 0, filterList: "3-5"}, want: false},
 		{name: "test_8", args: args{value: 0, filterList: "0"}, want: true},
 		{name: "test_9", args: args{value: 100, filterList: "1-1000"}, want: true},
+		{name: "range_with_spaces", args: args{value: 2020, filterList: "2019 - 2021"}, want: true},
+		{name: "range_with_space_before_dash", args: args{value: 2020, filterList: "2018,2019 -2021"}, want: true},
+		{name: "entry_after_range_with_spaces", args: args{value: 2020, filterList: "2010 - 2012,2020"}, want: true},
+		{name: "outside_range_with_spaces", args: args{value: 2022, filterList: "2019 - 2021"}, want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equalf(t, tt.want, containsIntStrings(tt.args.value, tt.args.filterList), "containsIntStrings(%v, %v)", tt.args.value, tt.args.filterList)
 		})
+	}
+}
+
+func Test_checkFreeleechPercent(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		value  int
+		filter string
+		want   bool
+	}{
+		{value: 50, filter: "50,75-100", want: true},
+		{value: 50, filter: "75-100,50", want: true},
+		{value: 80, filter: "25-50,75-100", want: true},
+		{value: 60, filter: "25-50,75-100", want: false},
+		{value: 80, filter: "25-50-75,80", want: false},
+		{value: 50, filter: "25 - 75%", want: true},
+	}
+	for _, tt := range tests {
+		assert.Equalf(t, tt.want, checkFreeleechPercent(tt.value, tt.filter), "checkFreeleechPercent(%v, %v)", tt.value, tt.filter)
 	}
 }
 

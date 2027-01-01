@@ -43,20 +43,25 @@ func (repo *ReleaseRepo) Store(ctx context.Context, r *domain.Release) error {
 		languageStr = strings.Join(r.Language, ",")
 	)
 
+	extra, err := marshalReleaseExtra(r)
+	if err != nil {
+		return err
+	}
+
 	queryBuilder := repo.db.squirrel.
 		Insert("release").
-		Columns("filter_status", "rejections", "indexer", "filter", "protocol", "implementation", "timestamp", "announce_type", "group_id", "torrent_id", "info_url", "download_url", "torrent_name", "normalized_hash", "size", "title", "sub_title", "category", "season", "episode", "year", "month", "day", "resolution", "source", "codec", "container", "hdr", "audio", "audio_channels", "release_group", "proper", "repack", "region", "language", "cut", "edition", "hybrid", "media_processing", "website", "type", "origin", "tags", "uploader", "pre_time", "other", "filter_id").
-		Values(r.FilterStatus, pq.Array(r.Rejections), r.Indexer.Identifier, r.FilterName, r.Protocol, r.Implementation, r.Timestamp.Format(time.RFC3339), r.AnnounceType, r.GroupID, r.TorrentID, r.InfoURL, r.DownloadURL, r.TorrentName, r.NormalizedHash, r.Size, r.Title, r.SubTitle, r.Category, r.Season, r.Episode, r.Year, r.Month, r.Day, r.Resolution, r.Source, codecStr, r.Container, hdrStr, audioStr, r.AudioChannels, r.Group, r.Proper, r.Repack, r.Region, languageStr, cutStr, editionStr, r.Hybrid, r.MediaProcessing, r.Website, r.Type.String(), r.Origin, pq.Array(r.Tags), r.Uploader, r.PreTime, pq.Array(r.Other), r.FilterID).
-		Suffix("RETURNING id").RunWith(repo.db.Handler)
+		Columns("filter_status", "rejections", "indexer", "filter", "protocol", "implementation", "timestamp", "announce_type", "group_id", "torrent_id", "info_url", "download_url", "torrent_name", "normalized_hash", "size", "title", "sub_title", "category", "season", "episode", "year", "month", "day", "resolution", "source", "codec", "container", "hdr", "audio", "audio_channels", "release_group", "proper", "repack", "region", "language", "cut", "edition", "hybrid", "media_processing", "website", "type", "origin", "tags", "uploader", "pre_time", "other", "filter_id", "extra").
+		Values(r.FilterStatus, pq.Array(r.Rejections), r.Indexer.Identifier, r.FilterName, r.Protocol, r.Implementation, r.Timestamp.Format(time.RFC3339), r.AnnounceType, r.GroupID, r.TorrentID, r.InfoURL, r.DownloadURL, r.TorrentName, r.NormalizedHash, r.Size, r.Title, r.SubTitle, r.Category, r.Season, r.Episode, r.Year, r.Month, r.Day, r.Resolution, r.Source, codecStr, r.Container, hdrStr, audioStr, r.AudioChannels, r.Group, r.Proper, r.Repack, r.Region, languageStr, cutStr, editionStr, r.Hybrid, r.MediaProcessing, r.Website, r.Type.String(), r.Origin, pq.Array(r.Tags), r.Uploader, r.PreTime, pq.Array(r.Other), r.FilterID, extra).
+		Suffix("RETURNING id")
 
-	q, args, err := queryBuilder.ToSql()
+	query, args, err := queryBuilder.ToSql()
 	if err != nil {
 		return errors.Wrap(err, "error building query")
 	}
 
-	repo.log.Debug().Str("query", q).Interface("args", args).Msg("store release")
+	repo.log.Debug().Str("query", query).Interface("args", args).Msg("store release")
 
-	if err := queryBuilder.QueryRowContext(ctx).Scan(&r.ID); err != nil {
+	if err := repo.db.QueryRowPrepared(ctx, query, args, &r.ID); err != nil {
 		return errors.Wrap(err, "error executing query")
 	}
 
@@ -66,9 +71,16 @@ func (repo *ReleaseRepo) Store(ctx context.Context, r *domain.Release) error {
 }
 
 func (repo *ReleaseRepo) Update(ctx context.Context, r *domain.Release) error {
+	extra, err := marshalReleaseExtra(r)
+	if err != nil {
+		return err
+	}
+
 	queryBuilder := repo.db.squirrel.
 		Update("release").
 		Set("size", r.Size).
+		Set("uploader", r.Uploader).
+		Set("extra", extra).
 		Where(sq.Eq{"id": r.ID})
 
 	query, args, err := queryBuilder.ToSql()
@@ -76,7 +88,7 @@ func (repo *ReleaseRepo) Update(ctx context.Context, r *domain.Release) error {
 		return errors.Wrap(err, "error building query")
 	}
 
-	if _, err = repo.db.Handler.ExecContext(ctx, query, args...); err != nil {
+	if _, err = repo.db.ExecPrepared(ctx, query, args...); err != nil {
 		return errors.Wrap(err, "error executing query")
 	}
 
@@ -100,7 +112,7 @@ func (repo *ReleaseRepo) StoreReleaseActionStatus(ctx context.Context, status *d
 			return errors.Wrap(err, "error building query")
 		}
 
-		if _, err = repo.db.Handler.ExecContext(ctx, query, args...); err != nil {
+		if _, err = repo.db.ExecPrepared(ctx, query, args...); err != nil {
 			return errors.Wrap(err, "error executing query")
 		}
 
@@ -109,9 +121,14 @@ func (repo *ReleaseRepo) StoreReleaseActionStatus(ctx context.Context, status *d
 			Insert("release_action_status").
 			Columns("status", "action", "action_id", "type", "client", "filter", "filter_id", "rejections", "timestamp", "release_id").
 			Values(status.Status, status.Action, status.ActionID, status.Type, status.Client, status.Filter, status.FilterID, pq.Array(status.Rejections), status.Timestamp.Format(time.RFC3339), status.ReleaseID).
-			Suffix("RETURNING id").RunWith(repo.db.Handler)
+			Suffix("RETURNING id")
 
-		if err := queryBuilder.QueryRowContext(ctx).Scan(&status.ID); err != nil {
+		query, args, err := queryBuilder.ToSql()
+		if err != nil {
+			return errors.Wrap(err, "error building query")
+		}
+
+		if err := repo.db.QueryRowPrepared(ctx, query, args, &status.ID); err != nil {
 			return errors.Wrap(err, "error executing query")
 		}
 	}
@@ -691,6 +708,7 @@ func (repo *ReleaseRepo) Get(ctx context.Context, req *domain.GetReleaseRequest)
 			"r.pre_time",
 			"r.other",
 			"r.timestamp",
+			"r.extra",
 		).
 		From("release r").
 		OrderBy("r.id DESC").
@@ -714,6 +732,7 @@ func (repo *ReleaseRepo) Get(ctx context.Context, req *domain.GetReleaseRequest)
 	var filterId sql.NullInt64
 	var season, episode, year, month, day sql.NullInt64
 	var proper, repack, hybrid sql.NullBool
+	var extra sql.Null[string]
 
 	if err := row.Scan(
 		&rls.ID,
@@ -764,6 +783,7 @@ func (repo *ReleaseRepo) Get(ctx context.Context, req *domain.GetReleaseRequest)
 		&preTime,
 		pq.Array(&rls.Other),
 		&rls.Timestamp,
+		&extra,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.ErrRecordNotFound
@@ -824,6 +844,10 @@ func (repo *ReleaseRepo) Get(ctx context.Context, req *domain.GetReleaseRequest)
 	rls.Origin = origin.String
 	rls.Uploader = uploader.String
 	rls.PreTime = preTime.String
+
+	if err := unmarshalReleaseExtra(extra, &rls); err != nil {
+		return nil, err
+	}
 
 	return &rls, nil
 }
@@ -1390,16 +1414,24 @@ func (repo *ReleaseRepo) Delete(ctx context.Context, req *domain.DeleteReleaseRe
 	qb := repo.db.squirrel.Delete("release")
 
 	if req.OlderThan > 0 {
+		// a release announced before the cutoff can still have been acted on after it, such as
+		// one a bouncer replayed after a restart; its recent action rows count towards max downloads
+		recentActions := sq.Select("release_id").From("release_action_status")
+
 		if repo.db.Driver == "sqlite" {
 			qb = qb.Where(fmt.Sprintf("datetime(timestamp) < datetime('now','-%d hours')", req.OlderThan))
+			recentActions = recentActions.Where(fmt.Sprintf("datetime(timestamp) >= datetime('now','-%d hours')", req.OlderThan))
 		} else {
-			// postgres compatible
 			thresholdTime := time.Now().Add(time.Duration(-req.OlderThan) * time.Hour)
-			qb = qb.Where(sq.Lt{
-				//"timestamp": fmt.Sprintf("(now() - interval '%d hours')", req.OlderThan),
-				"timestamp": thresholdTime,
-			})
+			qb = qb.Where(sq.Lt{"timestamp": thresholdTime})
+			recentActions = recentActions.Where(sq.GtOrEq{"timestamp": thresholdTime})
 		}
+
+		recentText, recentArgs, err := recentActions.ToSql()
+		if err != nil {
+			return errors.Wrap(err, "error building recent actions subquery")
+		}
+		qb = qb.Where("id NOT IN ("+recentText+")", recentArgs...)
 	}
 
 	if len(req.Indexers) > 0 {
@@ -1471,17 +1503,16 @@ func (repo *ReleaseRepo) DeleteReleaseProfileDuplicate(ctx context.Context, id i
 		return errors.Wrap(err, "error building SQL query")
 	}
 
-	_, err = repo.db.Handler.ExecContext(ctx, query, args...)
+	result, err := repo.db.Handler.ExecContext(ctx, query, args...)
 	if err != nil {
 		return errors.Wrap(err, "error executing delete query")
 	}
 
-	//deletedRows, err := result.RowsAffected()
-	//if err != nil {
-	//	return errors.Wrap(err, "error fetching rows affected")
-	//}
-	//
-	//repo.log.Debug().Msgf("deleted %d rows from release table", deletedRows)
+	if rowsAffected, err := result.RowsAffected(); err != nil {
+		return errors.Wrap(err, "error getting rows affected")
+	} else if rowsAffected == 0 {
+		return domain.ErrRecordNotFound
+	}
 
 	repo.log.Debug().Int64("id", id).Msg("deleted duplicate release profile")
 

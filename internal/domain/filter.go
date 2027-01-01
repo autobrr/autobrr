@@ -5,6 +5,7 @@ package domain
 
 import (
 	"fmt"
+	"math"
 	"os/exec"
 	"slices"
 	"strconv"
@@ -50,14 +51,34 @@ const (
 	FilterMaxDownloadsEver   FilterMaxDownloadsUnit = "EVER"
 )
 
-// MaxDownloadsPeriodNormalized is the rolling window multiplier clamped to a
-// minimum of 1; FIXED windows always span a single unit.
+// MaxPeriod returns the longest rolling window in the unit, 10 years. SQLite
+// yields NULL for dates it can't represent, and a NULL window start counts no
+// downloads, so an unbounded period would turn the limit off.
+func (u FilterMaxDownloadsUnit) MaxPeriod() int {
+	switch u {
+	case FilterMaxDownloadsMinute:
+		return 10 * 365 * 24 * 60
+	case FilterMaxDownloadsHour:
+		return 10 * 365 * 24
+	case FilterMaxDownloadsDay:
+		return 10 * 365
+	case FilterMaxDownloadsWeek:
+		return 10 * 52
+	case FilterMaxDownloadsMonth:
+		return 10 * 12
+	}
+
+	return math.MaxInt32
+}
+
+// MaxDownloadsPeriodNormalized is the rolling window multiplier clamped between
+// 1 and the unit's MaxPeriod; FIXED windows always span a single unit.
 func (f *Filter) MaxDownloadsPeriodNormalized() int {
 	if f.MaxDownloadsWindowType != FilterMaxDownloadsWindowRolling || f.MaxDownloadsPeriod <= 0 {
 		return 1
 	}
 
-	return f.MaxDownloadsPeriod
+	return min(f.MaxDownloadsPeriod, f.MaxDownloadsUnit.MaxPeriod())
 }
 
 // DownloadPeriod returns the rolling window size and its unit keyword, with
@@ -355,9 +376,132 @@ type FilterUpdate struct {
 	Notifications             []FilterNotification          `json:"notifications,omitempty"`
 }
 
+// Validate checks the numeric fields set on the partial update.
+func (f *FilterUpdate) Validate() error {
+	filter := Filter{Actions: f.Actions, External: f.External}
+
+	for _, field := range []struct{ dst, src *int }{
+		{&filter.Delay, f.Delay},
+		{&filter.MaxDownloads, f.MaxDownloads},
+		{&filter.MaxDownloadsPeriod, f.MaxDownloadsPeriod},
+		{&filter.LogScore, f.LogScore},
+		{&filter.MinSeeders, f.MinSeeders},
+		{&filter.MaxSeeders, f.MaxSeeders},
+		{&filter.MinLeechers, f.MinLeechers},
+		{&filter.MaxLeechers, f.MaxLeechers},
+	} {
+		if field.src != nil {
+			*field.dst = *field.src
+		}
+	}
+
+	return filter.validateNumbers()
+}
+
+// ValidateDownloadPeriod checks the rolling window that results from applying
+// the partial update to the current filter.
+func (f *FilterUpdate) ValidateDownloadPeriod(current *Filter) error {
+	if f.MaxDownloadsPeriod == nil && f.MaxDownloadsUnit == nil && f.MaxDownloadsWindowType == nil {
+		return nil
+	}
+
+	filter := Filter{
+		MaxDownloadsPeriod:     current.MaxDownloadsPeriod,
+		MaxDownloadsUnit:       current.MaxDownloadsUnit,
+		MaxDownloadsWindowType: current.MaxDownloadsWindowType,
+	}
+
+	if f.MaxDownloadsPeriod != nil {
+		filter.MaxDownloadsPeriod = *f.MaxDownloadsPeriod
+	}
+
+	if f.MaxDownloadsUnit != nil {
+		filter.MaxDownloadsUnit = *f.MaxDownloadsUnit
+	}
+
+	if f.MaxDownloadsWindowType != nil {
+		filter.MaxDownloadsWindowType = *f.MaxDownloadsWindowType
+	}
+
+	return filter.validateDownloadPeriod()
+}
+
+type numericField struct {
+	name  string
+	value int64
+	min   int64
+}
+
+// validateNumbers rejects values that do not fit the INTEGER columns. SQLite
+// stores them anyway, while Postgres errors halfway through saving the filter.
+// The fields stay signed in Go so stored negative values can still be read.
+func (f *Filter) validateNumbers() error {
+	fields := []numericField{
+		{name: "delay", value: int64(f.Delay)},
+		{name: "max_downloads", value: int64(f.MaxDownloads)},
+		{name: "max_downloads_period", value: int64(f.MaxDownloadsPeriod)},
+		{name: "log_score", value: int64(f.LogScore)},
+		{name: "min_seeders", value: int64(f.MinSeeders)},
+		{name: "max_seeders", value: int64(f.MaxSeeders)},
+		{name: "min_leechers", value: int64(f.MinLeechers)},
+		{name: "max_leechers", value: int64(f.MaxLeechers)},
+	}
+
+	for i, external := range f.External {
+		prefix := fmt.Sprintf("external[%d].", i)
+		fields = append(fields,
+			numericField{name: prefix + "exec_expect_status", value: int64(external.ExecExpectStatus), min: math.MinInt32},
+			numericField{name: prefix + "webhook_expect_status", value: int64(external.WebhookExpectStatus)},
+			numericField{name: prefix + "webhook_retry_attempts", value: int64(external.WebhookRetryAttempts)},
+			numericField{name: prefix + "webhook_retry_delay_seconds", value: int64(external.WebhookRetryDelaySeconds)},
+		)
+	}
+
+	for i, action := range f.Actions {
+		prefix := fmt.Sprintf("actions[%d].", i)
+		fields = append(fields,
+			numericField{name: prefix + "limit_upload_speed", value: action.LimitUploadSpeed},
+			numericField{name: prefix + "limit_download_speed", value: action.LimitDownloadSpeed},
+			numericField{name: prefix + "limit_seed_time", value: action.LimitSeedTime},
+			numericField{name: prefix + "reannounce_interval", value: action.ReAnnounceInterval},
+			numericField{name: prefix + "reannounce_max_attempts", value: action.ReAnnounceMaxAttempts},
+		)
+	}
+
+	for _, field := range fields {
+		if field.value < field.min || field.value > math.MaxInt32 {
+			return errors.Wrap(ErrFilterValueOutOfRange, "validation: %s must be between %d and %d, got %d", field.name, field.min, math.MaxInt32, field.value)
+		}
+	}
+
+	return nil
+}
+
+// validateDownloadPeriod only applies to ROLLING windows, the period is unused
+// and hidden in the UI for FIXED ones.
+func (f *Filter) validateDownloadPeriod() error {
+	if f.MaxDownloadsWindowType != FilterMaxDownloadsWindowRolling {
+		return nil
+	}
+
+	if limit := f.MaxDownloadsUnit.MaxPeriod(); f.MaxDownloadsPeriod > limit {
+		return errors.Wrap(ErrFilterValueOutOfRange, "validation: max_downloads_period must be between 1 and %d for unit %s, got %d", limit, f.MaxDownloadsUnit, f.MaxDownloadsPeriod)
+	}
+
+	return nil
+}
+
 func (f *Filter) Validate() error {
 	if f.Name == "" {
 		return errors.New("validation: name can't be empty")
+	}
+
+	if err := f.validateNumbers(); err != nil {
+		return err
+	}
+
+	if err := f.validateDownloadPeriod(); err != nil {
+		return err
 	}
 
 	if _, _, err := f.parsedSizeLimits(); err != nil {
@@ -425,6 +569,7 @@ func (f *Filter) Sanitize() error {
 	f.MatchUploaders = sanitize.FilterString(f.MatchUploaders)
 	f.ExceptUploaders = sanitize.FilterString(f.ExceptUploaders)
 
+	f.Tags = sanitize.FilterString(f.Tags)
 	f.TagsAny = sanitize.FilterString(f.TagsAny)
 	f.ExceptTags = sanitize.FilterString(f.ExceptTags)
 
@@ -448,6 +593,11 @@ func (f *Filter) Sanitize() error {
 
 func (f *Filter) CheckFilter(r *Release) (*RejectionReasons, bool) {
 	f.RejectReasons = NewRejectionReasons()
+
+	// The release is reused across filters, so checks requested by a previous filter must not carry over.
+	r.AdditionalSizeCheckRequired = false
+	r.AdditionalUploaderCheckRequired = false
+	r.AdditionalRecordLabelCheckRequired = false
 
 	// Max downloads check. If reached return early so other filters can be checked as quick as possible.
 	if f.IsMaxDownloadsLimitEnabled() && !f.checkMaxDownloads() {
@@ -624,7 +774,7 @@ func (f *Filter) CheckFilter(r *Release) (*RejectionReasons, bool) {
 		if r.Category != "" {
 			categories = append(categories, r.Category)
 		}
-		if contains(r.Category, f.ExceptCategories) && containsAny(categories, f.ExceptCategories) {
+		if containsAny(categories, f.ExceptCategories) {
 			f.RejectReasons.Add("except category", strings.Join(categories, ","), f.ExceptCategories)
 		}
 	}
@@ -651,8 +801,10 @@ func (f *Filter) CheckFilter(r *Release) (*RejectionReasons, bool) {
 	}
 
 	if f.ExceptTags != "" {
-		if f.ExceptTagsMatchLogic == "ALL" && containsAll(r.Tags, f.ExceptTags) {
-			f.RejectReasons.Add("except tags: ALL", r.Tags, f.ExceptTags)
+		if f.ExceptTagsMatchLogic == "ALL" {
+			if containsAll(r.Tags, f.ExceptTags) {
+				f.RejectReasons.Add("except tags: ALL", r.Tags, f.ExceptTags)
+			}
 		} else if containsAny(r.Tags, f.ExceptTags) { // ExceptTagsMatchLogic is set to "" by default, this makes sure that "" and "ANY" are treated the same way.
 			f.RejectReasons.Add("except tags: ANY", r.Tags, f.ExceptTags)
 		}
@@ -793,8 +945,7 @@ func (f *Filter) checkSizeFilter(r *Release) bool {
 // if the haystack is not empty but the uploader is, then a further
 // investigation is needed
 func (f *Filter) checkUploader(r *Release) bool {
-	// only support additional uploader check for RED and OPS
-	if r.Uploader == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops") {
+	if r.Uploader == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops" || r.Indexer.Identifier == "crumbs") {
 		r.AdditionalUploaderCheckRequired = true
 		return true
 	}
@@ -814,7 +965,7 @@ func (f *Filter) checkUploader(r *Release) bool {
 // if the haystack is not empty but the record label is, then a further
 // investigation is needed
 func (f *Filter) checkRecordLabel(r *Release) bool {
-	if r.RecordLabel == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops") {
+	if r.RecordLabel == "" && (r.Indexer.Identifier == "redacted" || r.Indexer.Identifier == "ops" || r.Indexer.Identifier == "crumbs") {
 		r.AdditionalRecordLabelCheckRequired = true
 		return true
 	}
@@ -913,12 +1064,12 @@ func containsIntStrings(value int, filterList string) bool {
 
 			if len(minMax) == 2 {
 				// to int
-				minValue, err := strconv.ParseInt(minMax[0], 10, 32)
+				minValue, err := strconv.ParseInt(strings.TrimSpace(minMax[0]), 10, 32)
 				if err != nil {
 					return false
 				}
 
-				maxValue, err := strconv.ParseInt(minMax[1], 10, 32)
+				maxValue, err := strconv.ParseInt(strings.TrimSpace(minMax[1]), 10, 32)
 				if err != nil {
 					return false
 				}
@@ -1184,12 +1335,12 @@ func checkFreeleechPercent(announcePercent int, filterPercent string) bool {
 
 			if len(minMax) == 2 {
 				// to int
-				minValue, err := strconv.ParseInt(minMax[0], 10, 32)
+				minValue, err := strconv.ParseInt(strings.TrimSpace(minMax[0]), 10, 32)
 				if err != nil {
 					return false
 				}
 
-				maxValue, err := strconv.ParseInt(minMax[1], 10, 32)
+				maxValue, err := strconv.ParseInt(strings.TrimSpace(minMax[1]), 10, 32)
 				if err != nil {
 					return false
 				}
@@ -1203,6 +1354,8 @@ func checkFreeleechPercent(announcePercent int, filterPercent string) bool {
 						return true
 					}
 				}
+
+				continue
 			}
 		}
 

@@ -12,6 +12,8 @@
     "test": "Test",
     "ok": "OK!",
     "error": "ERROR",
+    "testing": "Testing",
+    "testPassed": "Test passed",
     "cancel": "Cancel",
     "create": "Create",
     "save": "Save"
@@ -21,6 +23,7 @@
     "logs": "Logs",
     "indexers": "Indexers",
     "irc": "IRC",
+    "matrix": "Matrix",
     "feeds": "Feeds",
     "lists": "Lists",
     "clients": "Clients",
@@ -181,7 +184,6 @@
     "channelsDesc": "Channels to join.",
     "channelsUpdateDesc": "Channels are added when you setup IRC indexers. Do not edit unless you know what you are doing.",
     "channelPassword": "Channel password",
-    "channelEnabled": "Enable/disable channel",
     "remove": "Remove",
     "noChannels": "No channels!",
     "addChannel": "Add Channel",
@@ -200,6 +202,45 @@
     "accountHelp": "NickServ / SASL account. For grouped nicks try the main.",
     "passwordSaslHelp": "NickServ / SASL password.",
     "chooseType": "Choose a type"
+  },
+  "matrix": {
+    "listTitle": "Matrix",
+    "listDescription": "Matrix homeservers and announce rooms. Click on a network to view room status.",
+    "addNew": "Add new",
+    "addNewNetwork": "Add new network",
+    "noNetworks": "No networks",
+    "noNetworksSubtitle": "Normally set up via Indexers",
+    "enabled": "Enabled",
+    "network": "Network",
+    "homeserver": "Homeserver",
+    "user": "User",
+    "notLoggedIn": "Not logged in",
+    "room": "Room",
+    "joinedSince": "Joined since",
+    "lastAnnounce": "Last announce",
+    "noRooms": "No rooms",
+    "networkDisabled": "Network disabled",
+    "networkUnhealthy": "Network unhealthy",
+    "connectedSince": "Connected since: {{time}}",
+    "toggleSuccess": "{{name}} was {{state}} successfully.",
+    "enabledState": "enabled",
+    "disabledState": "disabled",
+    "edit": "Edit",
+    "login": "Log in",
+    "logout": "Log out",
+    "restart": "Restart",
+    "delete": "Delete",
+    "loggedOut": "Logged out of {{name}}",
+    "networkDeleted": "Network {{name}} was deleted",
+    "networkRestarted": "{{name}} was successfully restarted",
+    "removeNetworkTitle": "Remove network: {{name}}",
+    "removeNetworkText": "Are you sure you want to remove this network? This action cannot be undone.",
+    "view": "View",
+    "hide": "Hide",
+    "noMessages": "No messages since the network connected",
+    "reprocessAnnounce": "Re-process announce",
+    "announceReprocessed": "Announce sent to re-process!",
+    "announceReprocessFailed": "Could not re-process announce"
   },
   "releases": {
     "warningTitle": "Warning:",
@@ -272,6 +313,7 @@
     "removeReleasesScopeOlder": "permanently delete all release history records older than {{duration}} for {{indexers}}{{statuses}}",
     "removeReleasesStatuses": " and with the following release statuses: {{statuses}}",
     "duration": {
+      "anyAge": "Delete regardless of age",
       "allTime": "all time",
       "hour1": "1 hour",
       "hours12": "12 hours",
@@ -287,9 +329,6 @@
   "forms": {
     "downloadClient": {
       "remove": "Remove",
-      "test": "Test",
-      "ok": "OK!",
-      "error": "ERROR",
       "cancel": "Cancel",
       "create": "Create",
       "save": "Save",
@@ -393,6 +432,12 @@
       "maxAgeHelp": "Maximum age of feed content in seconds. Use 0 to disable the age filter and process all items.",
       "cacheTTL": "Cache TTL",
       "cacheTTLHelp": "Days to remember processed feed items. Items still present in the feed after expiry will be processed and downloaded again. Default is 31 days.",
+      "maxPages": "Max pages",
+      "maxPagesHelp": "Maximum number of pages to fetch per refresh when catching up on missed items. Pagination stops at the first item already processed. Default is 1 (first page only), max is 10.",
+      "processOrder": "Process order",
+      "processOrderHelp": "Order new feed items are sent to filters in. Oldest first matches the order they were published. Newest first handles the latest release before older ones caught up in the same refresh.",
+      "processOrderOldestFirst": "Oldest first",
+      "processOrderNewestFirst": "Newest first",
       "cookie": "Cookie",
       "cookieHelp": "Not commonly used",
       "userAgent": "User-Agent",
@@ -494,7 +539,6 @@
       "userHelp": "auth: username",
       "pass": "Pass",
       "passHelp": "auth: password",
-      "test": "Test",
       "cancel": "Cancel",
       "save": "Save",
       "usageTitle": "This proxy is still in use",
@@ -508,6 +552,11 @@
     "createTitle": "Create API key",
     "description": "Add new API key.",
     "created": "API key {{name}} was added",
+    "createdTitle": "API key created",
+    "createdDescription": "Copy this key now. Only its hash is stored, so it will not be shown again.",
+    "done": "Done",
+    "closeConfirmTitle": "Close without the key?",
+    "closeConfirmText": "The API key still exists after closing, but it cannot be shown again. Without a copy, you will need to create a new one.",
     "deleted": "API key {{name}} was deleted",
     "name": "Name",
     "key": "Key",
@@ -517,12 +566,92 @@
     "create": "Create",
     "listTitle": "API keys",
     "listDescription": "Manage your autobrr API keys here.",
+    "authDisabledNotice": "API keys are unavailable while built-in authentication is disabled. Requests that pass your reverse proxy and CIDR allowlist can use the autobrr API directly.",
     "addNew": "Add new",
     "noItems": "No API keys",
     "createCta": "Create API key",
     "removeTitle": "Remove API key: {{name}}",
     "removeText": "Are you sure you want to remove this API key? This action cannot be undone.",
-    "deleteKey": "Delete key"
+    "deleteKey": "Delete key",
+    "updated": "API key {{name}} was updated",
+    "updateTitle": "Edit API key",
+    "updateDescription": "Update the name and permissions of this API key.",
+    "save": "Save",
+    "editKey": "Edit key",
+    "permissions": "Permissions",
+    "permissionsDescription": "Choose the minimal permissions necessary for your needs. Managing API keys, users and config is not available to API keys.",
+    "permissionsRequired": "Add at least one permission",
+    "addPermissions": "Add permissions",
+    "selectPermissions": "Select permissions",
+    "searchPermissions": "Search",
+    "noPermissions": "No permissions added yet.",
+    "noPermissionsFound": "No permissions found",
+    "removePermission": "Remove {{name}} permission",
+    "accessLabel": "Access:",
+    "access": {
+      "read": "Read-only",
+      "invoke": "Trigger only",
+      "write": "Read and write"
+    },
+    "accessShort": {
+      "read": "Read",
+      "invoke": "Trigger",
+      "write": "Write"
+    },
+    "resources": {
+      "filters": {
+        "label": "Filters",
+        "description": "Filters and their actions."
+      },
+      "releases": {
+        "label": "Releases",
+        "description": "Release history, stats, cleanup jobs and action retries."
+      },
+      "indexers": {
+        "label": "Indexers",
+        "description": "Indexers and their settings."
+      },
+      "irc": {
+        "label": "IRC",
+        "description": "IRC networks, channels and announce processing."
+      },
+      "matrix": {
+        "label": "Matrix",
+        "description": "Matrix networks, rooms and logins."
+      },
+      "feeds": {
+        "label": "Feeds",
+        "description": "RSS, Torznab and Newznab feeds."
+      },
+      "downloaders": {
+        "label": "Download clients",
+        "description": "Download clients and connection tests."
+      },
+      "lists": {
+        "label": "Lists",
+        "description": "Lists, list refreshes and the refresh webhooks, e.g. from Sonarr or Radarr."
+      },
+      "notifications": {
+        "label": "Notifications",
+        "description": "Notification agents."
+      },
+      "proxies": {
+        "label": "Proxies",
+        "description": "Proxies and proxy tests."
+      },
+      "config": {
+        "label": "Application config",
+        "description": "Application settings like log level and update checks."
+      },
+      "logs": {
+        "label": "Logs",
+        "description": "Log files and the live log stream."
+      },
+      "updates": {
+        "label": "Updates",
+        "description": "Check for new autobrr versions."
+      }
+    }
   },
     "notification": {
       "settings": "Settings",
@@ -567,7 +696,6 @@
       "perFilterEventsDesc": "This notification is used in these filters.",
       "notUsedInFilters": "Not used in any filters",
       "muted": "Muted",
-      "test": "Test",
       "cancel": "Cancel",
       "save": "Save",
       "notificationsLegend": "Notifications",
@@ -621,6 +749,9 @@
       "barkServerUrlPlaceholder": "https://api.day.app",
       "barkServerUrlInvalid": "Must be an http:// or https:// URL without query parameters",
       "deviceKey": "Device Key",
+      "wxPusherToken": "Simple Push token",
+      "wxPusherTokenHelp": "Generate a personal SPT in WxPusher. Only the event type is sent. Open autobrr for details.",
+      "wxPusherTokenInvalid": "Enter one personal token starting with SPT_.",
       "barkDeviceKeyHelp": "The key after the server URL in your Bark push URL",
       "barkLevel": "Interruption Level",
       "barkLevelHelp": "Passive only adds to the notification list, Time Sensitive shows during Focus, Critical rings even in silent mode (allow critical alerts in the Bark app)",
@@ -714,12 +845,15 @@
       "channelsDesc": "Channels to join.",
       "channelsUpdateDesc": "Channels are added when you setup IRC indexers. Do not edit unless you know what you are doing.",
       "channelPassword": "Channel password",
+      "channelEnabled": "Enable/disable channel",
       "remove": "Remove",
       "noChannels": "No channels!",
       "addChannel": "Add Channel",
       "bouncer": "Bouncer (BNC)",
       "bouncerAddress": "Bouncer address",
       "bouncerAddressHelp": "Address: Eg bouncer.server.net:6697",
+      "bouncerReplay": "Replay missed announces",
+      "bouncerReplayDesc": "Process announces the bouncer replays from while autobrr was offline as new releases. When off, autobrr asks the bouncer to skip the replay. soju supports this, ZNC always replays.",
       "botMode": "IRCv3 Bot Mode",
       "proxy": "Proxy",
       "proxyDesc": "Set a proxy to be used for connecting to the IRC server.",
@@ -732,6 +866,50 @@
       "accountHelp": "NickServ / SASL account. For grouped nicks try the main.",
       "passwordSaslHelp": "NickServ / SASL password.",
       "chooseType": "Choose a type"
+    },
+    "matrix": {
+      "title": "Matrix network",
+      "name": "Name",
+      "enabled": "Enabled",
+      "homeserver": "Homeserver",
+      "homeserverPlaceholder": "Eg. https://matrix.example.org",
+      "homeserverHelp": "Base URL of the Matrix homeserver.",
+      "rooms": "Rooms",
+      "roomsDesc": "Rooms are added when you set up Matrix indexers. Do not edit unless you know what you are doing.",
+      "roomPlaceholder": "#room:server or !id:server",
+      "roomEnabled": "Enable/disable room",
+      "invalidRoom": "Must be an alias like #room:server or a room id like !id:server",
+      "addRoom": "Add room",
+      "noRooms": "No rooms!",
+      "remove": "Remove",
+      "required": "Required",
+      "added": "Matrix network added",
+      "addFailed": "Matrix network could not be added",
+      "updated": "{{name}} was updated successfully",
+      "updateFailed": "Matrix network could not be updated",
+      "deleted": "{{name}} was deleted.",
+      "loginTitle": "Log in: {{name}}",
+      "loginDescription": "Connect autobrr to your Matrix account to receive announces.",
+      "deviceLogin": "Log in with your browser",
+      "deviceLoginDesc": "Start a login, then approve it on your homeserver's login page with the code shown.",
+      "startLogin": "Start login",
+      "enterCode": "Open the link below and enter this code:",
+      "waitingForApproval": "Waiting for approval. This page updates by itself.",
+      "loginSucceeded": "Logged in as {{user}}. The network is connecting.",
+      "loginError": "Login failed: {{error}}",
+      "loginFailed": "Could not start the login",
+      "accessToken": "Access token",
+      "accessTokenDesc": "For homeservers without browser login. Paste an access token, eg. from Element under Settings > Help & About. Pasted tokens are not refreshed.",
+      "saveToken": "Save token",
+      "tokenSaved": "Access token saved for {{name}}",
+      "tokenFailed": "The access token was rejected by the homeserver",
+      "close": "Close",
+      "account": "Account",
+      "accountDesc": "Logging in and out applies right away, without saving.",
+      "authMethod": {
+        "OAUTH": "Browser login",
+        "TOKEN": "Access token"
+      }
     },
     "indexer": {
       "title": "Indexer",
@@ -761,6 +939,10 @@
       "rssDesc": "RSS feed",
       "settingsIrcTitle": "IRC",
       "settingsIrcDesc": "Networks and channels are configured automatically in the background.",
+      "settingsMatrixTitle": "Matrix",
+      "settingsMatrixDesc": "The Matrix network and rooms are set up automatically. After adding the indexer, log in under Settings > Matrix.",
+      "matrixLoginRequired": "Matrix network added. Log in under Settings > Matrix to start receiving announces.",
+      "matrixAddFailed": "The indexer was added, but its Matrix network {{name}} could not be created. Add it under Settings > Matrix.",
       "ircGuideTooltip": "Please read our IRC guide if you are unfamiliar with IRC.",
       "name": "Name",
       "url": "URL",
@@ -785,8 +967,6 @@
       "fetchToSelect": "Fetch categories to select.",
       "testApi": "Test API",
       "testApiSuccess": "API test successful!",
-      "ok": "OK!",
-      "error": "ERROR",
       "externalIdentifier": "External Identifier",
       "externalIdentifierHelp": "External Identifier for ARRs. If using Prowlarr set like: {{name}} (Prowlarr)",
       "externalIdentifierTooltip1": "External Identifier for use with ARRs to get features like seed limits working.",

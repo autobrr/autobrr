@@ -6,6 +6,7 @@
 package database
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -115,6 +116,44 @@ func TestFeedCacheRepo_GetByFeed(t *testing.T) {
 			items, err := repo.GetByFeed(ctx, -1)
 			require.NoError(t, err)
 			assert.Empty(t, items)
+		})
+	}
+}
+
+func TestFeedCacheRepo_GetCountByFeed(t *testing.T) {
+	ctx := t.Context()
+
+	for dbType, testDb := range testDBs {
+		t.Run(string(dbType), func(t *testing.T) {
+			log := setupLoggerForTest()
+			repo := NewFeedCacheRepo(log, testDb.db)
+			feedRepo := NewFeedRepo(log, testDb.db)
+			indexerRepo := NewIndexerRepo(log, testDb.db)
+
+			indexer, err := indexerRepo.Store(ctx, getMockIndexer())
+			require.NoError(t, err)
+
+			feed := getMockFeed()
+			feed.IndexerID = int(indexer.ID)
+			require.NoError(t, feedRepo.Store(ctx, feed))
+
+			t.Cleanup(func() {
+				_ = repo.DeleteByFeed(context.Background(), feed.ID)
+				_ = feedRepo.Delete(context.Background(), feed.ID)
+				_ = indexerRepo.Delete(context.Background(), int(indexer.ID))
+			})
+
+			require.NoError(t, repo.Put(feed.ID, "expired", []byte("expired"), time.Now().Add(-time.Hour)))
+
+			count, err := repo.GetCountByFeed(ctx, feed.ID)
+			require.NoError(t, err)
+			assert.Zero(t, count, "expired items do not count")
+
+			require.NoError(t, repo.Put(feed.ID, "valid", []byte("valid"), time.Now().Add(time.Hour)))
+
+			count, err = repo.GetCountByFeed(ctx, feed.ID)
+			require.NoError(t, err)
+			assert.Equal(t, 1, count)
 		})
 	}
 }

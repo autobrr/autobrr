@@ -47,6 +47,7 @@ func getMockIrcNetwork() domain.IrcNetwork {
 		InviteCommand: "INVITE",
 		UseBouncer:    true,
 		BouncerAddr:   "bouncer.freenode.net",
+		BouncerReplay: true,
 		Channels: []domain.IrcChannel{
 			getMockIrcChannel(),
 		},
@@ -156,6 +157,7 @@ func TestIrcRepo_UpdateNetwork(t *testing.T) {
 			// Update mockData fields
 			mockData.Enabled = true
 			mockData.Name = "UpdatedNetworkName"
+			mockData.BouncerReplay = false
 
 			// Execute
 			err = repo.UpdateNetwork(ctx, &mockData)
@@ -166,6 +168,7 @@ func TestIrcRepo_UpdateNetwork(t *testing.T) {
 			require.NoError(t, fetchErr)
 			assert.Equal(t, mockData.Enabled, updatedNetwork.Enabled)
 			assert.Equal(t, mockData.Name, updatedNetwork.Name)
+			assert.False(t, updatedNetwork.BouncerReplay)
 
 			// Cleanup
 			_ = repo.DeleteNetwork(ctx, mockData.ID)

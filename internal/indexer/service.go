@@ -8,10 +8,12 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/internal/events"
@@ -54,25 +56,29 @@ type Service struct {
 	releaseRepo releaseRepo
 	ApiService  apiService
 
+	m sync.RWMutex
 	// contains all raw indexer definitions
 	definitions map[string]domain.IndexerDefinition
 	// definition with indexer data
 	mappedDefinitions map[string]*domain.IndexerDefinition
 	// map server:channel:announce to indexer.Identifier
 	lookupIRCServerDefinition map[string]map[string]*domain.IndexerDefinition
+	// map homeserver to indexer.Identifier to definition
+	lookupMatrixHomeserverDefinition map[string]map[string]*domain.IndexerDefinition
 }
 
 func NewService(log zerolog.Logger, bus eventBus, config *domain.Config, repo indexerRepo, releaseRepo releaseRepo, apiService apiService) *Service {
 	s := &Service{
-		log:                       log.With().Str("module", "indexer").Logger(),
-		eventBus:                  bus,
-		config:                    config,
-		repo:                      repo,
-		releaseRepo:               releaseRepo,
-		ApiService:                apiService,
-		lookupIRCServerDefinition: make(map[string]map[string]*domain.IndexerDefinition),
-		definitions:               make(map[string]domain.IndexerDefinition),
-		mappedDefinitions:         make(map[string]*domain.IndexerDefinition),
+		log:                              log.With().Str("module", "indexer").Logger(),
+		eventBus:                         bus,
+		config:                           config,
+		repo:                             repo,
+		releaseRepo:                      releaseRepo,
+		ApiService:                       apiService,
+		lookupIRCServerDefinition:        make(map[string]map[string]*domain.IndexerDefinition),
+		lookupMatrixHomeserverDefinition: make(map[string]map[string]*domain.IndexerDefinition),
+		definitions:                      make(map[string]domain.IndexerDefinition),
+		mappedDefinitions:                make(map[string]*domain.IndexerDefinition),
 	}
 
 	s.setupEventListeners()
@@ -129,6 +135,10 @@ func (s *Service) Store(ctx context.Context, indexer domain.Indexer) (*domain.In
 		indexer.IdentifierExternal = indexer.Name
 	}
 
+	if d, ok := s.getDefinitionByName(indexer.Identifier); ok && !d.SupportsImplementation(indexer.Implementation) {
+		return nil, errors.New("indexer definition %s does not support implementation %s", indexer.Identifier, indexer.Implementation)
+	}
+
 	i, err := s.repo.Store(ctx, indexer)
 	if err != nil {
 		s.log.Error().Err(err).Interface("indexer", indexer).Msg("failed to store indexer")
@@ -171,9 +181,16 @@ func (s *Service) Update(ctx context.Context, indexer *domain.Indexer) error {
 	}
 
 	// settings are persisted wholesale, so an update that omits a saved credential would
-	// silently delete it; require the client to echo it back, redacted or not
+	// silently delete it; require the client to echo it back, redacted or not. Keys the
+	// definition no longer declares (e.g. PTP's old api_key) are never sent by the form,
+	// so those are allowed to drop out
+	definition := s.mappedDefinitions[currentIndexer.Identifier]
 	for key, val := range currentIndexer.Settings {
 		if val == "" || !domain.IsSecretIndexerSetting(key) {
+			continue
+		}
+
+		if definition != nil && !slices.ContainsFunc(definition.Settings, func(setting domain.IndexerSetting) bool { return setting.Name == key }) {
 			continue
 		}
 
@@ -182,8 +199,8 @@ func (s *Service) Update(ctx context.Context, indexer *domain.Indexer) error {
 		}
 	}
 
-	// only IRC indexers have baseURL set
-	if indexer.Implementation == domain.IndexerImplementationIRC {
+	// only IRC and Matrix indexers have baseURL set
+	if indexer.Implementation == domain.IndexerImplementationIRC || indexer.Implementation == domain.IndexerImplementationMatrix {
 		if indexer.BaseURL == "" {
 			return errors.New("indexer baseURL must not be empty")
 		}
@@ -311,6 +328,7 @@ func (s *Service) GetBy(ctx context.Context, req domain.GetIndexerRequest) (*dom
 func (s *Service) GetAll() ([]*domain.IndexerDefinition, error) {
 	var res = make([]*domain.IndexerDefinition, 0)
 
+	s.m.RLock()
 	for _, indexer := range s.mappedDefinitions {
 		if indexer == nil {
 			continue
@@ -318,6 +336,7 @@ func (s *Service) GetAll() ([]*domain.IndexerDefinition, error) {
 
 		res = append(res, indexer)
 	}
+	s.m.RUnlock()
 
 	// sort by name
 	slices.SortStableFunc(res, func(a, b *domain.IndexerDefinition) int {
@@ -334,6 +353,7 @@ func (s *Service) mapIndexers() (map[string]*domain.IndexerDefinition, error) {
 		return nil, err
 	}
 
+	mapped := make(map[string]*domain.IndexerDefinition, len(indexers))
 	for _, indexer := range indexers {
 		indexerDefinition, err := s.mapIndexer(indexer)
 		if err != nil {
@@ -344,10 +364,14 @@ func (s *Service) mapIndexers() (map[string]*domain.IndexerDefinition, error) {
 			continue
 		}
 
-		s.mappedDefinitions[indexer.Identifier] = indexerDefinition
+		mapped[indexer.Identifier] = indexerDefinition
 	}
 
-	return s.mappedDefinitions, nil
+	s.m.Lock()
+	maps.Copy(s.mappedDefinitions, mapped)
+	s.m.Unlock()
+
+	return mapped, nil
 }
 
 func (s *Service) mapIndexer(indexer domain.Indexer) (*domain.IndexerDefinition, error) {
@@ -374,6 +398,11 @@ func (s *Service) mapIndexer(indexer domain.Indexer) (*domain.IndexerDefinition,
 	d.UseProxy = indexer.UseProxy
 	d.ProxyID = indexer.ProxyID
 
+	// d is a shallow copy of the raw template, so writing through its slice and map would
+	// leak this indexer's settings into the template and every sibling mapped from it
+	d.Settings = slices.Clone(d.Settings)
+	d.SettingsMap = maps.Clone(d.SettingsMap)
+
 	if d.SettingsMap == nil {
 		d.SettingsMap = make(map[string]string)
 	}
@@ -398,6 +427,9 @@ func (s *Service) mapIndexer(indexer domain.Indexer) (*domain.IndexerDefinition,
 }
 
 func (s *Service) updateMapIndexer(indexer *domain.Indexer) (*domain.IndexerDefinition, error) {
+	s.m.Lock()
+	defer s.m.Unlock()
+
 	d, ok := s.mappedDefinitions[indexer.Identifier]
 	if !ok {
 		return nil, domain.ErrIndexerNotFound
@@ -438,12 +470,9 @@ func (s *Service) updateMapIndexer(indexer *domain.Indexer) (*domain.IndexerDefi
 }
 
 func (s *Service) GetTemplates() ([]domain.IndexerDefinition, error) {
-	definitions := s.definitions
-
-	ret := make([]domain.IndexerDefinition, 0)
-	for _, definition := range definitions {
-		ret = append(ret, definition)
-	}
+	s.m.RLock()
+	ret := slices.Collect(maps.Values(s.definitions))
+	s.m.RUnlock()
 
 	// sort by name
 	slices.SortStableFunc(ret, func(a, b domain.IndexerDefinition) int {
@@ -474,6 +503,8 @@ func (s *Service) reconcileDeprecations(ctx context.Context, deprecations []doma
 
 	activeIdentifiers := make(map[string]struct{}, len(indexers))
 	var untracked []string
+
+	s.m.RLock()
 	for _, indexer := range indexers {
 		definitionName := indexer.Identifier
 		if indexer.ImplementationIsFeed() {
@@ -489,6 +520,7 @@ func (s *Service) reconcileDeprecations(ctx context.Context, deprecations []doma
 		}
 		untracked = append(untracked, indexer.Identifier)
 	}
+	s.m.RUnlock()
 
 	if err := s.repo.ReconcileDeprecations(ctx, deprecations, activeIdentifiers); err != nil {
 		return err
@@ -535,9 +567,18 @@ func (s *Service) Start() error {
 		switch indexer.Implementation {
 		case domain.IndexerImplementationIRC:
 			// add to irc server lookup table
-			s.mapIRCServerDefinitionLookup(indexer.IRC.Server, indexer)
+			s.mapIRCServerDefinitionLookup(indexer)
 
 			// check if it has api and add to api service
+			if indexer.Enabled && indexer.HasApi() {
+				if err := s.ApiService.AddClient(indexer.Identifier, indexer.SettingsMap, indexer.ProxyID, indexer.UseProxy); err != nil {
+					s.log.Error().Stack().Err(err).Str("indexer", indexer.Identifier).Msg("indexer.start: could not init indexer api client")
+				}
+			}
+
+		case domain.IndexerImplementationMatrix:
+			s.mapMatrixHomeserverDefinitionLookup(indexer)
+
 			if indexer.Enabled && indexer.HasApi() {
 				if err := s.ApiService.AddClient(indexer.Identifier, indexer.SettingsMap, indexer.ProxyID, indexer.UseProxy); err != nil {
 					s.log.Error().Stack().Err(err).Str("indexer", indexer.Identifier).Msg("indexer.start: could not init indexer api client")
@@ -552,8 +593,12 @@ func (s *Service) Start() error {
 }
 
 func (s *Service) removeIndexer(indexer domain.Indexer) {
-	// remove mapped definition
+	s.m.Lock()
 	delete(s.mappedDefinitions, indexer.Identifier)
+	for _, definitions := range s.lookupMatrixHomeserverDefinition {
+		delete(definitions, indexer.Identifier)
+	}
+	s.m.Unlock()
 }
 
 func (s *Service) addIndexer(indexer domain.Indexer) error {
@@ -569,7 +614,7 @@ func (s *Service) addIndexer(indexer domain.Indexer) error {
 	switch indexer.Implementation {
 	case domain.IndexerImplementationIRC:
 		// add to irc server lookup table
-		s.mapIRCServerDefinitionLookup(indexerDefinition.IRC.Server, indexerDefinition)
+		s.mapIRCServerDefinitionLookup(indexerDefinition)
 
 		// check if it has api and add to api service
 		if indexerDefinition.HasApi() {
@@ -577,9 +622,20 @@ func (s *Service) addIndexer(indexer domain.Indexer) error {
 				s.log.Error().Stack().Err(err).Str("indexer", indexer.Identifier).Msg("indexer.addIndexer: could not init indexer api client")
 			}
 		}
+
+	case domain.IndexerImplementationMatrix:
+		s.mapMatrixHomeserverDefinitionLookup(indexerDefinition)
+
+		if indexerDefinition.HasApi() {
+			if err := s.ApiService.AddClient(indexerDefinition.Identifier, indexerDefinition.SettingsMap, indexerDefinition.ProxyID, indexerDefinition.UseProxy); err != nil {
+				s.log.Error().Stack().Err(err).Str("indexer", indexer.Identifier).Msg("indexer.addIndexer: could not init indexer api client")
+			}
+		}
 	}
 
+	s.m.Lock()
 	s.mappedDefinitions[indexer.Identifier] = indexerDefinition
+	s.m.Unlock()
 
 	return nil
 }
@@ -597,7 +653,7 @@ func (s *Service) updateIndexer(indexer *domain.Indexer) error {
 	switch indexer.Implementation {
 	case domain.IndexerImplementationIRC:
 		// add to irc server lookup table
-		s.mapIRCServerDefinitionLookup(indexerDefinition.IRC.Server, indexerDefinition)
+		s.mapIRCServerDefinitionLookup(indexerDefinition)
 
 		// check if it has api and add to api service
 		if indexerDefinition.HasApi() {
@@ -605,9 +661,20 @@ func (s *Service) updateIndexer(indexer *domain.Indexer) error {
 				s.log.Error().Stack().Err(err).Str("indexer", indexer.Identifier).Msg("indexer.updateIndexer: could not init indexer api client")
 			}
 		}
+
+	case domain.IndexerImplementationMatrix:
+		s.mapMatrixHomeserverDefinitionLookup(indexerDefinition)
+
+		if indexerDefinition.HasApi() {
+			if err := s.ApiService.AddClient(indexerDefinition.Identifier, indexerDefinition.SettingsMap, indexerDefinition.ProxyID, indexerDefinition.UseProxy); err != nil {
+				s.log.Error().Stack().Err(err).Str("indexer", indexer.Identifier).Msg("indexer.updateIndexer: could not init indexer api client")
+			}
+		}
 	}
 
+	s.m.Lock()
 	s.mappedDefinitions[indexer.Identifier] = indexerDefinition
+	s.m.Unlock()
 
 	return nil
 }
@@ -615,16 +682,50 @@ func (s *Service) updateIndexer(indexer *domain.Indexer) error {
 // mapIRCServerDefinitionLookup map irc stuff to indexer.name
 // map[irc.network.test][indexer1] = indexer1
 // map[irc.network.test][indexer2] = indexer2
-func (s *Service) mapIRCServerDefinitionLookup(ircServer string, indexerDefinition *domain.IndexerDefinition) {
-	if indexerDefinition.IRC != nil {
-		// check if already exists, if ok add it to existing, otherwise create new
-		_, exists := s.lookupIRCServerDefinition[ircServer]
-		if !exists {
-			s.lookupIRCServerDefinition[ircServer] = map[string]*domain.IndexerDefinition{}
-		}
-
-		s.lookupIRCServerDefinition[ircServer][indexerDefinition.Identifier] = indexerDefinition
+func (s *Service) mapIRCServerDefinitionLookup(indexerDefinition *domain.IndexerDefinition) {
+	// an IRC row can outlive its definition's IRC block, e.g. a custom IRC Blutopia replaced by the
+	// bundled Matrix-only one; it stays listed so it can be deleted, but never joins announces
+	if indexerDefinition.IRC == nil {
+		s.log.Warn().Str("indexer", indexerDefinition.Identifier).Msg("indexer is set up for IRC but its definition has no IRC config, recreate it to receive announces")
+		return
 	}
+
+	ircServer := indexerDefinition.IRC.Server
+
+	s.m.Lock()
+	defer s.m.Unlock()
+
+	_, exists := s.lookupIRCServerDefinition[ircServer]
+	if !exists {
+		s.lookupIRCServerDefinition[ircServer] = map[string]*domain.IndexerDefinition{}
+	}
+
+	s.lookupIRCServerDefinition[ircServer][indexerDefinition.Identifier] = indexerDefinition
+}
+
+// mapMatrixHomeserverDefinitionLookup indexes a Matrix definition by its homeserver.
+func (s *Service) mapMatrixHomeserverDefinitionLookup(indexerDefinition *domain.IndexerDefinition) {
+	if indexerDefinition.Matrix == nil {
+		return
+	}
+
+	s.m.Lock()
+	defer s.m.Unlock()
+
+	homeserver := indexerDefinition.Matrix.Homeserver
+	if _, ok := s.lookupMatrixHomeserverDefinition[homeserver]; !ok {
+		s.lookupMatrixHomeserverDefinition[homeserver] = map[string]*domain.IndexerDefinition{}
+	}
+
+	s.lookupMatrixHomeserverDefinition[homeserver][indexerDefinition.Identifier] = indexerDefinition
+}
+
+// GetIndexersByMatrixHomeserver returns the indexer definitions announcing on a normalized homeserver URL.
+func (s *Service) GetIndexersByMatrixHomeserver(homeserver string) []*domain.IndexerDefinition {
+	s.m.RLock()
+	defer s.m.RUnlock()
+
+	return slices.Collect(maps.Values(s.lookupMatrixHomeserverDefinition[homeserver]))
 }
 
 // LoadIndexerDefinitions load definitions from golang embed fs
@@ -663,13 +764,22 @@ func (s *Service) LoadIndexerDefinitions() error {
 		if err = d.ValidateIRC(); err != nil {
 			return errors.Wrap(err, "invalid indexer definition file: %s", file)
 		}
+		if err = d.ValidateMatrix(); err != nil {
+			return errors.Wrap(err, "invalid indexer definition file: %s", file)
+		}
 
 		d.Prepare()
 
+		s.m.Lock()
 		s.definitions[d.Identifier] = d
+		s.m.Unlock()
 	}
 
-	s.log.Debug().Int("count", len(s.definitions)).Msg("loaded indexer definitions")
+	s.m.RLock()
+	count := len(s.definitions)
+	s.m.RUnlock()
+
+	s.log.Debug().Int("count", count).Msg("loaded indexer definitions")
 
 	return nil
 }
@@ -705,6 +815,9 @@ func OpenAndProcessDefinition(file string) (*domain.IndexerDefinition, error) {
 			return nil, errors.Wrap(err, "could not decode definition file: %s", file)
 		}
 		if err := d.ValidateIRC(); err != nil {
+			return nil, errors.Wrap(err, "invalid definition file: %s", file)
+		}
+		if err := d.ValidateMatrix(); err != nil {
 			return nil, errors.Wrap(err, "invalid definition file: %s", file)
 		}
 
@@ -798,7 +911,9 @@ func (s *Service) LoadCustomIndexerDefinitions() error {
 			continue
 		}
 
+		s.m.Lock()
 		s.definitions[definition.Identifier] = *definition
+		s.m.Unlock()
 
 		customCount++
 	}
@@ -811,14 +926,9 @@ func (s *Service) LoadCustomIndexerDefinitions() error {
 func (s *Service) GetIndexersByIRCNetwork(server string) []*domain.IndexerDefinition {
 	server = strings.ToLower(server)
 
-	var indexerDefinitions []*domain.IndexerDefinition
-
-	// get indexer definitions matching irc network from lookup table
-	if srv, idOk := s.lookupIRCServerDefinition[server]; idOk {
-		for _, definition := range srv {
-			indexerDefinitions = append(indexerDefinitions, definition)
-		}
-	}
+	s.m.RLock()
+	indexerDefinitions := slices.Collect(maps.Values(s.lookupIRCServerDefinition[server]))
+	s.m.RUnlock()
 
 	return indexerDefinitions
 }
@@ -848,6 +958,9 @@ func (s *Service) GetIndexersByIRCNetwork(server string) []*domain.IndexerDefini
 //}
 
 func (s *Service) getDefinitionByName(name string) (*domain.IndexerDefinition, bool) {
+	s.m.RLock()
+	defer s.m.RUnlock()
+
 	if v, ok := s.definitions[name]; ok {
 		return &v, true
 	}
@@ -856,12 +969,28 @@ func (s *Service) getDefinitionByName(name string) (*domain.IndexerDefinition, b
 }
 
 func (s *Service) GetMappedDefinitionByName(name string) (*domain.IndexerDefinition, bool) {
+	s.m.RLock()
+	defer s.m.RUnlock()
+
 	v, ok := s.mappedDefinitions[name]
 	if !ok {
 		return nil, false
 	}
 
 	return v, true
+}
+
+// IsEnabled reports whether the mapped indexer is enabled, read under the lock that guards toggles.
+func (s *Service) IsEnabled(identifier string) bool {
+	s.m.RLock()
+	defer s.m.RUnlock()
+
+	d, ok := s.mappedDefinitions[identifier]
+	if !ok {
+		return false
+	}
+
+	return d.Enabled
 }
 
 func (s *Service) TestApi(ctx context.Context, req domain.IndexerTestApiRequest) error {

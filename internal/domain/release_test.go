@@ -6,7 +6,7 @@ package domain
 import (
 	"testing"
 
-	"github.com/moistari/rls"
+	"github.com/autobrr/rls"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -142,24 +142,54 @@ func TestRelease_Parse(t *testing.T) {
 				ReleaseTags: "MP4 | 2160p | WEB-DL | Freeleech!",
 			},
 			want: Release{
-				TorrentName:    "Servant.S01.2160p.ATVP.WEB-DL.DDP.5.1.Atmos.DV.HEVC-FLUX",
-				NormalizedHash: "9b73e77d51fb0b69367ea96c761577b0",
-				ReleaseTags:    "MP4 | 2160p | WEB-DL | Freeleech!",
-				Title:          "Servant",
-				Season:         1,
-				Episode:        0,
-				Resolution:     "2160p",
-				Source:         "WEB-DL",
-				Container:      "mp4",
-				Codec:          []string{"HEVC"},
-				Audio:          []string{"DDP", "Atmos"},
-				AudioChannels:  "5.1",
-				HDR:            []string{"DV"},
-				Group:          "FLUX",
-				Freeleech:      true,
-				Bonus:          []string{"Freeleech"},
-				Website:        "ATVP",
-				Type:           rls.Series,
+				TorrentName:      "Servant.S01.2160p.ATVP.WEB-DL.DDP.5.1.Atmos.DV.HEVC-FLUX",
+				NormalizedHash:   "9b73e77d51fb0b69367ea96c761577b0",
+				ReleaseTags:      "MP4 | 2160p | WEB-DL | Freeleech!",
+				Title:            "Servant",
+				Season:           1,
+				Episode:          0,
+				Resolution:       "2160p",
+				Source:           "WEB-DL",
+				Container:        "mp4",
+				Codec:            []string{"HEVC"},
+				Audio:            []string{"DDP", "Atmos"},
+				AudioChannels:    "5.1",
+				HDR:              []string{"DV"},
+				Group:            "FLUX",
+				Freeleech:        true,
+				FreeleechPercent: 100,
+				Bonus:            []string{"Freeleech"},
+				Website:          "ATVP",
+				Type:             rls.Series,
+			},
+		},
+		{
+			name: "parse_6_freeleech_percent_announced",
+			fields: Release{
+				TorrentName:      "Servant.S01.2160p.ATVP.WEB-DL.DDP.5.1.Atmos.DV.HEVC-FLUX",
+				ReleaseTags:      "MP4 | 2160p | WEB-DL | Freeleech!",
+				FreeleechPercent: 50,
+			},
+			want: Release{
+				TorrentName:      "Servant.S01.2160p.ATVP.WEB-DL.DDP.5.1.Atmos.DV.HEVC-FLUX",
+				NormalizedHash:   "9b73e77d51fb0b69367ea96c761577b0",
+				ReleaseTags:      "MP4 | 2160p | WEB-DL | Freeleech!",
+				Title:            "Servant",
+				Season:           1,
+				Episode:          0,
+				Resolution:       "2160p",
+				Source:           "WEB-DL",
+				Container:        "mp4",
+				Codec:            []string{"HEVC"},
+				Audio:            []string{"DDP", "Atmos"},
+				AudioChannels:    "5.1",
+				HDR:              []string{"DV"},
+				Group:            "FLUX",
+				Freeleech:        true,
+				FreeleechPercent: 50,
+				Bonus:            []string{"Freeleech"},
+				Website:          "ATVP",
+				Type:             rls.Series,
 			},
 		},
 		{
@@ -187,9 +217,9 @@ func TestRelease_Parse(t *testing.T) {
 			},
 			want: Release{
 				TorrentName:    "Analogue.1080i.AHDTV.H264-ABCDEF",
-				NormalizedHash: "1a1eb25b15269d3189138326658aafe0",
+				NormalizedHash: "a69ed29e23bbb0c1a38103909f5a9092",
 				Title:          "Analogue",
-				Resolution:     "1080p", // rls does not differentiate between 1080i and 1080p which results in all 1080 releases being parsed as 1080p
+				Resolution:     "1080i",
 				Source:         "AHDTV",
 				Codec:          []string{"H.264"},
 				Group:          "ABCDEF",
@@ -778,6 +808,89 @@ func TestRelease_MapVars(t *testing.T) {
 			},
 		},
 		{
+			name:   "imdb id without leading zeros is padded",
+			fields: &Release{},
+			want: &Release{
+				TorrentName: "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+				MetaIMDB:    "tt0084827",
+			},
+			args: args{
+				varMap: map[string]string{
+					"torrentName": "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+					"imdb":        "84827",
+				},
+			},
+		},
+		{
+			name:   "zero meta ids are ignored",
+			fields: &Release{},
+			want: &Release{
+				TorrentName: "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+			},
+			args: args{
+				varMap: map[string]string{
+					"torrentName": "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+					"imdb":        "0",
+					"tmdb":        "0",
+					"tvdb":        "0",
+					"igdb":        "0",
+				},
+			},
+		},
+		{
+			name:   "meta ids",
+			fields: &Release{},
+			want: &Release{
+				TorrentName: "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+				MetaIMDB:    "tt38545732",
+				MetaTMDB:    299054,
+				MetaTVDB:    468034,
+				MetaIGDB:    403731,
+			},
+			args: args{
+				varMap: map[string]string{
+					"torrentName": "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+					"imdb":        "38545732",
+					"tmdb":        "299054",
+					"tvdb":        "468034",
+					"igdb":        "403731",
+				},
+			},
+		},
+		{
+			name:   "negative meta ids are ignored",
+			fields: &Release{},
+			want: &Release{
+				TorrentName: "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+			},
+			args: args{
+				varMap: map[string]string{
+					"torrentName": "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+					"tmdb":        "-1",
+					"tvdb":        "-1",
+					"igdb":        "-1",
+				},
+			},
+		},
+		{
+			name:   "meta ids with surrounding spaces",
+			fields: &Release{},
+			want: &Release{
+				TorrentName: "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+				MetaTMDB:    299054,
+				MetaTVDB:    468034,
+				MetaIGDB:    403731,
+			},
+			args: args{
+				varMap: map[string]string{
+					"torrentName": "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+					"tmdb":        " 299054 ",
+					"tvdb":        " 468034 ",
+					"igdb":        " 403731 ",
+				},
+			},
+		},
+		{
 			name:   "empty imdb id from unmatched optional group is ignored",
 			fields: &Release{},
 			want: &Release{
@@ -787,6 +900,33 @@ func TestRelease_MapVars(t *testing.T) {
 				varMap: map[string]string{
 					"torrentName": "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
 					"imdb":        "",
+				},
+			},
+		},
+		{
+			name:   "tvdb id",
+			fields: &Release{},
+			want: &Release{
+				TorrentName: "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+				MetaTVDB:    42932,
+			},
+			args: args{
+				varMap: map[string]string{
+					"torrentName": "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+					"tvdb":        "42932",
+				},
+			},
+		},
+		{
+			name:   "empty tvdb id from unmatched optional group is ignored",
+			fields: &Release{},
+			want: &Release{
+				TorrentName: "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+			},
+			args: args{
+				varMap: map[string]string{
+					"torrentName": "Good show S02 2160p ATVP WEB-DL DDP 5.1 Atmos DV HEVC-GROUP2",
+					"tvdb":        "",
 				},
 			},
 		},
@@ -829,6 +969,33 @@ func TestRelease_MapVars(t *testing.T) {
 
 			r.RawVars = nil // Vars pass-through is tested separately
 			assert.Equal(t, tt.want, r)
+		})
+	}
+}
+
+func TestNormalizeIMDBID(t *testing.T) {
+	tests := []struct {
+		id   string
+		want string
+	}{
+		{id: "0133093", want: "tt0133093"},
+		{id: "tt0133093", want: "tt0133093"},
+		{id: "84827", want: "tt0084827"},
+		{id: "tt84827", want: "tt0084827"},
+		{id: "38545732", want: "tt38545732"},
+		{id: "TT0133093", want: "tt0133093"},
+		{id: " 84827 ", want: "tt0084827"},
+		{id: "tt38545732", want: "tt38545732"},
+		{id: "0", want: ""},
+		{id: "", want: ""},
+		{id: "tt", want: ""},
+		{id: "abc", want: ""},
+		{id: "+123", want: ""},
+		{id: "-123", want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.id, func(t *testing.T) {
+			assert.Equal(t, tt.want, NormalizeIMDBID(tt.id))
 		})
 	}
 }
@@ -1206,7 +1373,7 @@ func TestRelease_Hash(t *testing.T) {
 			fields: fields{
 				TorrentName: "That Movie 2008 1080p GBR Blu-ray AVC TrueHD 5.1",
 			},
-			want: "70bb23ff5da4209419b6d83628310a43",
+			want: "fe85a5255f296a2c0d2c58d8ad040c0b",
 		},
 		{
 			name: "24",

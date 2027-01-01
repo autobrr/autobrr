@@ -1,0 +1,99 @@
+---
+version: 2
+#id: vultu
+name: vultu
+identifier: vultu
+description: vultu is a Brazilian private torrent tracker.
+language: pt-BR
+urls:
+  - https://vultu.org/
+privacy: private
+protocol: torrent
+supports:
+  - irc
+  - rss
+settings:
+  - name: rsskey
+    type: secret
+    required: true
+    label: Feed key
+    help: "Find it in Configurações > Feed e Torznab"
+
+irc:
+  network: vultu
+  server: irc.vultu.org
+  port: 6697
+  tls: true
+  auth:
+    mechanism: SASL_PLAIN
+  settings:
+    - name: nick
+      type: text
+      required: true
+      label: Nick
+      help: "Same as the account. Eg. username_bot"
+
+    - name: auth.account
+      type: text
+      required: true
+      label: Account
+      help: "Your username followed by _bot, as shown in Configurações > IRC. Eg. username_bot"
+
+    - name: auth.password
+      type: secret
+      required: true
+      label: IRC key
+      help: "Find it in Configurações > IRC. Not your site password or feed key"
+
+  channels:
+    - name: "#announce"
+      announcers:
+        - vultu
+      parse:
+        type: single
+        sizeunits: binary
+        lines:
+          - pattern: 'Category \[(?P<category>.*)\] Type \[(?P<releaseTags>.*)\] Name \[(?P<releaseName>.+)\] Resolution \[(?P<resolution>.*)\] Freeleech \[(?P<freeleechPercent>\d+%)\](?: Announce \[(?P<announceType>[A-Z_]+)\])? Size \[(?P<torrentSize>.+)\] Uploader \[(?P<uploader>.+)\] Url \[(?P<baseUrl>https?://.+/)torrents/(?P<torrentId>\d+)\]'
+            tests:
+              - line: 'Category [Filmes] Type [WEB-DL] Name [Filme.Um.2026.1080p.WEB-DL.DDP5.1-GRUPO] Resolution [1080p] Freeleech [0%] Size [4.29 GB] Uploader [fulano] Url [https://vultu.org/torrents/123]'
+                expect:
+                  category: Filmes
+                  releaseTags: WEB-DL
+                  releaseName: Filme.Um.2026.1080p.WEB-DL.DDP5.1-GRUPO
+                  resolution: 1080p
+                  freeleechPercent: 0%
+                  announceType: ""
+                  torrentSize: 4.29 GB
+                  uploader: fulano
+                  baseUrl: https://vultu.org/
+                  torrentId: "123"
+
+              - line: 'Category [Séries] Type [] Name [Serie.S01.2026.MULTi-GRUPO] Resolution [] Freeleech [100%] Size [18.19 GB] Uploader [Anônimo] Url [https://vultu.org/torrents/456]'
+                expect:
+                  category: Séries
+                  releaseTags: ""
+                  releaseName: Serie.S01.2026.MULTi-GRUPO
+                  resolution: ""
+                  freeleechPercent: 100%
+                  announceType: ""
+                  torrentSize: 18.19 GB
+                  uploader: Anônimo
+                  baseUrl: https://vultu.org/
+                  torrentId: "456"
+
+              - line: 'Category [Filmes] Type [BluRay] Name [Filme.Antigo.1998.1080p.BluRay.x264-GRUPO] Resolution [1080p] Freeleech [0%] Announce [RESURRECTED] Size [7.95 GB] Uploader [fulano] Url [https://vultu.org/torrents/78]'
+                expect:
+                  category: Filmes
+                  releaseTags: BluRay
+                  releaseName: Filme.Antigo.1998.1080p.BluRay.x264-GRUPO
+                  resolution: 1080p
+                  freeleechPercent: 0%
+                  announceType: RESURRECTED
+                  torrentSize: 7.95 GB
+                  uploader: fulano
+                  baseUrl: https://vultu.org/
+                  torrentId: "78"
+
+        match:
+          infourl: "/torrents/{{ .torrentId }}"
+          downloadurl: "/torznab/download/{{ .torrentId }}?apikey={{ .rsskey }}"

@@ -79,7 +79,8 @@
       "save": "Uložit",
       "validationError": "Validace selhaly",
       "validationErrors": "Validace selhaly",
-      "mustSelectClient": "Musíte vybrat klienta"
+      "mustSelectClient": "Musíte vybrat klienta",
+      "numberOutOfRange": "Musí být celé číslo mezi {{min}} a {{max}}"
     },
     "importer": {
       "title": "Importovat filtr (v JSON nebo autodl-irssi formátu)",
@@ -466,7 +467,7 @@
         "httpMethodDefault": "Vybrat HTTP metodu",
         "httpMethodTooltip": "Vyberte HTTP metodu pro tento webhook. Ve výchozím nastavení je metoda POST",
         "headers": "HTTP požadavkové hlavičky",
-        "headersPlaceholder": "HEADER=custom1,HEADER2=custom2",
+        "headersPlaceholder": "HEADER=custom1;HEADER2=custom2",
         "expectedStatus": "Očekávaný HTTP stavový kód"
       },
       "retry": {
@@ -508,6 +509,8 @@
         "addPausedDescription": "Přidat torrent jako pozastavený",
         "skipHashCheck": "Přeskočit hashování",
         "skipHashCheckDescription": "Přidat torrent a přeskočit hashování",
+        "sequentialDownload": "Stahovat sekvenčně",
+        "sequentialDownloadDescription": "Přidat torrent a stahovat části postupně",
         "announceTitle": "Oznámení",
         "announceSubtitle": "Nastavte počet opakovaného oznámení (pokud je to potřeba), smazat po Y-tém selhání oznámení atd.",
         "disableReannounce": "Zakázat opakované oznámení",
@@ -575,11 +578,13 @@
       "deluge": {
         "label": "Štítky",
         "labelPlaceholder": "např. label1 (pro fungování musí již existovat v Deluge)",
-        "skipHashCheckTooltip": "Toto bude fungovat pouze na Deluge v2."
+        "skipHashCheckTooltip": "Toto bude fungovat pouze na Deluge v2.",
+        "sequentialDownloadTooltip": "Toto bude fungovat pouze na Deluge v2."
       },
       "transmission": {
         "label": "Torrent štítky",
-        "labelPlaceholder": "např. label1,label2"
+        "labelPlaceholder": "např. label1,label2",
+        "sequentialDownloadTooltip": "Toto bude fungovat pouze na Transmission 4.1 a novějších."
       },
       "rtorrent": {
         "label": "Štítky",
@@ -597,7 +602,8 @@
         "preset": "Předvolba",
         "presetPlaceholder": "např. default",
         "presetTooltip": "Název předvolby jako je nastavený v Porla, ignoruje velikost písmen.",
-        "savePathPlaceholder": "např. /full/path/to/torrent/data"
+        "savePathPlaceholder": "např. /full/path/to/torrent/data",
+        "sequentialDownloadTooltip": "Toto bude fungovat pouze na Porla 0.42 a novějších."
       }
     },
     "addForm": {

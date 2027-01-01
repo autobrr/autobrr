@@ -105,6 +105,7 @@ interface Action {
   paused?: boolean;
   ignore_rules?: boolean;
   first_last_piece_prio?: boolean;
+  sequential_download?: boolean;
   skip_hash_check?: boolean;
   content_layout?: ActionContentLayout;
   priority?: ActionPriorityLayout;

@@ -246,20 +246,23 @@ func TestService_runSonarr_pushesFeedMetadata(t *testing.T) {
 
 	release := newSonarrTestRelease()
 	release.MetaTVDB = 12345
+	release.MetaTMDB = 67890
 	release.PublishDate = time.Date(2026, time.September, 24, 5, 58, 24, 0, time.UTC)
 
 	_, err := newSonarrTestService(ts.URL).runSonarr(t.Context(), &domain.Action{ClientID: 1}, release)
 	require.NoError(t, err)
 
 	assert.EqualValues(t, 12345, pushed()["tvdbId"])
+	assert.EqualValues(t, 67890, pushed()["tmdbId"])
 	assert.Equal(t, "2026-09-24T05:58:24Z", pushed()["publishDate"])
 }
 
-func TestService_runSonarr_omitsMissingTvdbID(t *testing.T) {
+func TestService_runSonarr_omitsMissingTvdbAndTmdbID(t *testing.T) {
 	ts, pushed := newSonarrCaptureServer(t)
 
 	_, err := newSonarrTestService(ts.URL).runSonarr(t.Context(), &domain.Action{ClientID: 1}, newSonarrTestRelease())
 	require.NoError(t, err)
 
 	assert.NotContains(t, pushed(), "tvdbId")
+	assert.NotContains(t, pushed(), "tmdbId")
 }

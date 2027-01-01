@@ -217,6 +217,23 @@ func TestHandleInviteResponseIgnoresUnrelatedNick(t *testing.T) {
 	require.Falsef(t, sm.channel.HasConnectionErrors(), "DM from an unrelated nick must not raise an invite failure: %v", sm.channel.ConnectionErrorsCopy())
 }
 
+func TestBouncerIgnoresInviteResponseAddressedToStaleNick(t *testing.T) {
+	h, _ := newTestHandler()
+	h.network.UseBouncer = true
+	h.currentNick = "autobrr-new"
+	sm := addAwaitingInviteChannel(h, "#chan", "voyager autobot user key")
+
+	h.handleInviteResponse(ircmsg.Message{
+		Source:  "Voyager!bot@irc.example.test",
+		Command: "NOTICE",
+		Params:  []string{"autobrr-old", "invalid IRC key"},
+	})
+
+	time.Sleep(3 * testInviteGrace)
+
+	require.Falsef(t, sm.channel.HasConnectionErrors(), "bouncer playback for an old nick raised an invite failure: %v", sm.channel.ConnectionErrorsCopy())
+}
+
 // TestHandleInviteResponseIgnoresNonAwaitingChannel verifies a channel that is not
 // awaiting an invite (e.g. already monitoring) is not touched by a bot DM.
 func TestHandleInviteResponseIgnoresNonAwaitingChannel(t *testing.T) {
@@ -365,5 +382,42 @@ func TestIsChannelTarget(t *testing.T) {
 	}
 	for _, c := range cases {
 		assert.Equalf(t, c.want, isChannelTarget(c.target), "isChannelTarget(%q)", c.target)
+	}
+}
+
+// TestStartRetriesInviteRefusedForAnotherNick covers a channel parked before the
+// login finished: a live channel edit can request the invite on a fallback nick,
+// and the join that follows the login must ask again when the nick differs.
+func TestStartRetriesInviteRefusedForAnotherNick(t *testing.T) {
+	tests := []struct {
+		name        string
+		refusedNick string
+		retried     bool
+	}{
+		{name: "refused for a fallback nick", refusedNick: "autobrr_0", retried: true},
+		{name: "refused for the current nick", refusedNick: "autobrr", retried: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, _ := newTestHandler()
+			h.currentNick = "autobrr"
+			sm := addAwaitingInviteChannel(h, "#chan", "bot enter #chan key")
+
+			sm.m.Lock()
+			sm.state = ChannelStateInviteFailed
+			sm.inviteNick = tt.refusedNick
+			sm.m.Unlock()
+
+			sm.Start()
+
+			if tt.retried {
+				require.Truef(t, waitFor(func() bool { return sm.CurrentState() != ChannelStateInviteFailed }, time.Second), "expected the refused invite to be requested again, got %s", sm.CurrentState())
+				return
+			}
+
+			time.Sleep(50 * time.Millisecond)
+			require.Equal(t, ChannelStateInviteFailed, sm.CurrentState(), "expected a refusal for the current nick to stay parked")
+		})
 	}
 }

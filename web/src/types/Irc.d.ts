@@ -17,6 +17,7 @@ interface IrcNetwork {
   invite_command: string;
   use_bouncer: boolean;
   bouncer_addr: string;
+  bouncer_replay: boolean;
   bot_mode: boolean;
   channels: IrcChannel[];
   connected: boolean;
@@ -39,6 +40,7 @@ interface IrcNetworkCreate {
   invite_command: string;
   use_bouncer?: boolean;
   bouncer_addr?: string;
+  bouncer_replay?: boolean;
   bot_mode?: boolean;
   channels: IrcChannel[];
   connected: boolean;

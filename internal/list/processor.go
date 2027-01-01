@@ -12,6 +12,7 @@ import (
 	"github.com/autobrr/autobrr/pkg/arr/sonarr"
 	"github.com/autobrr/autobrr/pkg/arr/sportarr"
 	"github.com/autobrr/autobrr/pkg/arr/whisparr"
+	"github.com/autobrr/autobrr/pkg/sharedhttp"
 
 	"github.com/pkg/errors"
 	"github.com/rs/zerolog"
@@ -29,6 +30,11 @@ type processorBase struct {
 func (s *Service) getClientInstance[T any](ctx context.Context, clientID int) (*T, error) {
 	instance, err := s.downloaderSvc.GetInstance(ctx, int32(clientID))
 	if err != nil {
+		// deleting a client keeps its lists, so a bare ErrRecordNotFound here would read as a missing list
+		if errors.Is(err, domain.ErrRecordNotFound) {
+			return nil, errors.Wrapf(domain.ErrDownloadClientNotFound, "client id: %d", clientID)
+		}
+
 		return nil, err
 	}
 
@@ -114,7 +120,7 @@ func (s *Service) Process(ctx context.Context, list *domain.List) error {
 		return err
 	}
 
-	if err := s.process(ctx, list, processor); err != nil {
+	if err := sharedhttp.RedactError(s.process(ctx, list, processor), list.URL); err != nil {
 		s.log.Error().Err(err).Str("type", string(list.Type)).Str("list", list.Name).Msg("error refreshing list")
 
 		// update last run for list and set errs and status

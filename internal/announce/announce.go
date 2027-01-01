@@ -6,6 +6,7 @@ package announce
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/autobrr/autobrr/internal/domain"
 	"github.com/autobrr/autobrr/pkg/errors"
@@ -14,42 +15,77 @@ import (
 )
 
 type Processor interface {
-	AddLineToQueue(channel string, line string) error
+	AddLineToQueue(channel string, line string, sentAt time.Time) error
 }
 
 type releaseService interface {
 	Process(ctx context.Context, release *domain.Release)
 }
 
+type indexerService interface {
+	IsEnabled(identifier string) bool
+}
+
 type announceProcessor struct {
 	log     zerolog.Logger
 	indexer *domain.IndexerDefinition
 
-	releaseSvc releaseService
+	implementation domain.ReleaseImplementation
 
-	queues map[string]chan string
+	releaseSvc releaseService
+	indexerSvc indexerService
+
+	channels map[string]*domain.IndexerIRCV2Channel
+	queues   map[string]chan queuedLine
 }
 
-func NewAnnounceProcessor(log zerolog.Logger, releaseSvc releaseService, indexer *domain.IndexerDefinition) Processor {
+// queuedLine is an announce line with the time it was sent, which differs from the time it
+// is received when a bouncer replays lines missed while autobrr was offline.
+type queuedLine struct {
+	text   string
+	sentAt time.Time
+}
+
+// NewAnnounceProcessor returns a processor for the indexer's IRC channels.
+func NewAnnounceProcessor(log zerolog.Logger, releaseSvc releaseService, indexerSvc indexerService, indexer *domain.IndexerDefinition) Processor {
+	return newAnnounceProcessor(log.With().Str("network", indexer.IRC.Network).Logger(), releaseSvc, indexerSvc, indexer, domain.ReleaseImplementationIRC, indexer.IRC.ChannelsMap)
+}
+
+// NewMatrixAnnounceProcessor returns a processor for the indexer's Matrix rooms, queued by lowercase room name.
+func NewMatrixAnnounceProcessor(log zerolog.Logger, releaseSvc releaseService, indexerSvc indexerService, indexer *domain.IndexerDefinition) *MatrixProcessor {
+	return &MatrixProcessor{
+		announceProcessor: newAnnounceProcessor(log.With().Str("homeserver", indexer.Matrix.Homeserver).Logger(), releaseSvc, indexerSvc, indexer, domain.ReleaseImplementationMatrix, indexer.Matrix.RoomsMap),
+	}
+}
+
+func newAnnounceProcessor(log zerolog.Logger, releaseSvc releaseService, indexerSvc indexerService, indexer *domain.IndexerDefinition, implementation domain.ReleaseImplementation, channels map[string]*domain.IndexerIRCV2Channel) *announceProcessor {
 	ap := &announceProcessor{
-		log:        log.With().Str("module", "announce_processor").Str("indexer", indexer.Name).Str("network", indexer.IRC.Network).Logger(),
-		releaseSvc: releaseSvc,
-		indexer:    indexer,
+		log:            log.With().Str("module", "announce_processor").Str("indexer", indexer.Name).Logger(),
+		releaseSvc:     releaseSvc,
+		indexerSvc:     indexerSvc,
+		indexer:        indexer,
+		implementation: implementation,
+		channels:       channels,
 	}
 
-	// setup queues and consumers
 	ap.setupQueues()
 	ap.setupQueueConsumers()
 
 	return ap
 }
 
-func (a *announceProcessor) setupQueues() {
-	queues := make(map[string]chan string)
-	for _, channel := range a.indexer.IRC.Channels {
-		channelName := strings.ToLower(channel.Name)
+// MatrixProcessor is an announce processor that is stopped with its Matrix network.
+// Stop closes the queues, so no line may be queued after it.
+type MatrixProcessor struct {
+	*announceProcessor
+}
 
-		queues[channelName] = make(chan string, 128)
+func (a *announceProcessor) setupQueues() {
+	queues := make(map[string]chan queuedLine)
+	for name := range a.channels {
+		channelName := strings.ToLower(name)
+
+		queues[channelName] = make(chan queuedLine, 128)
 		a.log.Trace().Str("channel", channelName).Msg("setup channel queue")
 	}
 
@@ -58,7 +94,7 @@ func (a *announceProcessor) setupQueues() {
 
 func (a *announceProcessor) setupQueueConsumers() {
 	for queueName, queue := range a.queues {
-		go func(name string, q chan string) {
+		go func(name string, q chan queuedLine) {
 			a.log.Trace().Str("channel", name).Msg("announce: setup queue consumer")
 			a.processQueue(name, q)
 			a.log.Trace().Str("channel", name).Msg("announce: queue consumer stopped")
@@ -73,9 +109,9 @@ func (a *announceProcessor) Stop() {
 	}
 }
 
-func (a *announceProcessor) processQueue(channelName string, queue chan string) {
+func (a *announceProcessor) processQueue(channelName string, queue chan queuedLine) {
 	// the channel config is static for the life of the consumer, so resolve it once.
-	channel, ok := a.indexer.IRC.GetChannel(channelName)
+	channel, ok := a.channels[channelName]
 	if !ok {
 		a.log.Error().Str("channel", channelName).Msg("no channel found")
 		return
@@ -88,24 +124,26 @@ func (a *announceProcessor) processQueue(channelName string, queue chan string) 
 	for {
 		tmpVars := map[string]string{}
 		parseFailed := false
+		var sentAt time.Time
 		//patternParsed := false
 
 		// one trace id per announce, which can span multiple lines
 		traceID := domain.NewTraceID()
 		l := a.log.With().Str("trace_id", traceID).Logger()
 
-		for _, parseLine := range channel.Parse.Lines {
-			line, err := a.getNextLine(queue)
+		for idx, parseLine := range channel.Parse.Lines {
+			queued, err := a.getNextLine(queue)
 			if err != nil {
-				l.Error().Err(err).Msg("could not get line from queue")
+				l.Trace().Err(err).Msg("announce queue closed")
 				return
 			}
 
-			l.Trace().Str("line", line).Msg("announce: process line")
-
-			if !a.indexer.Enabled {
-				l.Warn().Msg("indexer disabled, skipping further processing")
+			line := queued.text
+			if idx == 0 {
+				sentAt = queued.sentAt
 			}
+
+			l.Trace().Str("line", line).Msg("announce: process line")
 
 			// check should ignore
 			match, err := parseLine.ParseLine(tmpVars, line, parseLine.Ignore)
@@ -127,12 +165,21 @@ func (a *announceProcessor) processQueue(channelName string, queue chan string) 
 			continue
 		}
 
+		// checked per announce, after every line is consumed, so a toggle applies to running
+		// processors and a multi-line announce never leaves the queue out of step
+		if !a.indexerSvc.IsEnabled(a.indexer.Identifier) {
+			l.Debug().Msg("indexer disabled, skipping announce")
+			continue
+		}
+
 		rls := domain.NewRelease(domain.IndexerMinimal{ID: a.indexer.ID, Name: a.indexer.Name, Identifier: a.indexer.Identifier, IdentifierExternal: a.indexer.IdentifierExternal})
 		rls.TraceID = traceID
+		rls.Timestamp = sentAt
+		rls.Implementation = a.implementation
 		rls.Protocol = domain.ReleaseProtocol(a.indexer.Protocol)
 
 		// on lines matched
-		if err := channel.Parse.Parse(a.indexer, channelName, tmpVars, rls); err != nil {
+		if err := channel.Parse.Parse(a.indexer, tmpVars, rls); err != nil {
 			l.Error().Err(err).Msg("announce: could not parse announce for release")
 			continue
 		}
@@ -142,25 +189,25 @@ func (a *announceProcessor) processQueue(channelName string, queue chan string) 
 	}
 }
 
-func (a *announceProcessor) getNextLine(queue chan string) (string, error) {
+func (a *announceProcessor) getNextLine(queue chan queuedLine) (queuedLine, error) {
 	for {
 		line, ok := <-queue
 		if !ok {
-			return "", errors.New("could not queue line")
+			return queuedLine{}, errors.New("could not queue line")
 		}
 
 		return line, nil
 	}
 }
 
-func (a *announceProcessor) AddLineToQueue(channel string, line string) error {
+func (a *announceProcessor) AddLineToQueue(channel string, line string, sentAt time.Time) error {
 	channel = strings.ToLower(channel)
 	queue, ok := a.queues[channel]
 	if !ok {
 		return errors.New("no queue for channel (%s) found", channel)
 	}
 
-	queue <- line
+	queue <- queuedLine{text: line, sentAt: sentAt}
 
 	a.log.Trace().Str("line", line).Msg("announce: queued line")
 

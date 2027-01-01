@@ -186,6 +186,30 @@ func TestService_UpdatePartial_MissingFilterWinsOverUnknownIndexer(t *testing.T)
 	assert.ErrorIs(t, err, domain.ErrRecordNotFound)
 }
 
+func TestService_UpdatePartial_RejectsOutOfRangeValues(t *testing.T) {
+	svc := &Service{
+		log:  zerolog.Nop(),
+		repo: &filterRepoStub{filter: &domain.Filter{ID: 1}},
+	}
+
+	err := svc.UpdatePartial(t.Context(), domain.FilterUpdate{ID: 1, MaxDownloads: new(-1)})
+	assert.ErrorIs(t, err, domain.ErrFilterValueOutOfRange)
+}
+
+func TestService_UpdatePartial_RejectsPeriodAboveStoredUnitLimit(t *testing.T) {
+	svc := &Service{
+		log: zerolog.Nop(),
+		repo: &filterRepoStub{filter: &domain.Filter{
+			ID:                     1,
+			MaxDownloadsUnit:       domain.FilterMaxDownloadsMonth,
+			MaxDownloadsWindowType: domain.FilterMaxDownloadsWindowRolling,
+		}},
+	}
+
+	err := svc.UpdatePartial(t.Context(), domain.FilterUpdate{ID: 1, MaxDownloadsPeriod: new(100000)})
+	assert.ErrorIs(t, err, domain.ErrFilterValueOutOfRange)
+}
+
 func TestService_Update_ValidatesNotificationsBeforePersisting(t *testing.T) {
 	svc := &Service{
 		log:             zerolog.Nop(),
@@ -331,6 +355,71 @@ func TestService_TestExternal_Webhook(t *testing.T) {
 	})
 }
 
+func TestService_TestExternal_WebhookHeaders(t *testing.T) {
+	var got http.Header
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header
+	}))
+	defer srv.Close()
+
+	svc := &Service{log: zerolog.Nop(), httpClient: srv.Client()}
+
+	tests := []struct {
+		name    string
+		headers string
+		want    map[string]string
+	}{
+		{
+			name:    "single header",
+			headers: "Authorization=Bearer token",
+			want:    map[string]string{"Authorization": "Bearer token"},
+		},
+		{
+			name:    "value containing equals signs",
+			headers: "Authorization=Basic dXNlcjpwYXNzd29yZA==",
+			want:    map[string]string{"Authorization": "Basic dXNlcjpwYXNzd29yZA=="},
+		},
+		{
+			name:    "multiple headers",
+			headers: "X-One=1;X-Two=a=b",
+			want:    map[string]string{"X-One": "1", "X-Two": "a=b"},
+		},
+		{
+			name:    "space after separator",
+			headers: "X-One=1; X-Two=2",
+			want:    map[string]string{"X-One": "1", "X-Two": "2"},
+		},
+		{
+			name:    "entry without a value is skipped",
+			headers: "X-One;X-Two=2;",
+			want:    map[string]string{"X-One": "", "X-Two": "2"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got = nil
+
+			result, err := svc.TestExternal(t.Context(), &domain.FilterExternal{
+				Name:                "webhook",
+				Type:                domain.ExternalFilterTypeWebhook,
+				WebhookHost:         srv.URL,
+				WebhookHeaders:      tt.headers,
+				WebhookExpectStatus: http.StatusOK,
+			})
+			require.NoError(t, err)
+			assert.Empty(t, result.Error)
+			for key, value := range tt.want {
+				if value == "" {
+					assert.NotContains(t, got, key)
+					continue
+				}
+				assert.Equal(t, value, got.Get(key), key)
+			}
+		})
+	}
+}
+
 func TestService_TestExternal_Exec(t *testing.T) {
 	svc := &Service{log: zerolog.Nop()}
 
@@ -385,4 +474,42 @@ func Test_outputBuffer_Write(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, 4, n)
 	assert.Len(t, b.String(), externalOutputMaxBytes)
+}
+
+type indexerAPIStub struct {
+	torrent *domain.TorrentBasic
+	calls   int
+}
+
+func (s *indexerAPIStub) GetTorrentByID(_ context.Context, _ string, _ string) (*domain.TorrentBasic, error) {
+	s.calls++
+	return s.torrent, nil
+}
+
+type downloadSvcStub struct {
+	calls int
+}
+
+func (s *downloadSvcStub) DownloadRelease(_ context.Context, _ *domain.Release) error {
+	s.calls++
+	return nil
+}
+
+func TestService_AdditionalSizeCheck_CrumbsUsesAPI(t *testing.T) {
+	api := &indexerAPIStub{torrent: &domain.TorrentBasic{Id: "11659", Size: "222719574", Uploader: "tr2ga"}}
+	download := &downloadSvcStub{}
+	s := &Service{log: zerolog.Nop(), apiService: api, downloadSvc: download}
+
+	release := domain.NewRelease(domain.IndexerMinimal{ID: 1, Name: "Crumbs", Identifier: "crumbs", IdentifierExternal: "Crumbs"})
+	release.TorrentID = "11659"
+	release.AdditionalSizeCheckRequired = true
+
+	ok, err := s.AdditionalSizeCheck(t.Context(), &domain.Filter{Name: "crumbs", MaxSize: "500MB"}, release)
+	require.NoError(t, err)
+
+	assert.True(t, ok)
+	assert.Equal(t, 1, api.calls)
+	assert.Equal(t, 0, download.calls)
+	assert.Equal(t, uint64(222719574), release.Size)
+	assert.Equal(t, "tr2ga", release.Uploader)
 }

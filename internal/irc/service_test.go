@@ -92,6 +92,8 @@ type stubIndexerService struct{}
 
 func (stubIndexerService) GetIndexersByIRCNetwork(string) []*domain.IndexerDefinition { return nil }
 
+func (stubIndexerService) IsEnabled(string) bool { return true }
+
 type stubDefinitionsIndexerService struct {
 	definitions []*domain.IndexerDefinition
 }
@@ -99,6 +101,8 @@ type stubDefinitionsIndexerService struct {
 func (s stubDefinitionsIndexerService) GetIndexersByIRCNetwork(string) []*domain.IndexerDefinition {
 	return s.definitions
 }
+
+func (s stubDefinitionsIndexerService) IsEnabled(string) bool { return true }
 
 type stubProxyService struct {
 	proxy *domain.Proxy
@@ -118,7 +122,7 @@ func proxiedNetwork() domain.IrcNetwork {
 func runningHandler(s *Service, network domain.IrcNetwork, p *domain.Proxy) *Handler {
 	network.Proxy = p
 
-	h := NewHandler(zerolog.Nop(), noopEventBus{}, &mockSSEServer{}, network, nil, nil)
+	h := NewHandler(zerolog.Nop(), noopEventBus{}, &mockSSEServer{}, network, nil, nil, nil)
 	h.m.Lock()
 	h.clientState = ircLive
 	h.m.Unlock()
@@ -191,6 +195,55 @@ func TestRestartNetwork_RefusesDisabledProxy(t *testing.T) {
 	}, time.Second, 10*time.Millisecond, "handler must refuse to dial and surface the reason")
 }
 
+func TestCheckIfNetworkRestartNeeded_EquivalentChannelNamesStayDistinct(t *testing.T) {
+	t.Parallel()
+
+	network := domain.IrcNetwork{ID: 7, Name: "net", Server: "irc.example.test", Port: 6697, Nick: "bot", Enabled: true}
+	network.Channels = []domain.IrcChannel{{ID: 1, Name: "#chan[", Enabled: true, Password: "one"}}
+
+	s := NewService(zerolog.Nop(), noopEventBus{}, &mockSSEServer{}, newStubIrcRepo(network), nil, stubIndexerService{}, stubProxyService{})
+	h := runningHandler(s, network, nil)
+
+	updated := network
+	updated.Channels = []domain.IrcChannel{
+		{ID: 1, Name: "#chan[", Enabled: true, Password: "one"},
+		{ID: 2, Name: "#chan{", Enabled: true, Password: "two"},
+	}
+	require.NoError(t, s.checkIfNetworkRestartNeeded(&updated))
+
+	first, found := h.channels.Get("#chan[")
+	require.True(t, found, "existing channel lost its runtime entry")
+	second, found := h.channels.Get("#chan{")
+	require.True(t, found, "added channel has no runtime entry")
+
+	assert.Equal(t, int64(1), first.Snapshot().ID)
+	assert.Equal(t, "one", first.GetPassword())
+	assert.Equal(t, int64(2), second.Snapshot().ID)
+	assert.Equal(t, "two", second.GetPassword())
+	assert.NotEqual(t, ChannelStateIdle, second.StateMachine().CurrentState(), "the added channel was never started")
+}
+
+// InitIndexers registers the channels of a new indexer. When it ran after the join it replaced
+// the joining channel, so a JOIN confirmed before then left the tracked channel Idle.
+func TestCheckIfNetworkRestartNeeded_JoinsIndexerChannel(t *testing.T) {
+	t.Parallel()
+
+	network := domain.IrcNetwork{ID: 7, Name: "net", Server: "irc.example.test", Port: 6697, Nick: "bot", Enabled: true}
+	definitions := []*domain.IndexerDefinition{defWithChannel("bravo", "irc.example.test", "#bravo-announce", "BRAVO")}
+
+	s := NewService(zerolog.Nop(), noopEventBus{}, &mockSSEServer{}, newStubIrcRepo(network), nil, stubDefinitionsIndexerService{definitions: definitions}, stubProxyService{})
+	h := runningHandler(s, network, nil)
+
+	updated := network
+	updated.Channels = []domain.IrcChannel{{ID: 1, Name: "#bravo-announce", Enabled: true}}
+	require.NoError(t, s.checkIfNetworkRestartNeeded(&updated))
+
+	ch, found := h.channels.Get("#bravo-announce")
+	require.True(t, found, "the added channel must be registered")
+	assert.NotNil(t, ch.announceProcessor)
+	assert.NotEqual(t, ChannelStateIdle, ch.StateMachine().CurrentState(), "the tracked channel must be the one that is joining")
+}
+
 // Adding a sister site merges its channel and invite command into the existing
 // network. Before the fix the handler kept its old channel set, so the new
 // channel was stored but never joined until autobrr restarted.
@@ -206,7 +259,7 @@ func TestStoreNetwork_ExistingNetworkRegistersNewChannel(t *testing.T) {
 	s := NewService(zerolog.Nop(), noopEventBus{}, &mockSSEServer{}, newStubIrcRepo(existing), nil, stubDefinitionsIndexerService{definitions: definitions}, stubProxyService{})
 
 	// a handler parked by a restart in flight, which the update must not bypass
-	h := NewHandler(zerolog.Nop(), noopEventBus{}, &mockSSEServer{}, existing, definitions[:1], nil)
+	h := NewHandler(zerolog.Nop(), noopEventBus{}, &mockSSEServer{}, existing, definitions[:1], nil, nil)
 	s.networkHandlers.Set(existing.ID, h)
 
 	err := s.StoreNetwork(t.Context(), &domain.IrcNetwork{

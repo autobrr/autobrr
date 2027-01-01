@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-form";
 import { UserIcon } from "@heroicons/react/24/solid";
@@ -16,6 +17,7 @@ import toast from "@components/hot-toast";
 import Toast from "@components/notifications/Toast";
 import { OpenIdIcon } from "@components/Icons";
 import { AuthContext } from "@utils/Context";
+import { markLoggedOut } from "@utils/autoLogin";
 
 const AccountSettings = () => {
   const { t } = useTranslation("settings");
@@ -60,6 +62,7 @@ function Credentials() {
   const logoutMutation = useMutation({
     mutationFn: APIClient.auth.logout,
     onSuccess: () => {
+      markLoggedOut();
       AuthContext.reset();
 
       toast.custom((tst) => (
@@ -175,6 +178,7 @@ function Credentials() {
 function OIDCAccount() {
   const { t } = useTranslation("settings");
   const auth = AuthContext.get();
+  const [failedPicture, setFailedPicture] = useState<string>();
   
   // Helper function to format the issuer URL for display
   const getFormattedIssuerName = () => {
@@ -204,12 +208,12 @@ function OIDCAccount() {
       <div className="px-4 py-5 sm:p-6 bg-white dark:bg-gray-800 rounded-lg border border-gray-100 dark:border-gray-700 transition duration-150">
         <div className="flex flex-col sm:flex-row items-center">
           <div className="flex-shrink-0 relative">
-            {auth.profilePicture ? (
+            {auth.profilePicture && auth.profilePicture !== failedPicture ? (
               <img
                 src={auth.profilePicture}
                 alt={`${auth.username}'s profile picture`}
                 className="h-16 w-16 sm:h-20 sm:w-20 rounded-full object-cover border-1 border-gray-200 dark:border-gray-700 transition duration-200"
-                onError={() => auth.profilePicture = undefined}
+                onError={() => setFailedPicture(auth.profilePicture)}
               />
             ) : (
               <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-700 transition duration-200">

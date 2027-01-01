@@ -787,13 +787,6 @@ function ListTypeMetacritic() {
         help={t("forms.list.metacriticHelp")}
         options={LISTSMETACRITIC_SELECT_OPTIONS}
       />
-
-      <div className="space-y-1">
-        <fieldset>
-          <legend className="sr-only">{t("forms.list.settingsLegend")}</legend>
-          <SwitchGroupWide name="match_release" label={t("forms.list.matchRelease")} description={t("forms.list.matchReleaseDesc")} />
-        </fieldset>
-      </div>
     </div>
   )
 }

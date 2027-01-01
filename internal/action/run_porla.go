@@ -77,8 +77,19 @@ func (s *Service) runPorla(ctx context.Context, action *domain.Action, release *
 		opts.Ti = base64.StdEncoding.EncodeToString(release.TorrentDataRawBytes)
 	}
 
-	if err := client.TorrentsAdd(ctx, opts); err != nil {
+	torrent, err := client.TorrentsAdd(ctx, opts)
+	if err != nil {
 		return nil, errors.Wrap(err, "could not add torrent %s to client: %s", release.TorrentName, cfg.Name)
+	}
+
+	// torrents.add replaces every flag, including those from the preset, so set only this one afterwards
+	if action.SequentialDownload {
+		flags := []string{"sequential_download"}
+
+		if err := client.TorrentsPropertiesSet(ctx, &porla.TorrentsPropertiesSetReq{InfoHash: torrent.InfoHash, Flags: flags, FlagsMask: flags}); err != nil {
+			// the torrent is already added, an error would make the next filter add the release again
+			l.Warn().Err(err).Str("client", cfg.Name).Msg("could not set sequential download, torrent was added without it")
+		}
 	}
 
 	l.Info().Str("hash", release.TorrentHash).Str("client", cfg.Name).Msg("release successfully added to client")
@@ -93,7 +104,7 @@ func (s *Service) porlaCheckRulesCanDownload(ctx context.Context, action *domain
 
 	// check for active downloads and other rules
 	if cfg.Settings.Rules.Enabled && !action.IgnoreRules {
-		torrents, err := client.TorrentsList(ctx, &porla.TorrentsListFilters{Query: "is:downloading and not is:paused"})
+		torrents, err := client.TorrentsList(ctx, &porla.TorrentsListFilters{Query: "state:downloading flags:~paused"})
 		if err != nil {
 			return nil, errors.Wrap(err, "could not fetch active downloads")
 		}

@@ -25,12 +25,12 @@ import (
 
 	"github.com/autobrr/autobrr/pkg/errors"
 	"github.com/autobrr/autobrr/pkg/sharedhttp"
+
 	"github.com/autobrr/go-torrent/bencode"
 	"github.com/autobrr/go-torrent/metainfo"
-
+	"github.com/autobrr/rls"
 	"github.com/avast/retry-go"
 	"github.com/dustin/go-humanize"
-	"github.com/moistari/rls"
 	"github.com/robfig/cron/v3"
 	"github.com/rs/xid"
 	"github.com/rs/zerolog/hlog"
@@ -122,6 +122,7 @@ type Release struct {
 	MetaIMDB                           string                `json:"-"`
 	MetaTMDB                           int                   `json:"-"`
 	MetaTVDB                           int                   `json:"-"`
+	MetaIGDB                           int                   `json:"-"`
 	PublishDate                        time.Time             `json:"-"` // zero for IRC announces, which carry no publish date
 }
 
@@ -590,6 +591,7 @@ type ReleaseImplementation string
 
 const (
 	ReleaseImplementationIRC     ReleaseImplementation = "IRC"
+	ReleaseImplementationMatrix  ReleaseImplementation = "MATRIX"
 	ReleaseImplementationTorznab ReleaseImplementation = "TORZNAB"
 	ReleaseImplementationNewznab ReleaseImplementation = "NEWZNAB"
 	ReleaseImplementationRSS     ReleaseImplementation = "RSS"
@@ -599,6 +601,8 @@ func (r ReleaseImplementation) String() string {
 	switch r {
 	case ReleaseImplementationIRC:
 		return "IRC"
+	case ReleaseImplementationMatrix:
+		return "MATRIX"
 	case ReleaseImplementationTorznab:
 		return "TORZNAB"
 	case ReleaseImplementationNewznab:
@@ -832,8 +836,11 @@ func (r *Release) ParseReleaseTagsString(tags string) {
 	if len(t.Bonus) > 0 {
 		if sliceContainsSlice([]string{"Freeleech", "Freeleech!"}, t.Bonus) {
 			r.Freeleech = true
+			// A bare Freeleech tag means full freeleech, same as the freeleech var in MapVars.
+			if r.FreeleechPercent == 0 {
+				r.FreeleechPercent = 100
+			}
 		}
-		// TODO handle percent and other types
 
 		r.Bonus = append(r.Bonus, t.Bonus...)
 	}
@@ -1316,22 +1323,43 @@ func (r *Release) MapVars(varMap map[string]string, forceSizeUnit string, sizeUn
 		r.Container = v
 	}
 
-	if metaId, ok := getStringMapValue(varMap, "imdb"); ok && metaId != "" {
-		if !strings.HasPrefix(metaId, "tt") {
-			metaId = "tt" + metaId
-		}
-		r.MetaIMDB = metaId
+	if metaId, ok := getStringMapValue(varMap, "imdb"); ok {
+		r.MetaIMDB = NormalizeIMDBID(metaId)
 	}
 
 	if metaId, ok := getStringMapValueAlt(varMap, "tmdb", "tmdbid"); ok {
-		if tmdbId, err := strconv.Atoi(metaId); err == nil {
+		if tmdbId, err := strconv.Atoi(strings.TrimSpace(metaId)); err == nil && tmdbId > 0 {
 			r.MetaTMDB = tmdbId
+		}
+	}
+
+	if metaId, ok := getStringMapValueAlt(varMap, "tvdb", "tvdbid"); ok {
+		if tvdbId, err := strconv.Atoi(strings.TrimSpace(metaId)); err == nil && tvdbId > 0 {
+			r.MetaTVDB = tvdbId
+		}
+	}
+
+	if metaId, ok := getStringMapValueAlt(varMap, "igdb", "igdbid"); ok {
+		if igdbId, err := strconv.Atoi(strings.TrimSpace(metaId)); err == nil && igdbId > 0 {
+			r.MetaIGDB = igdbId
 		}
 	}
 
 	r.RawVars = varMap
 
 	return nil
+}
+
+// NormalizeIMDBID returns id as a tt-prefixed IMDb id zero-padded to seven digits,
+// or an empty string when id is empty, zero or not numeric. Some trackers announce
+// the numeric part without its leading zeros, which is not a valid IMDb id.
+func NormalizeIMDBID(id string) string {
+	n, err := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(id)), "tt"), 10, 64)
+	if err != nil || n == 0 {
+		return ""
+	}
+
+	return fmt.Sprintf("tt%07d", n)
 }
 
 // getStringMapValue looks up key, preferring an exact match and falling back to

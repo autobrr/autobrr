@@ -153,6 +153,12 @@ export const QBittorrent = ({ idx, action, clients }: ClientActionProps) => {
             description={t("actionComponents.qbittorrent.firstLastPieceDescription")}
             className="pt-6 sm:pt-10"
           />
+          <SwitchGroup
+            name={`actions[${idx}].sequential_download`}
+            label={t("actionComponents.common.sequentialDownload")}
+            description={t("actionComponents.common.sequentialDownloadDescription")}
+            className="pt-4 sm:pt-4"
+          />
         </FilterHalfRow>
       </CollapsibleSection>
 

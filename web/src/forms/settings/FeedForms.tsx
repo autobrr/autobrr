@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -14,10 +14,10 @@ import Toast from "@components/notifications/Toast";
 import { SlideOver } from "@components/panels";
 import { NumberFieldWide, PasswordFieldWide, SecretFieldWide, SwitchGroupWide, TextFieldWide } from "@components/inputs";
 import { SelectFieldBasic } from "@components/inputs/select_wide";
-import { sleep } from "@utils";
 import { ImplementationBadge } from "@screens/settings/Indexer";
 import { FeedDownloadTypeOptions } from "@domain/constants";
 import { UpdateFormProps } from "@forms/_shared";
+import { FeedProcessOrderField } from "@forms/settings/FeedProcessOrderField";
 import { useFormContext, useFormValue } from "@hooks/form";
 import { extractCategoryTreeFromCaps, flattenCategoryIds, parseCapabilitiesPayload } from "@utils/caps";
 
@@ -43,9 +43,6 @@ interface InitialValues {
 export function FeedUpdateForm({ isOpen, toggle, data}: UpdateFormProps<Feed>) {
   const { t } = useTranslation("settings");
   const feed = data;
-  const [isTesting, setIsTesting] = useState(false);
-  const [isTestSuccessful, setIsSuccessfulTest] = useState(false);
-  const [isTestError, setIsErrorTest] = useState(false);
 
   const queryClient = useQueryClient();
 
@@ -72,37 +69,6 @@ export function FeedUpdateForm({ isOpen, toggle, data}: UpdateFormProps<Feed>) {
 
   const deleteAction = () => deleteMutation.mutate(feed.id);
 
-  const testFeedMutation = useMutation({
-    mutationFn: (feed: Feed) => APIClient.feeds.test(feed),
-    onMutate: () => {
-      setIsTesting(true);
-      setIsErrorTest(false);
-      setIsSuccessfulTest(false);
-    },
-    onSuccess: () => {
-      toast.custom((toastInstance) => <Toast type="success" body={t("forms.feed.testOk", { name: feed.name })} t={toastInstance} />);
-
-      sleep(1000)
-        .then(() => {
-          setIsTesting(false);
-          setIsSuccessfulTest(true);
-        })
-        .then(() => {
-          sleep(2500).then(() => {
-            setIsSuccessfulTest(false);
-          });
-        });
-    },
-    onError: () => {
-      setIsTesting(false);
-      setIsErrorTest(true);
-      sleep(2500).then(() => {
-        setIsErrorTest(false);
-      });
-    }
-  });
-
-  const testFeed = (data: unknown) => testFeedMutation.mutate(data as Feed);
 
   const initialValues: InitialValues = {
     id: feed.id,
@@ -122,7 +88,9 @@ export function FeedUpdateForm({ isOpen, toggle, data}: UpdateFormProps<Feed>) {
     capabilities: feed.capabilities || null,
     settings: {
       ...feed.settings,
-      cache_ttl_days: feed.settings?.cache_ttl_days || 31
+      cache_ttl_days: feed.settings?.cache_ttl_days || 31,
+      max_pages: feed.settings?.max_pages,
+      process_order: feed.settings?.process_order || "OLDEST_FIRST"
     }
   };
 
@@ -135,10 +103,7 @@ export function FeedUpdateForm({ isOpen, toggle, data}: UpdateFormProps<Feed>) {
       onSubmit={onSubmit}
       deleteAction={deleteAction}
       initialValues={initialValues}
-      testFn={testFeed}
-      isTesting={isTesting}
-      isTestSuccessful={isTestSuccessful}
-      isTestError={isTestError}
+      test={{ fn: (values) => APIClient.feeds.test(values as Feed), successMessage: t("forms.feed.testOk", { name: feed.name }) }}
     >
       {(values) => (
         <div>
@@ -223,6 +188,8 @@ function FormFieldsTorznab({ feedID }: { feedID: number }) {
       <NumberFieldWide name="timeout" label={t("forms.feed.refreshTimeout")} help={t("forms.feed.refreshTimeoutHelp")}/>
       <NumberFieldWide name="max_age" label={t("forms.feed.maxAge")} help={t("forms.feed.maxAgeHelp")}/>
       <NumberFieldWide name="settings.cache_ttl_days" label={t("forms.feed.cacheTTL")} help={t("forms.feed.cacheTTLHelp")}/>
+      <NumberFieldWide name="settings.max_pages" label={t("forms.feed.maxPages")} help={t("forms.feed.maxPagesHelp")} defaultValue={1} min={1} max={10}/>
+      <FeedProcessOrderField name="settings.process_order" />
 
       <FeedCategoriesSection feedID={feedID} />
     </div>
@@ -261,6 +228,8 @@ function FormFieldsNewznab({ feedID }: { feedID: number }) {
       <NumberFieldWide name="timeout" label={t("forms.feed.refreshTimeout")} help={t("forms.feed.refreshTimeoutHelp")}/>
       <NumberFieldWide name="max_age" label={t("forms.feed.maxAge")} help={t("forms.feed.maxAgeHelp")}/>
       <NumberFieldWide name="settings.cache_ttl_days" label={t("forms.feed.cacheTTL")} help={t("forms.feed.cacheTTLHelp")}/>
+      <NumberFieldWide name="settings.max_pages" label={t("forms.feed.maxPages")} help={t("forms.feed.maxPagesHelp")} defaultValue={1} min={1} max={10}/>
+      <FeedProcessOrderField name="settings.process_order" />
 
       <FeedCategoriesSection feedID={feedID} />
     </div>
@@ -288,6 +257,7 @@ function FormFieldsRSS() {
       <NumberFieldWide name="timeout" label={t("forms.feed.refreshTimeout")} help={t("forms.feed.refreshTimeoutHelp")}/>
       <NumberFieldWide name="max_age" label={t("forms.feed.maxAge")} help={t("forms.feed.maxAgeHelp")}/>
       <NumberFieldWide name="settings.cache_ttl_days" label={t("forms.feed.cacheTTL")} help={t("forms.feed.cacheTTLHelp")}/>
+      <FeedProcessOrderField name="settings.process_order" />
 
       <SecretFieldWide name="cookie" label={t("forms.feed.cookie")} help={t("forms.feed.cookieHelp")} />
 

@@ -360,46 +360,50 @@ func (s *Service) ProcessManual(ctx context.Context, req *domain.ReleaseProcessR
 	rls := domain.NewRelease(domain.IndexerMinimal{ID: def.ID, Name: def.Name, Identifier: def.Identifier, IdentifierExternal: def.IdentifierExternal})
 	rls.TraceID = domain.TraceIDFromCtx(ctx)
 
+	var channel *domain.IndexerIRCV2Channel
+
 	switch req.IndexerImplementation {
 	case string(domain.IndexerImplementationIRC):
-
-		// from announce/announce.go
-		tmpVars := map[string]string{}
-		parseFailed := false
-
-		channelName := def.IRC.Channels[0].Name
-		channel, ok := def.IRC.GetChannel(channelName)
-		if !ok {
+		if def.IRC == nil || len(def.IRC.Channels) == 0 {
 			return errors.New("no channel configured")
 		}
 
-		for idx, parseLine := range channel.Parse.Lines {
-			match, err := parseLine.ParseLine(tmpVars, req.AnnounceLines[idx], parseLine.Ignore)
-			if err != nil {
-				parseFailed = true
-				break
-			}
+		channel, ok = def.IRC.GetChannel(def.IRC.Channels[0].Name)
 
-			if !match {
-				parseFailed = true
-				break
-			}
+	case string(domain.IndexerImplementationMatrix):
+		if def.Matrix == nil || len(def.Matrix.Rooms) == 0 {
+			return errors.New("no room configured")
 		}
 
-		if parseFailed {
-			return errors.New("parse failed")
-		}
-
-		rls.Protocol = domain.ReleaseProtocol(def.Protocol)
-
-		// on lines matched
-		if err := channel.Parse.Parse(def, channelName, tmpVars, rls); err != nil {
-			return err
-		}
+		channel, ok = def.Matrix.GetRoom(def.Matrix.Rooms[0].Name)
+		rls.Implementation = domain.ReleaseImplementationMatrix
 
 	default:
 		return errors.New("implementation %q is not supported", req.IndexerImplementation)
+	}
 
+	if !ok || channel.Parse == nil {
+		return errors.New("no channel configured")
+	}
+
+	if len(req.AnnounceLines) < len(channel.Parse.Lines) {
+		return errors.New("expected %d announce lines got %d", len(channel.Parse.Lines), len(req.AnnounceLines))
+	}
+
+	// from announce/announce.go
+	tmpVars := map[string]string{}
+
+	for idx, parseLine := range channel.Parse.Lines {
+		match, err := parseLine.ParseLine(tmpVars, req.AnnounceLines[idx], parseLine.Ignore)
+		if err != nil || !match {
+			return errors.New("parse failed")
+		}
+	}
+
+	rls.Protocol = domain.ReleaseProtocol(def.Protocol)
+
+	if err := channel.Parse.Parse(def, tmpVars, rls); err != nil {
+		return err
 	}
 
 	// process
@@ -449,7 +453,11 @@ func (s *Service) Process(ctx context.Context, release *domain.Release) {
 	}
 }
 
-func (s *Service) processRelease(ctx context.Context, release *domain.Release, filters []*domain.Filter) error {
+func (s *Service) processRelease(ctx context.Context, release *domain.Release, filters []*domain.Filter) (err error) {
+	defer func() {
+		errors.RecoverPanic(recover(), &err)
+	}()
+
 	defer func(release *domain.Release) {
 		err := release.CleanupTemporaryFiles()
 		if err != nil {
@@ -659,7 +667,6 @@ func (s *Service) ProcessMultipleFromIndexer(ctx context.Context, releases []*do
 
 		if err := s.processRelease(ctx, release, filters); err != nil {
 			s.log.Error().Err(err).Str("trace_id", release.TraceID).Str("indexer", indexer.Name).Msg("release.ProcessMultipleFromIndexer: error processing filters for indexer")
-			return nil
 		}
 	}
 
@@ -780,6 +787,16 @@ func (s *Service) Retry(ctx context.Context, req *domain.ReleaseActionRetryReq) 
 	status, err := s.GetActionStatus(ctx, &domain.GetReleaseActionStatusRequest{Id: req.ActionStatusId})
 	if err != nil {
 		return errors.Wrap(err, "retry error: could not get release action")
+	}
+
+	if status.ReleaseID != release.ID {
+		return errors.Wrap(domain.ErrRecordNotFound, "retry error: action status %d does not belong to release %d", req.ActionStatusId, req.ReleaseId)
+	}
+
+	// the release is stored with the first filter that matched, the action can belong to a later one
+	if status.Filter != "" {
+		release.FilterName = status.Filter
+		release.FilterID = int(status.FilterID)
 	}
 
 	// get filter action with action id from status

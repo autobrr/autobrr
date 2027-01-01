@@ -104,11 +104,13 @@ func (r *FeedCacheRepo) GetByFeed(ctx context.Context, feedId int) ([]domain.Fee
 	return data, nil
 }
 
+// GetCountByFeed returns the number of unexpired items cached for the feed.
 func (r *FeedCacheRepo) GetCountByFeed(ctx context.Context, feedId int) (int, error) {
 	queryBuilder := r.db.squirrel.
 		Select("COUNT(*)").
 		From("feed_cache").
-		Where(sq.Eq{"feed_id": feedId})
+		Where(sq.Eq{"feed_id": feedId}).
+		Where(sq.GtOrEq{"ttl": time.Now()})
 
 	query, args, err := queryBuilder.ToSql()
 	if err != nil {

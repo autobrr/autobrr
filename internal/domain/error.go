@@ -11,6 +11,8 @@ import (
 
 var (
 	ErrRecordNotFound                 = sql.ErrNoRows
+	ErrInvalidCredentials             = errors.New("invalid credentials")
+	ErrUserAlreadyExists              = errors.New("only 1 user account is supported")
 	ErrUpdateFailed                   = errors.New("update failed")
 	ErrDeleteFailed                   = errors.New("delete failed")
 	ErrNoActiveFiltersFoundForIndexer = errors.New("no active filters found for indexer")
@@ -23,7 +25,11 @@ var (
 	ErrNotificationBuiltin            = errors.New("built-in notification can not be created, deleted or change type")
 	ErrNotificationInvalid            = errors.New("invalid notification settings")
 	ErrExternalFilterTypeUnsupported  = errors.New("unsupported external filter type")
+	ErrFilterValueOutOfRange          = errors.New("value out of range")
 	ErrIRCNetworkHandlerNotFound      = errors.New("could not find network handler")
 	ErrIRCChannelNotFound             = errors.New("could not find channel")
 	ErrIRCChannelNoAnnounceProcessor  = errors.New("channel has no announce processor")
+	ErrMatrixRoomNotFound             = errors.New("room not found")
+	ErrInvalidAPIKeyScopes            = errors.New("invalid api key scopes")
+	ErrDownloadClientNotFound         = errors.New("download client not found")
 )
