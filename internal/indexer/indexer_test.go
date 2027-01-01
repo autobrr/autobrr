@@ -694,3 +694,32 @@ func TestIndexersParseAndFilter(t *testing.T) {
 		})
 	}
 }
+
+func TestCrumbsVideoAnnounceFilters(t *testing.T) {
+	t.Parallel()
+	var def *domain.IndexerDefinition
+	require.NoError(t, OpenAndDecodeDefinition("./definitions/crumbs.yaml", &def))
+	def.Prepare()
+	def.SettingsMap = map[string]string{"torrent_pass": "synthetic-pass", "api_key": "synthetic-key"}
+	channel := def.IRC.ChannelsMap["#uploads"]
+	require.NotNil(t, channel)
+	vars := map[string]string{}
+	line := "TORRENT: Example Artist: Live Performance – [1991] [Video: Live Performance] BluRay/2160p/H.265/MKV/TrueHD/DD/HDR10/Atmos/Freeleech – live.performance,rock – https://crumbs.wtf/torrents.php?id=10001 – https://crumbs.wtf/torrents.php?id=10001&torrentid=20001&action=download"
+	matched, err := channel.Parse.Lines[0].ParseLine(vars, line, false)
+	require.NoError(t, err)
+	require.True(t, matched)
+	release := domain.NewRelease(domain.IndexerMinimal{ID: def.ID, Name: def.Name, Identifier: def.Identifier})
+	require.NoError(t, channel.Parse.Parse(def, vars, release))
+	assert.Equal(t, "20001", release.TorrentID)
+	assert.Equal(t, "https://crumbs.wtf/torrents.php?id=10001&torrentid=20001", release.InfoURL)
+	assert.Equal(t, "https://crumbs.wtf/torrents.php?action=download&id=20001&torrent_pass=synthetic-pass", release.DownloadURL)
+	filter := &domain.Filter{MatchCategories: "Video: Live Performance", Resolutions: []string{"2160p"}, Codecs: []string{"H.265"}, Containers: []string{"mkv"}, Sources: []string{"BluRay"}, MatchHDR: []string{"HDR10"}, Formats: []string{"TrueHD"}, Freeleech: true, FreeleechPercent: "100"}
+	reasons, ok := filter.CheckFilter(release)
+	assert.True(t, ok, reasons.String())
+	wrong := &domain.Filter{MatchCategories: "Album"}
+	_, ok = wrong.CheckFilter(release)
+	assert.False(t, ok)
+	wrong = &domain.Filter{Resolutions: []string{"1080p"}}
+	_, ok = wrong.CheckFilter(release)
+	assert.False(t, ok)
+}

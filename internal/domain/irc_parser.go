@@ -2,9 +2,13 @@ package domain
 
 import (
 	"fmt"
+	"html"
 	"maps"
 	"regexp"
+	"strconv"
 	"strings"
+
+	"github.com/autobrr/rls"
 )
 
 type IRCParser interface {
@@ -152,6 +156,82 @@ func (p IRCParserOrpheus) Parse(rls *Release, vars map[string]string) error {
 	rls.Artists = raw.Artist
 	rls.Title = raw.Title
 
+	return nil
+}
+
+// IRCParserCrumbs handles the Video category while retaining Orpheus music parsing.
+type IRCParserCrumbs struct{}
+
+func (p IRCParserCrumbs) Parse(release *Release, vars map[string]string) error {
+	category := vars["category"]
+	if category != "Video" && !strings.HasPrefix(category, "Video: ") {
+		return (IRCParserOrpheus{}).Parse(release, vars)
+	}
+
+	// Video announces have explicit source/resolution/codec/container fields.
+	// Don't infer technical tags from a concert or documentary's display title.
+	release.Type = rls.Movie
+	release.Category = category
+	release.Title = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(html.UnescapeString(vars["title"])), "– "))
+	release.TorrentName = html.UnescapeString(vars["releaseName"])
+	release.Year, _ = strconv.Atoi(vars["year"])
+	release.ReleaseTags = CleanReleaseTags(vars["releaseTags"])
+
+	// Older announces included display aliases with slashes inside the fields.
+	metadata := strings.NewReplacer("2160p / 4K", "2160p", "H.264 / AVC", "H.264", "H.265 / HEVC", "H.265", "Video8 / Hi8", "Video8-Hi8").Replace(vars["releaseTags"])
+	tags := strings.Split(metadata, "/")
+	if len(tags) >= 4 {
+		switch source := tags[0]; source {
+		case "Blu-ray", "BluRay":
+			release.Source = "BluRay"
+		case "VHS", "S-VHS", "DVD", "WEB", "TV", "LaserDisc", "Video8-Hi8", "MiniDV", "Camera recording":
+			release.Source = source
+		}
+		// Match the existing Autobrr resolution filter buckets for interlaced video.
+		switch resolution := tags[1]; resolution {
+		case "1080i", "576i", "480i":
+			release.Resolution = strings.TrimSuffix(resolution, "i") + "p"
+		case "2160p", "1440p", "1080p", "720p", "576p", "480p":
+			release.Resolution = resolution
+		}
+		switch codec := tags[2]; codec {
+		case "DV", "DV-Video":
+			release.Codec = []string{"DV-Video"}
+		case "H.264", "H.265", "AV1", "VP9", "MPEG-2", "MPEG-4 Part 2", "FFV1":
+			release.Codec = []string{codec}
+		}
+		// Autobrr exposes a single container field; leave mixed containers in the raw tags.
+		if container := tags[3]; container != "Unknown" && !strings.Contains(container, ",") {
+			release.Container = strings.ToLower(container)
+		}
+		tags = tags[4:]
+	}
+	for _, tag := range tags {
+		switch tag {
+		case "TrueHD", "DD", "DDP", "DTS-HD.MA", "DTS", "DTS-X", "LPCM", "AAC", "FLAC", "MP3", "Opus", "Atmos":
+			if tag == "Opus" {
+				tag = "OPUS"
+			}
+			release.Audio = append(release.Audio, tag)
+		case "HDR10", "HDR10+", "DV":
+			release.HDR = append(release.HDR, tag)
+		case "Remux":
+			release.Other = append(release.Other, "REMUX")
+			release.MediaProcessing = "REMUX"
+		case "Scene":
+			release.Origin = "Scene"
+		case "Freeleech":
+			release.Freeleech = true
+			if release.FreeleechPercent == 0 {
+				release.FreeleechPercent = 100
+			}
+			release.Bonus = append(release.Bonus, "Freeleech")
+		}
+	}
+	if len(release.Audio) > 0 {
+		release.AudioFormat = release.Audio[0]
+	}
+	release.NormalizedHash = release.Hash()
 	return nil
 }
 

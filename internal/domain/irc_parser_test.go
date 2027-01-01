@@ -374,3 +374,49 @@ func Test_splitInMiddle(t *testing.T) {
 		})
 	}
 }
+
+func TestAnnounceParserFor_CrumbsVideo(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, category, tags, source, resolution, codec, container string
+		audio, hdr                                                 []string
+		freeleech                                                  bool
+	}{
+		{"live", "Video: Live Performance", "BluRay/2160p/H.265/MKV/TrueHD/DD/HDR10/Atmos/Freeleech", "BluRay", "2160p", "H.265", "mkv", []string{"TrueHD", "DD", "Atmos"}, []string{"HDR10"}, true},
+		{"documentary", "Video: Documentary", "WEB/1080p/H.264/MKV/DDP/Atmos", "WEB", "1080p", "H.264", "mkv", []string{"DDP", "Atmos"}, nil, false},
+		{"legacy aliases", "Video: Live Performance", "Blu-ray/2160p / 4K/H.265 / HEVC/MKV/Freeleech", "BluRay", "2160p", "H.265", "mkv", nil, nil, true},
+		{"interlaced DV codec", "Video: Live Performance", "Video8-Hi8/576i/DV-Video/AVI/DV/HDR10+", "Video8-Hi8", "576p", "DV-Video", "avi", nil, []string{"DV", "HDR10+"}, false},
+		{"AV1 mixed containers", "Video: Documentary", "WEB/1440p/AV1/MKV, MP4", "WEB", "1440p", "AV1", "", nil, nil, false},
+		{"unknown", "Video", "Unknown/Other/Other/Unknown/Freeleech", "", "", "", "", nil, nil, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			release := NewRelease(IndexerMinimal{0, "Crumbs", "crumbs", "Crumbs"})
+			vars := map[string]string{"title": "Synthetic Documentary 4K", "releaseName": "Synthetic Documentary 4K – [2020] [" + tt.category + "] " + tt.tags, "year": "2020", "category": tt.category, "releaseTags": tt.tags}
+			assert.NoError(t, announceParserFor("crumbs").Parse(release, vars))
+			assert.True(t, release.IsTypeVideo())
+			assert.Equal(t, vars["title"], release.Title)
+			assert.Equal(t, vars["releaseName"], release.TorrentName)
+			assert.Equal(t, 2020, release.Year)
+			assert.Equal(t, tt.category, release.Category)
+			assert.Equal(t, tt.source, release.Source)
+			assert.Equal(t, tt.resolution, release.Resolution)
+			if tt.codec == "" {
+				assert.Empty(t, release.Codec)
+			} else {
+				assert.Equal(t, []string{tt.codec}, release.Codec)
+			}
+			assert.Equal(t, tt.container, release.Container)
+			assert.Equal(t, tt.audio, release.Audio)
+			assert.Equal(t, tt.hdr, release.HDR)
+			assert.Equal(t, tt.freeleech, release.Freeleech)
+			if tt.freeleech {
+				assert.Equal(t, 100, release.FreeleechPercent)
+			} else {
+				assert.Zero(t, release.FreeleechPercent)
+			}
+			assert.False(t, release.HasLog)
+			assert.False(t, release.HasCue)
+		})
+	}
+}
